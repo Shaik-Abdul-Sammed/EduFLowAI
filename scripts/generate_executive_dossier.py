@@ -875,7 +875,7 @@ def build_pdf(target_path):
         [Paragraph("Milestone Year", table_header_style), Paragraph("Net Annual Savings", table_header_style), Paragraph("Cumulative Savings", table_header_style), Paragraph("Proxy Elimination", table_header_style), Paragraph("Fee Realization Lag", table_header_style), Paragraph("NAAC Readiness", table_header_style)],
         [Paragraph("<b>Year 1 (Deployment)</b>", table_cell_bold), Paragraph("₹39.1 Lakhs", table_cell_style), Paragraph("₹39.1 Lakhs", table_cell_style), Paragraph("98.4% Eliminated", table_cell_style), Paragraph("Reduced to 18 days", table_cell_style), Paragraph("Criteria 1–7 live evidence baseline", table_cell_style)],
         [Paragraph("<b>Year 2 (Expansion)</b>", table_cell_bold), Paragraph("₹48.6 Lakhs", table_cell_style), Paragraph("₹87.7 Lakhs", table_cell_style), Paragraph("99.8% Eliminated", table_cell_style), Paragraph("Reduced to 8 days", table_cell_style), Paragraph("Automated SSR compilation ready", table_cell_style)],
-        [Paragraph("<b>Year 3 (Sovereignty)</b>", table_cell_bold), Paragraph("₹59.2 Lakhs", table_cell_style), Paragraph("₹146.9 Lakhs", table_cell_style), Paragraph(">99% Sustained Target", table_cell_style), Paragraph("Same-day UPI settlement", table_cell_style), Paragraph("Institutional A++ audit readiness", table_cell_style)]
+        [Paragraph("<b>Year 3 (Sovereignty)</b>", table_cell_bold), Paragraph("₹59.2 Lakhs", table_cell_style), Paragraph("₹146.9 Lakhs", table_cell_style), Paragraph(">99% Sustained Target", table_cell_style), Paragraph("Same-day UPI settlement", table_cell_style), Paragraph("Highest institutional accreditation audit readiness", table_cell_style)]
     ]
     three_year_table = Table(three_year_data, colWidths=[90, 80, 85, 80, 87, 100])
     three_year_table.setStyle(TableStyle([
@@ -1023,7 +1023,7 @@ def build_pdf(target_path):
     elements.append(Paragraph("Live Production Deployment Health & Security SLA Attestation:", h2_style))
     sla_data = [
         [Paragraph("Security & SLA Attribute", table_header_style), Paragraph("Verified Production Metric", table_header_style), Paragraph("Status (Shaik. Abdul Sammed)", table_header_style)],
-        [Paragraph("<b>SSL / TLS 1.3 Termination</b>", table_cell_bold), Paragraph("A+ SSL Labs rating with HTTP Strict Transport Security (HSTS)", table_cell_style), Paragraph("VERIFIED ACTIVE", table_cell_bold)],
+        [Paragraph("<b>SSL / TLS 1.3 Termination</b>", table_cell_bold), Paragraph("Exemplary SSL Labs rating with HTTP Strict Transport Security (HSTS)", table_cell_style), Paragraph("VERIFIED ACTIVE", table_cell_bold)],
         [Paragraph("<b>Database Connection Pool</b>", table_cell_bold), Paragraph("Parameterized queries; strict SSL auto-negotiation pool", table_cell_style), Paragraph("VERIFIED SECURE", table_cell_bold)],
         [Paragraph("<b>Zero-Downtime Rollout</b>", table_cell_bold), Paragraph("Blue-green rolling deploy via Render GitHub webhook CI/CD", table_cell_style), Paragraph("VERIFIED AUTOMATED", table_cell_bold)]
     ]
