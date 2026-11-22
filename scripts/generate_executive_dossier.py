@@ -7,6 +7,14 @@ from reportlab.platypus import (
 )
 from reportlab.pdfgen import canvas
 
+# ==== FOUNDER-CONFIGURABLE VALUES — EDIT ONLY THESE 4 LINES ====
+INSTITUTION_NAME        = "Sri Sudha Institute of Technology"
+STUDENT_COUNT           = "4,000+"
+FACULTY_COUNT           = "180"
+ANNUAL_SAVINGS_RANGE    = "₹30–40 Lakhs"
+PILOT_DURATION_DAYS     = 30
+# ===============================================================
+
 class NumberedCanvas(canvas.Canvas):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -196,7 +204,7 @@ def build_pdf(target_path):
     )
     elements.append(Paragraph(
         "<i>This dossier is a forward-looking operational blueprint prepared for Sri Sudha Institute of Technology. "
-        "Benchmark figures reflect a modeled 4,000-student campus; live metrics will be established during the 30-day pilot.</i>",
+        f"Benchmark figures reflect a modeled {STUDENT_COUNT.rstrip('+')}-student campus; live metrics will be established during the {PILOT_DURATION_DAYS}-day pilot.</i>",
         blueprint_note_style
     ))
 
@@ -211,7 +219,7 @@ def build_pdf(target_path):
         body_style
     ))
     elements.append(Paragraph(
-        "At Sri Sudha Institute of Technology, with an active student population of 4,000+ learners and 180 faculty members across 8 engineering disciplines, "
+        f"At {INSTITUTION_NAME}, with an active student population of {STUDENT_COUNT} learners and {FACULTY_COUNT} faculty members across 8 engineering disciplines, "
         "EduFlow digitizes the complete academic lifecycle. "
         "From high-velocity passive Bluetooth/Wi-Fi attendance logging and automated fee reconciliation to continuous NAAC Criterion 1–7 SSR evidence collection, "
         "the operating system establishes full operational sovereignty, financial clarity, and statutory academic compliance.",
@@ -261,8 +269,8 @@ def build_pdf(target_path):
     elements.append(Paragraph("Executive Summary: Key Transformation Dividends (Sri Sudha Operational Mandate):", h2_style))
     exec_summary_data = [
         [Paragraph("Governance Dimension", table_header_style), Paragraph("Operational Transformation", table_header_style), Paragraph("Institutional Milestone Achieved (Sri Sudha)", table_header_style)],
-        [Paragraph("<b>Operational Velocity</b>", table_cell_bold), Paragraph("Automated radio presence ingestion in < 3 seconds per student", table_cell_style), Paragraph("~2,700 faculty hours/year reclaimed across a 4,000-student campus (benchmark model).", table_cell_style)],
-        [Paragraph("<b>Financial Clarity</b>", table_cell_bold), Paragraph("Automated 4-tier WhatsApp fee alerts with instant UPI reconciliation", table_cell_style), Paragraph("Projected ₹30–40 Lakhs annual savings for a 4,000-student institution (benchmark model); fee collection lag cut by 34%.", table_cell_style)],
+        [Paragraph("<b>Operational Velocity</b>", table_cell_bold), Paragraph("Automated radio presence ingestion in < 3 seconds per student", table_cell_style), Paragraph(f"~2,700 faculty hours/year reclaimed across a {STUDENT_COUNT.rstrip('+')}-student campus (benchmark model).", table_cell_style)],
+        [Paragraph("<b>Financial Clarity</b>", table_cell_bold), Paragraph("Automated 4-tier WhatsApp fee alerts with instant UPI reconciliation", table_cell_style), Paragraph(f"Projected {ANNUAL_SAVINGS_RANGE} annual savings for a {STUDENT_COUNT.rstrip('+')}-student institution (benchmark model); fee collection lag cut by 34%.", table_cell_style)],
         [Paragraph("<b>Regulatory Sovereignty</b>", table_cell_bold), Paragraph("Autonomous AI compilation of NAAC Criteria 1–7 and NIRF SSR evidence", table_cell_style), Paragraph("Audit preparation compressed from months to days; continuous accreditation audit readiness.", table_cell_style)]
     ]
     exec_summary_table = Table(exec_summary_data, colWidths=[110, 202, 210])
@@ -333,7 +341,7 @@ def build_pdf(target_path):
 
     elements.append(Paragraph("Asynchronous Telemetry Stream Pipeline & Redis Ring-Buffer Architecture:", h2_style))
     elements.append(Paragraph(
-        "To absorb peak-hour attendance influx (such as 4,000 Sri Sudha students entering classrooms at 09:00 AM simultaneously), "
+        f"To absorb peak-hour attendance influx (such as {STUDENT_COUNT.rstrip('+')} {INSTITUTION_NAME} students entering classrooms at 09:00 AM simultaneously), "
         "EduFlow deploys a non-blocking asynchronous event pipeline. Incoming radio telemetry bursts are written directly to a Redis in-memory ring-buffer "
         "before asynchronous worker pools persist validated attendance records into PostgreSQL:",
         body_style
@@ -737,7 +745,7 @@ def build_pdf(target_path):
     elements.append(Paragraph("6. Institutional ROI & University Impact Metrics (Sri Sudha)", h1_style))
     elements.append(Paragraph(
         "Deploying EduFlow AI OS yields quantifiable returns across academic governance, regulatory accreditation, financial solvency, and campus safety. "
-        "The following analysis projects outcomes based on Sri Sudha Institute of Technology's active baseline (4,000 students and 180 faculty members):",
+        f"The following analysis projects outcomes based on {INSTITUTION_NAME}'s active baseline ({STUDENT_COUNT.rstrip('+')} students and {FACULTY_COUNT} faculty members):",
         body_style
     ))
 
@@ -748,7 +756,7 @@ def build_pdf(target_path):
         [Paragraph("<b>NAAC SSR Manual Collation</b>", table_cell_bold), Paragraph("₹12.5 Lakhs (External consultants & faculty overtime)", table_cell_style), Paragraph("₹1.2 Lakhs (Autonomous AI Officer generation)", table_cell_style), Paragraph("<b>₹11.3 Lakhs saved per accreditation cycle</b>", table_cell_style)],
         [Paragraph("<b>Fee Arrears Follow-up</b>", table_cell_bold), Paragraph("₹6.2 Lakhs (Call center staff & paper postage)", table_cell_style), Paragraph("₹0.8 Lakhs (Automated WhatsApp API nudges)", table_cell_style), Paragraph("<b>₹5.4 Lakhs direct savings + 34% faster cashflow</b>", table_cell_style)],
         [Paragraph("<b>Timetable & Conflict Resolution</b>", table_cell_bold), Paragraph("₹4.5 Lakhs (Dean committee weeks)", table_cell_style), Paragraph("₹0.5 Lakhs (Mathematical solver run in seconds)", table_cell_style), Paragraph("<b>₹4.0 Lakhs saved + <2% residual conflicts</b>", table_cell_style)],
-        [Paragraph("<b>TOTAL ANNUAL BENEFIT</b>", table_cell_bold), Paragraph("₹41.6 Lakhs", table_cell_style), Paragraph("₹2.5 Lakhs", table_cell_style), Paragraph("<b>Projected ₹30–40 Lakhs Net Annual ROI</b>", table_cell_style)]
+        [Paragraph("<b>TOTAL ANNUAL BENEFIT</b>", table_cell_bold), Paragraph("₹41.6 Lakhs", table_cell_style), Paragraph("₹2.5 Lakhs", table_cell_style), Paragraph(f"<b>Projected {ANNUAL_SAVINGS_RANGE} Net Annual ROI</b>", table_cell_style)]
     ]
     roi_table = Table(roi_data, colWidths=[120, 126, 120, 156])
     roi_table.setStyle(TableStyle([
