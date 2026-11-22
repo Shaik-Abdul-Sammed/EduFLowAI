@@ -684,7 +684,7 @@ export class AttendanceController {
   static async getSessionReviewRoster(req, res) {
     try {
       const { sessionId } = req.params
-      const { courseId = 'CS301' } = req.query
+      const { courseId = 'CS301', roomId } = req.query
       const instId = req.user?.institutionId || 1
 
       if (sessionAttendanceRecords.has(sessionId)) {
@@ -726,9 +726,9 @@ export class AttendanceController {
 
         const dwellSeconds = studentPulse ? (studentPulse.pulseCount * 300) : 0
         const validCodeCount = studentPulse?.validCodeCount || 0
-        // inRoomRssi is false ONLY when samples exist and all are out of zone
+        // inRoomRssi evaluates against calibrated room thresholds (or global fallback)
         const inRoomRssi = studentPulse?.rssiSamples?.length
-          ? studentPulse.rssiSamples.some(r => r >= -85)
+          ? studentPulse.rssiSamples.some(r => isRssiInRoom({ roomId, rssi: r, logger }).inRoom)
           : undefined
 
         const classification = classifyPresence({
