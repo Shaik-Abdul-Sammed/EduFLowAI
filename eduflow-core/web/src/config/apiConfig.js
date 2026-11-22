@@ -35,8 +35,15 @@ export function getApiBaseURL() {
 }
 
 export function getFullApiUrl(path) {
+  if (typeof path === 'string' && (path.startsWith('http://') || path.startsWith('https://'))) {
+    return path
+  }
   const base = getApiBaseURL()
-  const cleanPath = path.startsWith('/') ? path : '/' + path
+  let cleanPath = path.startsWith('/') ? path : '/' + path
+  // Normalize and prevent accidental double /api/api prefixes
+  if (base.endsWith('/api') && cleanPath.startsWith('/api/')) {
+    cleanPath = cleanPath.slice(4)
+  }
   return base + cleanPath
 }
 

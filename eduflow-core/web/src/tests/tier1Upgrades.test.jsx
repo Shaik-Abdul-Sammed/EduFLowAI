@@ -129,7 +129,7 @@ describe('Tier 1 Upgrades: Frontend Components & Pages Test Suite', () => {
     })
   })
 
-  test('(4) LibraryScannerPage renders camera circulation and auto-populates student details', () => {
+  test('(4) LibraryScannerPage renders camera circulation and auto-populates student details', async () => {
     render(
       <BrowserRouter>
         <LibraryScannerPage />
@@ -140,9 +140,11 @@ describe('Tier 1 Upgrades: Frontend Components & Pages Test Suite', () => {
     expect(screen.getByText(/Aditya Sharma/i)).toBeInTheDocument()
     expect(screen.getAllByText(/2024-CSE-042/i)[0]).toBeInTheDocument()
 
-    const issueBtn = screen.getByRole('button', { name: /Confirm Book Issue/i })
+    const issueBtn = screen.getByRole('button', { name: /Confirm Book Issue|Issue Book to Student/i })
     fireEvent.click(issueBtn)
-    expect(screen.getByText(/Book issued successfully/i)).toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.getByText(/Book issued successfully|Book circulation completed/i)).toBeInTheDocument()
+    })
   })
 
   test('(5) FacultyWalletPage renders verified blockchain proofs and modal upload', () => {

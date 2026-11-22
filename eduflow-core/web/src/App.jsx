@@ -557,7 +557,6 @@ function App() {
             }
           />
           <Route path="/demo/observe" element={<ErrorBoundary><Suspense fallback={<div style={{ minHeight: '100vh', backgroundColor: '#030712', padding: '2rem' }}><SkeletonLoader variant="card" /></div>}><ObservationMode /></Suspense></ErrorBoundary>} />
-          <Route path="/services" element={<ErrorBoundary><Suspense fallback={<div className="container py-4"><SkeletonLoader variant="card" /></div>}><ServicesPage /></Suspense></ErrorBoundary>} />
 
           <Route element={<Layout routes={generatedRoutes} />}>
             <Route path="/" element={<RedirectHome />} />

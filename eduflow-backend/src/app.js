@@ -149,6 +149,15 @@ export function createApp({ db } = {}) {
   app.use(cors(corsOptions))
   app.options('*', cors(corsOptions))
   app.use(express.json())
+  // API Gateway URL Normalizer: handles accidental double /api/api and rewrites /v1/* to /api/v1/*
+  app.use((req, res, next) => {
+    if (req.url.startsWith('/api/api/')) {
+      req.url = req.url.replace(/^\/api\/api\//, '/api/')
+    } else if (req.url.startsWith('/v1/')) {
+      req.url = '/api' + req.url
+    }
+    next()
+  })
   app.use(securityHeadersMiddleware)
   app.use(httpLogger)
   app.use((req, res, next) => {

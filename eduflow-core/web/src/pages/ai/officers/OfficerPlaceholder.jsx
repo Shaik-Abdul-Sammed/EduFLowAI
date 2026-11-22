@@ -1,3 +1,4 @@
+// TODO: Template/placeholder component for future specialized AI officers
 // OfficerPlaceholder: Early access waitlist and phase-2 reservation gateway for upcoming AI officers.
 import { useState } from 'react';
 import { Link } from 'react-router-dom';

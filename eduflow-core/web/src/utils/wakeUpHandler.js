@@ -6,6 +6,8 @@
  * - Retries after a 5 second grace period
  */
 
+import { getFullApiUrl } from '../config/apiConfig'
+
 let wakeUpBannerElement = null
 
 export function showWakeUpBanner(message = 'Server is waking up... Please wait a moment.') {
@@ -118,7 +120,11 @@ export async function safeJson(response, fallback = {}) {
  */
 export async function wakeUpFetch(url, options = {}) {
   const mergedOptions = { ...options }
-  const urlStr = String(url || '').toLowerCase()
+  let targetUrl = url
+  if (typeof url === 'string' && !url.startsWith('http://') && !url.startsWith('https://')) {
+    targetUrl = getFullApiUrl(url)
+  }
+  const urlStr = String(targetUrl || '').toLowerCase()
   const isAuthEndpoint = urlStr.includes('/auth/login') ||
     urlStr.includes('/auth/student-login') ||
     urlStr.includes('/auth/register') ||
@@ -140,12 +146,12 @@ export async function wakeUpFetch(url, options = {}) {
   }
 
   try {
-    const res = await fetch(url, mergedOptions)
+    const res = await fetch(targetUrl, mergedOptions)
     // Render returns 502/503/504 while warming up
     if (res.status === 502 || res.status === 503 || res.status === 504) {
       showWakeUpBanner('Server is waking up... Please wait a moment.')
       await new Promise((resolve) => setTimeout(resolve, 3000))
-      const retryRes = await fetch(url, mergedOptions)
+      const retryRes = await fetch(targetUrl, mergedOptions)
       hideWakeUpBanner()
       return retryRes
     }
@@ -156,7 +162,7 @@ export async function wakeUpFetch(url, options = {}) {
     showWakeUpBanner('Server is waking up... Please wait a moment.')
     await new Promise((resolve) => setTimeout(resolve, 3000))
     try {
-      const retryRes = await fetch(url, mergedOptions)
+      const retryRes = await fetch(targetUrl, mergedOptions)
       hideWakeUpBanner()
       return retryRes
     } catch (retryErr) {
