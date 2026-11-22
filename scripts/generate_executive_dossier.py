@@ -15,6 +15,20 @@ ANNUAL_SAVINGS_RANGE    = "₹30–40 Lakhs"
 PILOT_DURATION_DAYS     = 30
 # ===============================================================
 
+import json
+MANIFEST = {}
+try:
+    with open('docs/demo-manifest.json') as _mf:
+        MANIFEST = json.load(_mf)
+    INSTITUTION_NAME     = MANIFEST.get('institution', INSTITUTION_NAME)
+    STUDENT_COUNT        = MANIFEST.get('studentCount', STUDENT_COUNT)
+    FACULTY_COUNT        = MANIFEST.get('facultyCount', FACULTY_COUNT)
+    ANNUAL_SAVINGS_RANGE = MANIFEST.get('annualSavingsRange', ANNUAL_SAVINGS_RANGE)
+    PILOT_DURATION_DAYS  = MANIFEST.get('pilotDurationDays', PILOT_DURATION_DAYS)
+except Exception:
+    pass
+
+
 class NumberedCanvas(canvas.Canvas):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -724,11 +738,31 @@ def build_pdf(target_path):
     # PAGE 5: ENTERPRISE MODULE PORTFOLIO (166 PAGES ACROSS 8 ROLES)
     # =========================================================================
     elements.append(Paragraph("5. Enterprise Module Portfolio (166 Modules across 8 Portals)", h1_style))
+    core_list = [k for k, v in MANIFEST.get('coreFlows', {}).items() if v.get('status') == 'verified-by-test']
+    core_labels = []
+    for k in core_list:
+        if k == 'authRoles':
+            core_labels.append('authRoles (role access control)')
+        elif k == 'studentManagement':
+            core_labels.append('student management')
+        elif k == 'bulkImport':
+            core_labels.append('bulk import')
+        else:
+            core_labels.append(k)
+    core_desc = ", ".join(core_labels) if core_labels else "core academic operations"
+
+    preview_list = MANIFEST.get('previewModules', [
+        "NAAC Criteria 1–7 SSR engine",
+        "NIRF rank simulator",
+        "CareerForge ATS resume builder"
+    ])
+    preview_desc = ", ".join(preview_list[:3]) + " and related preview tools"
+
     elements.append(Paragraph(
-        "The 8 institutional portals comprise 166 modules. Core academic operations — attendance, examination, student management, "
-        "fees, grievance and academic calendar — are production-wired to live PostgreSQL tables and Express.js routes, with end-to-end "
-        "test coverage. Advanced modules (NAAC intelligence, AI officers, digital twin) are in active development and available as previews. "
-        "Architected by <b>Shaik. Abdul Sammed</b> for <b>Sri Sudha Institute of Technology</b>:",
+        f"The 8 institutional portals comprise 166 modules. Core academic operations — {core_desc} — "
+        "are production-wired to live PostgreSQL tables and Express.js routes, with end-to-end "
+        f"test coverage. Advanced modules ({preview_desc}) are in active development and available as previews. "
+        f"Architected by <b>Shaik. Abdul Sammed</b> for <b>{INSTITUTION_NAME}</b>:",
         body_style
     ))
 
@@ -742,7 +776,7 @@ def build_pdf(target_path):
         [Paragraph("<b>HOD Portal</b>", table_cell_bold), Paragraph("<b>5 Modules</b>", table_cell_style), Paragraph("Departmental faculty workload distribution, subject allocation matrix, curriculum attainment radar, lab equipment procurement, student escalations.", table_cell_style), Paragraph("<code>timetable_slots</code>, <code>academic_escalations</code>, <code>curriculum</code>", table_cell_style)],
         [Paragraph("<b>Finance Portal</b>", table_cell_bold), Paragraph("<b>2 Modules</b>", table_cell_style), Paragraph("Comprehensive university budget variance tracker, fee collection forecasting, payroll tax deductions, automated late fee calculation.", table_cell_style), Paragraph("<code>invoices</code>, <code>budget_line_items</code>, <code>fee_reminders</code>", table_cell_style)],
         [Paragraph("<b>Staff Portal</b>", table_cell_bold), Paragraph("<b>1 Module</b>", table_cell_style), Paragraph("Campus facility maintenance, biometric kiosk override, bus fleet GPS dispatch, hostel room inventory allocation.", table_cell_style), Paragraph("<code>staff_activity_log</code>, <code>campus_assets</code>, <code>hostel_rooms</code>", table_cell_style)],
-        [Paragraph("<b>TOTAL ECOSYSTEM</b>", table_cell_bold), Paragraph("<b>166 Modules</b>", table_cell_style), Paragraph("<b>Core academic flows production-wired; advanced modules in active development.</b>", table_cell_style), Paragraph("<b>37 Core Migrations</b>", table_cell_style)]
+        [Paragraph("<b>TOTAL ECOSYSTEM</b>", table_cell_bold), Paragraph("<b>166 Modules</b>", table_cell_style), Paragraph(f"<b>Core academic flows ({len(core_list)} verified) production-wired; advanced modules in active development.</b>", table_cell_style), Paragraph("<b>37 Core Migrations</b>", table_cell_style)]
     ]
     portal_table = Table(portal_data, colWidths=[95, 75, 242, 110])
     portal_table.setStyle(TableStyle([
@@ -1148,6 +1182,16 @@ def main():
     parser = argparse.ArgumentParser(description="Generate Executive Dossier PDF")
     parser.add_argument("--manifest", default="docs/demo-manifest.json", help="Path to demo manifest JSON")
     args, _ = parser.parse_known_args()
+
+    global MANIFEST, INSTITUTION_NAME, STUDENT_COUNT, FACULTY_COUNT, ANNUAL_SAVINGS_RANGE, PILOT_DURATION_DAYS
+    if args.manifest and os.path.exists(args.manifest):
+        with open(args.manifest) as _mf:
+            MANIFEST = json.load(_mf)
+        INSTITUTION_NAME     = MANIFEST.get('institution', INSTITUTION_NAME)
+        STUDENT_COUNT        = MANIFEST.get('studentCount', STUDENT_COUNT)
+        FACULTY_COUNT        = MANIFEST.get('facultyCount', FACULTY_COUNT)
+        ANNUAL_SAVINGS_RANGE = MANIFEST.get('annualSavingsRange', ANNUAL_SAVINGS_RANGE)
+        PILOT_DURATION_DAYS  = MANIFEST.get('pilotDurationDays', PILOT_DURATION_DAYS)
 
     output_dir = "/home/rgukt/Downloads/PDFS"
     os.makedirs(output_dir, exist_ok=True)
