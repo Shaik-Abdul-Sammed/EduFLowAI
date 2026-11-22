@@ -1,3 +1,5 @@
+> This file is kept in sync with docs/demo-manifest.json. To change it, edit the manifest and run `npm run sync-demo`.
+
 # EduFlow AI — System Trust & Verification Dossier (TRUST.md)
 
 **Generated:** November 15, 2026  
@@ -12,6 +14,7 @@ EduFlow AI is an enterprise institutional intelligence and campus governance pla
 We do **not** claim 100% production readiness across all 150+ pages. The system core consists of three production-hardened flows backed by isolated in-memory test harnesses, zero network leakage, and high test coverage.
 
 ---
+
 
 ## 2. Core Verified Flows (Automated Tests Pass)
 
@@ -81,3 +84,11 @@ cd eduflow-core/web
 npm test -- src/pages/student/__tests__/DeanEscalationPage.test.jsx
 npm run build 2>&1 | grep "DeanEscalationPage"
 ```
+
+## Verified Real
+- attendance
+- examination
+- studentManagement
+- bulkImport
+- fees
+- authRoles

@@ -6,6 +6,7 @@ const { execSync } = require('child_process');
 const repoRoot = path.resolve(__dirname, '..');
 const manifestPath = path.join(repoRoot, 'docs', 'demo-manifest.json');
 const readinessPath = path.join(repoRoot, 'docs', 'demo-readiness.md');
+const trustPath = path.join(repoRoot, 'TRUST.md');
 
 if (!fs.existsSync(manifestPath)) {
   console.error(`Manifest file not found: ${manifestPath}`);
@@ -22,13 +23,22 @@ let blockedCount = 0;
 let rendersOnlyCount = 0;
 
 const flowRows = [];
+const verifiedFlowNames = [];
+
 for (const [flowName, flowData] of Object.entries(manifest.coreFlows || {})) {
   const status = flowData.status;
-  if (status === 'verified-by-test') verifiedCount++;
-  else if (status === 'hidden-from-demo') hiddenCount++;
-  else if (status === 'stub') stubCount++;
-  else if (status === 'blocked') blockedCount++;
-  else if (status === 'renders-only') rendersOnlyCount++;
+  if (status === 'verified-by-test') {
+    verifiedCount++;
+    verifiedFlowNames.push(flowName);
+  } else if (status === 'hidden-from-demo') {
+    hiddenCount++;
+  } else if (status === 'stub') {
+    stubCount++;
+  } else if (status === 'blocked') {
+    blockedCount++;
+  } else if (status === 'renders-only') {
+    rendersOnlyCount++;
+  }
 
   flowRows.push(`| \`${flowName}\` | \`${status}\` | ${flowData.evidence || 'N/A'} |`);
 }
@@ -65,6 +75,19 @@ ${(manifest.previewModules || []).map(m => `- ${m}`).join('\n')}
 
 fs.writeFileSync(readinessPath, markdownContent, 'utf8');
 console.log(`✅ Synchronized ${readinessPath}`);
+
+// Synchronize TRUST.md ## Verified Real
+if (fs.existsSync(trustPath)) {
+  let trustContent = fs.readFileSync(trustPath, 'utf8');
+  const verifiedList = verifiedFlowNames.map(f => `- ${f}`).join('\n');
+  if (trustContent.includes('## Verified Real')) {
+    trustContent = trustContent.replace(/## Verified Real[\s\S]*?\Z/, '## Verified Real\n' + verifiedList + '\n');
+  } else {
+    trustContent = trustContent.trim() + '\n\n## Verified Real\n' + verifiedList + '\n';
+  }
+  fs.writeFileSync(trustPath, trustContent, 'utf8');
+  console.log(`✅ Synchronized ${trustPath}`);
+}
 
 // Recompile PDF using generate_executive_dossier.py
 try {
