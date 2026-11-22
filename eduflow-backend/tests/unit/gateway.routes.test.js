@@ -49,4 +49,25 @@ describe('API Gateway URL Normalization & Route Aliases', () => {
     const res2 = await fetch(`${baseUrl}/api/health`)
     assert.strictEqual(res2.status, 200)
   })
+
+  it('5. Resolves raw un-prefixed /admin, /backup, /user, /version.json and telemetry endpoints', async () => {
+    const adminRes = await fetch(`${baseUrl}/admin/parents`)
+    assert.notStrictEqual(adminRes.status, 404)
+
+    const backupRes = await fetch(`${baseUrl}/backup/status`)
+    assert.notStrictEqual(backupRes.status, 404)
+
+    const userRes = await fetch(`${baseUrl}/user/profile`)
+    assert.notStrictEqual(userRes.status, 404)
+
+    const telemetryRes = await fetch(`${baseUrl}/analytics/events`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'test_event' }),
+    })
+    assert.strictEqual(telemetryRes.status, 200)
+
+    const versionRes = await fetch(`${baseUrl}/version.json`)
+    assert.strictEqual(versionRes.status, 200)
+  })
 })

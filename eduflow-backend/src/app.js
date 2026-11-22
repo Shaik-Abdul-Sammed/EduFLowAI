@@ -149,8 +149,11 @@ export function createApp({ db } = {}) {
   app.use(cors(corsOptions))
   app.options('*', cors(corsOptions))
   app.use(express.json())
-  // API Gateway URL Normalizer: handles accidental double /api/api and rewrites /v1/* to /api/v1/*
+  // API Gateway URL Normalizer: handles double slashes, accidental double /api/api, and rewrites /v1/* to /api/v1/*
   app.use((req, res, next) => {
+    if (req.url.startsWith('//')) {
+      req.url = req.url.replace(/^\/+/, '/')
+    }
     if (req.url.startsWith('/api/api/')) {
       req.url = req.url.replace(/^\/api\/api\//, '/api/')
     } else if (req.url.startsWith('/v1/')) {
@@ -168,24 +171,38 @@ export function createApp({ db } = {}) {
   app.use(auditLogger(db || pool))
   app.use(cacheService.invalidateOnMutation(['admin:metrics', 'officers:roi']))
 
-  app.get('/health', (_req, res) => {
-    res.json({ ok: true, status: 'ok', service: 'eduflow-backend' })
+  app.get(['/health', '/api/health', '/v1/health', '/api/v1/health'], (_req, res) => {
+    res.json({ ok: true, status: 'ok', service: 'eduflow-backend', version: '1.0.1', build: 'demo-lockdown-v2', timestamp: new Date().toISOString() })
   })
 
-  app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, service: 'eduflow-backend', version: '1.0.1', build: 'demo-lockdown-v2', timestamp: new Date().toISOString() })
-  })
-
-  app.get('/api/health/render', (_req, res) => {
+  app.get(['/health/render', '/api/health/render', '/v1/health/render', '/api/v1/health/render'], (_req, res) => {
     res.status(200).json({ status: 'ok' })
   })
 
-  app.get('/api/health/db', async (_req, res) => {
+  app.get(['/health/db', '/api/health/db', '/v1/health/db', '/api/v1/health/db'], async (_req, res) => {
     try {
       const health = await pool.getHealth()
       res.json(health)
     } catch (err) {
       res.status(500).json({ error: err.message, mode: 'postgres', persistent: false })
+    }
+  })
+
+  // Telemetry & analytics events ingestion endpoint
+  app.post(['/api/v1/analytics/events', '/api/analytics/events', '/v1/analytics/events', '/analytics/events'], (req, res) => {
+    res.status(200).json({ ok: true, received: true })
+  })
+
+  // Version descriptor endpoint (supports PWA / SPA cache busting)
+  app.get(['/version.json', '/api/version.json', '/api/v1/version.json'], (_req, res) => {
+    try {
+      const publicPath = path.join(process.cwd(), '../eduflow-core/web/public/version.json')
+      const altPath = path.join(process.cwd(), 'frontend/dist/version.json')
+      if (fs.existsSync(publicPath)) return res.sendFile(path.resolve(publicPath))
+      if (fs.existsSync(altPath)) return res.sendFile(path.resolve(altPath))
+      res.json({ version: '1.0.0', build: 'production' })
+    } catch {
+      res.json({ version: '1.0.0', build: 'production' })
     }
   })
 
@@ -195,25 +212,17 @@ export function createApp({ db } = {}) {
   app.use('/api/v1', rateLimitPerUser)
 
   // API v1 routes
-  app.use('/api/v1/search', createSearchRouter(db))
-  app.use('/api/v1/auth', createAuthRouter())
-  app.use('/api/auth', createAuthRouter())
-  app.use('/v1/auth', createAuthRouter())
-  app.use('/auth', createAuthRouter())
-  app.get(['/api/v1/default-institution', '/api/default-institution', '/default-institution'], (req, res) => {
+  app.use(['/api/v1/search', '/api/search', '/v1/search', '/search'], createSearchRouter(db))
+  app.use(['/api/v1/auth', '/api/auth', '/v1/auth', '/auth'], createAuthRouter())
+  app.get(['/api/v1/default-institution', '/api/default-institution', '/v1/default-institution', '/default-institution'], (req, res) => {
     res.json({ id: 1, name: 'EduFlow Campus' })
   })
-  app.use('/api/v1/backup', backupRouter)
-  // Backward compatibility: also mount on /api/search
-  app.use('/api/search', createSearchRouter(db))
-  app.use('/api/backup', backupRouter)
-  app.use('/api/v1/translate', createTranslateRouter())
-  app.use('/api/v1/ai', createAIRouter())
-  app.use('/api/ai', createAIRouter())
-  app.use('/v1/ai', createAIRouter())
+  app.use(['/api/v1/backup', '/api/backup', '/v1/backup', '/backup'], backupRouter)
+  app.use(['/api/v1/translate', '/api/translate', '/v1/translate', '/translate'], createTranslateRouter())
+  app.use(['/api/v1/ai', '/api/ai', '/v1/ai', '/ai'], createAIRouter())
 
-  app.use('/api/v1/officers', requestTimeout(45000))
-  app.use('/api/v1/officers', (req, res, next) => {
+  app.use(['/api/v1/officers', '/api/officers', '/v1/officers', '/officers'], requestTimeout(45000))
+  app.use(['/api/v1/officers', '/api/officers', '/v1/officers', '/officers'], (req, res, next) => {
     const start = Date.now()
     const originalJson = res.json.bind(res)
     res.json = (body) => {
@@ -224,81 +233,62 @@ export function createApp({ db } = {}) {
     next()
   })
 
-  app.use('/api/v1/officers', createOfficerRouter())
-  app.use('/v1/officers', createOfficerRouter())
-  app.use('/api/officers', createOfficerRouter())
-  app.use('/api/v1/admin', createAdminRouter())
-  app.use('/api/admin', createAdminRouter())
-  app.use('/v1/admin', createAdminRouter())
-  app.use('/api/v1/student', createStudentRouter())
-  app.use('/api/v1/career', createCareerRouter())
-  app.use('/api/v1/guardianwatch', createGuardianWatchRouter())
-  app.use(['/api/v1/digital-twin', '/v1/digital-twin', '/api/digital-twin'], createDigitalTwinRouter())
-  app.use('/api/v1/user', createUserRouter())
-  app.use('/api/v1/users', createUserRouter())
-  app.use('/api/user', createUserRouter())
-  app.use('/api/users', createUserRouter())
-  app.use('/api/v1/institutions', createInstitutionRouter())
-  app.use('/api/v1/institution', createInstitutionRouter()) // alias for plan-config
-  app.use('/api/v1/careerforge', createCareerForgeRouter())
-  app.use('/api/v1/subscription', createSubscriptionRouter())
-  app.use('/api/v1/ai-officer', createOfficerRouter()) // alias for officers
-  app.use('/api/v1/leads', createLeadRouter())
-  app.use('/api/v1/reports', createReportDeliveryRouter())
-  app.use(['/api/v1/invoices', '/v1/invoices', '/api/invoices'], createInvoiceRouter())
-  app.use('/api/v1/demo', createDemoRouter())
-  app.use(['/api/v1/naac', '/v1/naac', '/api/naac'], createNaacInsightsRouter())
-  app.use(['/api/v1/insights', '/v1/insights', '/api/insights'], createInsightsRouter())
-  app.use(['/api/v1/nirf', '/v1/nirf', '/api/nirf'], createNirfRouter())
-  app.use(['/api/v1/staff', '/v1/staff', '/api/staff'], staffRouter)
-  app.use('/api/v1/approvals', approvalRouter)
-  app.use('/api/v1/calendar', calendarRouter)
-  app.use('/v1/calendar', calendarRouter)
-  app.use('/api/calendar', calendarRouter)
-  app.use(['/api/v1/attendance', '/v1/attendance', '/api/attendance'], attendanceRouter)
-  app.use(['/api/v1/consent', '/v1/consent', '/api/consent'], createConsentRouter())
-  app.use('/api/v1/portal', portalRouter)
-  app.use('/api/v1/notifications', createNotificationRouter(db))
-  app.use('/api/v1/onboarding', createOnboardingRouter())
-  app.use('/api/onboarding', createOnboardingRouter())
-  app.use('/api/v1/legal', createLegalRouter())
-  app.use(['/api/v1/support', '/v1/support', '/api/support'], createSupportRouter())
-  app.use('/api/v1/monitoring', createMonitoringRouter())
-  app.use('/api/v1/admin/monitoring', createMonitoringRouter())
-  app.use('/api/v1/whatsapp', createWhatsAppRouter())
-  app.use(['/api/v1/fee-reminders', '/v1/fee-reminders', '/api/fee-reminders'], createFeeReminderRouter())
-  app.use('/api/v1/escalations', academicEscalationRouter)
-  app.use('/api/v1/sso', createSSORouter())
-  app.use('/api/v1/admin/sso', createSSORouter())
-  app.use('/api/v1/compliance', createComplianceRouter())
-  app.use('/api/v1/admin/compliance', createComplianceRouter())
-  app.use('/api/v1/live-data', createLiveDataRouter())
-  app.use(['/api/v1/payments', '/v1/payments', '/api/payments', '/api/v1/payment', '/v1/payment', '/api/payment'], createPaymentRouter())
-  app.use(['/api/v1/campus', '/v1/campus', '/api/campus'], createCampusRouter())
-  app.use(['/api/v1/network', '/v1/network', '/api/network'], createNetworkRouter())
-  app.use(['/api/v1/advanced-tech', '/v1/advanced-tech', '/api/advanced-tech', '/api/v1', '/v1', '/api'], createAdvancedTechRouter())
-  app.use(['/api/v1/institution-operations', '/v1/institution-operations', '/api/v1/institutional-needs', '/v1/institutional-needs'], createInstitutionalNeedsRouter())
-  app.use(['/api/v1/campus-operations', '/v1/campus-operations', '/api/campus-operations', '/api/v1', '/v1', '/api'], createCampusOperationsRouter())
-  app.use('/api/v1/lti', createLTIRouter())
+  app.use(['/api/v1/officers', '/v1/officers', '/api/officers', '/officers', '/api/v1/ai-officer', '/v1/ai-officer', '/api/ai-officer', '/ai-officer'], createOfficerRouter())
+  app.use(['/api/v1/admin', '/api/admin', '/v1/admin', '/admin'], createAdminRouter())
+  app.use(['/api/v1/student', '/api/student', '/v1/student', '/student'], createStudentRouter())
+  app.use(['/api/v1/career', '/api/career', '/v1/career', '/career'], createCareerRouter())
+  app.use(['/api/v1/guardianwatch', '/api/guardianwatch', '/v1/guardianwatch', '/guardianwatch'], createGuardianWatchRouter())
+  app.use(['/api/v1/digital-twin', '/v1/digital-twin', '/api/digital-twin', '/digital-twin'], createDigitalTwinRouter())
+  app.use(['/api/v1/user', '/api/v1/users', '/api/user', '/api/users', '/v1/user', '/v1/users', '/user', '/users'], createUserRouter())
+  app.use(['/api/v1/institutions', '/api/v1/institution', '/api/institutions', '/api/institution', '/v1/institutions', '/v1/institution', '/institutions', '/institution'], createInstitutionRouter())
+  app.use(['/api/v1/careerforge', '/api/careerforge', '/v1/careerforge', '/careerforge'], createCareerForgeRouter())
+  app.use(['/api/v1/subscription', '/api/subscription', '/v1/subscription', '/subscription'], createSubscriptionRouter())
+  app.use(['/api/v1/leads', '/api/leads', '/v1/leads', '/leads'], createLeadRouter())
+  app.use(['/api/v1/reports', '/api/reports', '/v1/reports', '/reports'], createReportDeliveryRouter())
+  app.use(['/api/v1/invoices', '/v1/invoices', '/api/invoices', '/invoices'], createInvoiceRouter())
+  app.use(['/api/v1/demo', '/api/demo', '/v1/demo', '/demo'], createDemoRouter())
+  app.use(['/api/v1/naac', '/v1/naac', '/api/naac', '/naac'], createNaacInsightsRouter())
+  app.use(['/api/v1/insights', '/v1/insights', '/api/insights', '/insights'], createInsightsRouter())
+  app.use(['/api/v1/nirf', '/v1/nirf', '/api/nirf', '/nirf'], createNirfRouter())
+  app.use(['/api/v1/staff', '/v1/staff', '/api/staff', '/staff'], staffRouter)
+  app.use(['/api/v1/approvals', '/api/approvals', '/v1/approvals', '/approvals'], approvalRouter)
+  app.use(['/api/v1/calendar', '/v1/calendar', '/api/calendar', '/calendar'], calendarRouter)
+  app.use(['/api/v1/attendance', '/v1/attendance', '/api/attendance', '/attendance'], attendanceRouter)
+  app.use(['/api/v1/consent', '/v1/consent', '/api/consent', '/consent'], createConsentRouter())
+  app.use(['/api/v1/portal', '/api/portal', '/v1/portal', '/portal'], portalRouter)
+  app.use(['/api/v1/notifications', '/api/notifications', '/v1/notifications', '/notifications'], createNotificationRouter(db))
+  app.use(['/api/v1/onboarding', '/api/onboarding', '/v1/onboarding', '/onboarding'], createOnboardingRouter())
+  app.use(['/api/v1/legal', '/api/legal', '/v1/legal', '/legal'], createLegalRouter())
+  app.use(['/api/v1/support', '/v1/support', '/api/support', '/support'], createSupportRouter())
+  app.use(['/api/v1/monitoring', '/api/monitoring', '/v1/monitoring', '/monitoring', '/api/v1/admin/monitoring', '/api/admin/monitoring', '/v1/admin/monitoring', '/admin/monitoring'], createMonitoringRouter())
+  app.use(['/api/v1/whatsapp', '/api/whatsapp', '/v1/whatsapp', '/whatsapp'], createWhatsAppRouter())
+  app.use(['/api/v1/fee-reminders', '/v1/fee-reminders', '/api/fee-reminders', '/fee-reminders'], createFeeReminderRouter())
+  app.use(['/api/v1/escalations', '/api/escalations', '/v1/escalations', '/escalations'], academicEscalationRouter)
+  app.use(['/api/v1/sso', '/api/sso', '/v1/sso', '/sso', '/api/v1/admin/sso', '/api/admin/sso', '/v1/admin/sso', '/admin/sso'], createSSORouter())
+  app.use(['/api/v1/compliance', '/api/compliance', '/v1/compliance', '/compliance', '/api/v1/admin/compliance', '/api/admin/compliance', '/v1/admin/compliance', '/admin/compliance'], createComplianceRouter())
+  app.use(['/api/v1/live-data', '/api/live-data', '/v1/live-data', '/live-data'], createLiveDataRouter())
+  app.use(['/api/v1/payments', '/v1/payments', '/api/payments', '/payments', '/api/v1/payment', '/v1/payment', '/api/payment', '/payment'], createPaymentRouter())
+  app.use(['/api/v1/campus', '/v1/campus', '/api/campus', '/campus'], createCampusRouter())
+  app.use(['/api/v1/network', '/v1/network', '/api/network', '/network'], createNetworkRouter())
+  app.use(['/api/v1/advanced-tech', '/v1/advanced-tech', '/api/advanced-tech', '/advanced-tech', '/api/v1', '/v1', '/api'], createAdvancedTechRouter())
+  app.use(['/api/v1/institution-operations', '/v1/institution-operations', '/institution-operations', '/api/v1/institutional-needs', '/v1/institutional-needs', '/api/institutional-needs', '/institutional-needs'], createInstitutionalNeedsRouter())
+  app.use(['/api/v1/campus-operations', '/v1/campus-operations', '/api/campus-operations', '/campus-operations', '/api/v1', '/v1', '/api'], createCampusOperationsRouter())
+  app.use(['/api/v1/lti', '/api/lti', '/v1/lti', '/lti'], createLTIRouter())
   app.get('/.well-known/jwks.json', LTIController.getJWKS)
   
   // Degree Audit Engine Endpoint (International Benchmark)
-  app.get('/api/v1/students/:rollNumber/degree-audit', DegreeAuditController.getDegreeAudit)
-  app.get('/api/students/:rollNumber/degree-audit', DegreeAuditController.getDegreeAudit)
-  app.get('/v1/students/:rollNumber/degree-audit', DegreeAuditController.getDegreeAudit)
+  app.get(['/api/v1/students/:rollNumber/degree-audit', '/api/students/:rollNumber/degree-audit', '/v1/students/:rollNumber/degree-audit', '/students/:rollNumber/degree-audit'], DegreeAuditController.getDegreeAudit)
 
   // Proctoring Violation Endpoints (Phase 1)
-  app.post('/api/v1/exams/:id/violation', ProctoringController.recordViolation)
-  app.post('/api/exams/:id/violation', ProctoringController.recordViolation)
-  app.get('/api/v1/exams/:id/violations', ProctoringController.getViolations)
-  app.get('/api/exams/:id/violations', ProctoringController.getViolations)
+  app.post(['/api/v1/exams/:id/violation', '/api/exams/:id/violation', '/v1/exams/:id/violation', '/exams/:id/violation'], ProctoringController.recordViolation)
+  app.get(['/api/v1/exams/:id/violations', '/api/exams/:id/violations', '/v1/exams/:id/violations', '/exams/:id/violations'], ProctoringController.getViolations)
 
   // AI Procurement & Vendor Negotiator Endpoints (Phase 3)
-  app.post('/api/v1/procurement/analyze-quote', ProcurementController.analyzeQuote)
-  app.get('/api/v1/procurement/history', ProcurementController.getHistory)
+  app.post(['/api/v1/procurement/analyze-quote', '/api/procurement/analyze-quote', '/v1/procurement/analyze-quote', '/procurement/analyze-quote'], ProcurementController.analyzeQuote)
+  app.get(['/api/v1/procurement/history', '/api/procurement/history', '/v1/procurement/history', '/procurement/history'], ProcurementController.getHistory)
 
   // SpeedGrader Rubric Submission Endpoint
-  app.post(['/api/v1/grades/submit', '/v1/grades/submit', '/api/grades/submit'], (req, res) => {
+  app.post(['/api/v1/grades/submit', '/v1/grades/submit', '/api/grades/submit', '/grades/submit'], (req, res) => {
     const { rollNumber, assignmentId, grades, totalScore, feedback } = req.body || {}
     res.status(200).json({
       success: true,
@@ -315,14 +305,14 @@ export function createApp({ db } = {}) {
   })
   
   // Observability & Telemetry Metrics Endpoint (Feature 81)
-  app.get('/api/v1/metrics', (_req, res) => {
+  app.get(['/api/v1/metrics', '/api/metrics', '/v1/metrics', '/metrics'], (_req, res) => {
     res.json(buildMetricsPayload())
   })
 
-  app.get('/api/v1/activity', authMiddleware, InsightsController.activity)
+  app.get(['/api/v1/activity', '/api/activity', '/v1/activity', '/activity'], authMiddleware, InsightsController.activity)
 
   // Manual Backup Verification trigger
-  app.get('/api/v1/admin/backup/verify', async (_req, res) => {
+  app.get(['/api/v1/admin/backup/verify', '/api/admin/backup/verify', '/v1/admin/backup/verify', '/admin/backup/verify'], async (_req, res) => {
     try {
       const report = await verifyLatestBackup()
       res.json({ success: true, report })
@@ -332,26 +322,26 @@ export function createApp({ db } = {}) {
   })
 
   // Bulk Faculty & Course Importer (Feature 64)
-  app.post('/api/v1/faculty/bulk-import', BulkImportController.bulkImportFaculty)
-  app.post('/api/v1/courses/bulk-import', BulkImportController.bulkImportCourses)
+  app.post(['/api/v1/faculty/bulk-import', '/api/faculty/bulk-import', '/v1/faculty/bulk-import', '/faculty/bulk-import'], BulkImportController.bulkImportFaculty)
+  app.post(['/api/v1/courses/bulk-import', '/api/courses/bulk-import', '/v1/courses/bulk-import', '/courses/bulk-import'], BulkImportController.bulkImportCourses)
 
   // Bonafide Certificate Generator & Trust Gateway (Feature 45)
-  app.post(['/api/v1/certificates/generate', '/v1/certificates/generate'], CertificateController.generateCertificate)
-  app.get(['/api/v1/certificates/verify/:certId', '/v1/certificates/verify/:certId'], CertificateController.verifyCertificate)
+  app.post(['/api/v1/certificates/generate', '/api/certificates/generate', '/v1/certificates/generate', '/certificates/generate'], CertificateController.generateCertificate)
+  app.get(['/api/v1/certificates/verify/:certId', '/api/certificates/verify/:certId', '/v1/certificates/verify/:certId', '/certificates/verify/:certId'], CertificateController.verifyCertificate)
 
   // Public Report Viewer and Download endpoints
   app.get('/r/:token/pdf', ReportDeliveryController.downloadPublicReportPdf)
   app.get('/r/:token', ReportDeliveryController.renderPublicReportHtml)
 
   // Waitlist capture endpoint
-  app.post('/api/v1/waitlist', (req, res) => {
+  app.post(['/api/v1/waitlist', '/api/waitlist', '/v1/waitlist', '/waitlist'], (req, res) => {
     const { email, module } = req.body || {}
     console.log(`[Waitlist] ${email} requested notification for module: ${module}`)
     res.json({ success: true, message: 'Added to waitlist', email, module })
   })
 
   // Client error reporting endpoint
-  app.post('/api/v1/admin/error-report', (req, res) => {
+  app.post(['/api/v1/admin/error-report', '/api/admin/error-report', '/v1/admin/error-report', '/admin/error-report'], (req, res) => {
     const { error, url, timestamp } = req.body || {}
     console.error(`[Client Error Report] ${timestamp || new Date().toISOString()} on ${url}:`, error)
     res.json({ success: true, message: 'Error report received' })
