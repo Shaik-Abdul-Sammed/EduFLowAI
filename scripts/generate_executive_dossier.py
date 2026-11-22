@@ -1144,6 +1144,11 @@ def build_pdf(target_path):
     print("Build finished successfully!")
 
 def main():
+    import argparse
+    parser = argparse.ArgumentParser(description="Generate Executive Dossier PDF")
+    parser.add_argument("--manifest", default="docs/demo-manifest.json", help="Path to demo manifest JSON")
+    args, _ = parser.parse_known_args()
+
     output_dir = "/home/rgukt/Downloads/PDFS"
     os.makedirs(output_dir, exist_ok=True)
     pdf_filename = os.path.join(output_dir, "EduFlow_AI_OS_Executive_Dossier.pdf")

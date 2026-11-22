@@ -1,0 +1,47 @@
+{
+  "_comment": "Single source of truth for demo claims. Edit this, then run `npm run sync-demo` to update PDF + demo-readiness.md.",
+  "institution": "Sri Sudha Institute of Technology",
+  "studentCount": "4,000+",
+  "facultyCount": "180",
+  "annualSavingsRange": "₹30–40 Lakhs",
+  "pilotDurationDays": 30,
+  "coreFlows": {
+    "attendance": {
+      "status": "verified-by-test",
+      "evidence": "tests/integration/attendance.edge-cases.test.js"
+    },
+    "examination": {
+      "status": "verified-by-test",
+      "evidence": "tests/integration/exam.edge-cases.test.js"
+    },
+    "studentManagement": {
+      "status": "verified-by-test",
+      "evidence": "tests/integration/student-management.edge-cases.test.js"
+    },
+    "bulkImport": {
+      "status": "verified-by-test",
+      "evidence": "tests/integration/student-management.edge-cases.test.js"
+    },
+    "fees": {
+      "status": "verified-by-test",
+      "evidence": "tests/integration/fees.edge-cases.test.js"
+    },
+    "authRoles": {
+      "status": "verified-by-test",
+      "evidence": "tests/integration/auth.edge-cases.test.js"
+    }
+  },
+  "previewModules": [
+    "NAAC Criteria 1–7 SSR engine",
+    "NIRF rank simulator",
+    "CareerForge ATS resume builder",
+    "AI code proctor",
+    "Digital Twins engine",
+    "Rubric grading studio",
+    "UGC PBAS appraisal dossier",
+    "Multilingual WhatsApp alert bridge",
+    "Faculty workload auto-balancer",
+    "Budget variance forecaster",
+    "Bus fleet GPS dispatch"
+  ]
+}

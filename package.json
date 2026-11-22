@@ -2,7 +2,7 @@
   "name": "eduflow-ai-os",
   "version": "1.0.0",
   "private": true,
-  "description": "EduFlow AI OS — monorepo root. Run `npm run dev` to start backend + frontend together.",
+  "description": "EduFlow AI OS \u2014 monorepo root. Run `npm run dev` to start backend + frontend together.",
   "scripts": {
     "dev": "concurrently --names \"BACKEND,FRONTEND\" --prefix-colors \"cyan,magenta\" \"npm --prefix eduflow-backend run dev\" \"npm --prefix eduflow-core/web run dev\"",
     "start": "concurrently --names \"BACKEND,FRONTEND\" --prefix-colors \"cyan,magenta\" \"npm --prefix eduflow-backend start\" \"npm --prefix eduflow-core/web run dev\"",
@@ -12,7 +12,8 @@
     "test:frontend": "npm --prefix eduflow-core/web test",
     "lint": "npm --prefix eduflow-core/web run lint",
     "install:all": "npm --prefix eduflow-backend ci && npm --prefix eduflow-core/web ci",
-    "db:migrate": "node eduflow-backend/scripts/seed-demo.js"
+    "db:migrate": "node eduflow-backend/scripts/seed-demo.js",
+    "sync-demo": "node scripts/sync-demo-manifest.js"
   },
   "devDependencies": {
     "concurrently": "^9.2.4"
