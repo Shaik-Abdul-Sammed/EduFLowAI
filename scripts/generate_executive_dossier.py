@@ -166,6 +166,72 @@ def build_pdf(target_path):
     elements = []
 
     # =========================================================================
+    # PAGE 1: 1-PAGE EXECUTIVE SUMMARY (60-SECOND SKIM)
+    # =========================================================================
+    elements.append(Paragraph("EXECUTIVE SUMMARY (1 PAGE)", ParagraphStyle('ExecBadge', fontName='Helvetica-Bold', fontSize=8.5, textColor=accent_blue, spaceAfter=2)))
+    elements.append(Paragraph("EDUFLOW AI OS", title_style))
+    elements.append(Paragraph(f"Autonomous University Operating System — Institutional Pitch for {INSTITUTION_NAME}", subtitle_style))
+    elements.append(HRFlowable(width="100%", thickness=1.5, color=accent_blue, spaceAfter=8))
+
+    elements.append(Paragraph("<b>The Pain (4 Core Institutional Bottlenecks):</b>", h2_style))
+    pain_text = (
+        "• <b>Manual attendance:</b> ~1 hr/day of faculty time lost.<br/>"
+        "• <b>NAAC/NIRF SSR compilation:</b> 4–6 months frantic collation per cycle.<br/>"
+        "• <b>Fee collection lag:</b> 60+ days behind, manual reminders.<br/>"
+        "• <b>Proxy attendance in large lectures:</b> 18–25% buddy-punching."
+    )
+    elements.append(Paragraph(pain_text, body_style))
+    elements.append(Spacer(1, 4))
+
+    elements.append(Paragraph("<b>What EduFlow AI OS Does:</b>", h2_style))
+    overview_text = (
+        "Passive Wi-Fi/BLE attendance + automated SSR evidence + AI-assisted timetable and fee reconciliation, "
+        "unified across 8 role portals. Designed in alignment with DPDP Act 2023 directives."
+    )
+    elements.append(Paragraph(overview_text, body_style))
+    elements.append(Spacer(1, 4))
+
+    elements.append(Paragraph("<b>Verified Impact (Modeled Benchmark):</b>", h2_style))
+    impact_text = (
+        f"• ~2,700 faculty hours/year reclaimed ({STUDENT_COUNT.rstrip('+')}-student campus)<br/>"
+        f"• Projected {ANNUAL_SAVINGS_RANGE} annual savings (benchmark model)<br/>"
+        "• SSR compilation: months → days"
+    )
+    elements.append(Paragraph(impact_text, body_style))
+    elements.append(Spacer(1, 4))
+
+    elements.append(Paragraph("<b>What's in This Dossier:</b>", h2_style))
+    toc_text = (
+        "• Architecture & multi-tenancy (p. 3)<br/>"
+        "• RF attendance mechanism (p. 4)<br/>"
+        "• DPDP alignment & quarantine (p. 5)<br/>"
+        "• 166-module portfolio (p. 6)<br/>"
+        "• Financial model & cloud SLA (p. 7–8)"
+    )
+    elements.append(Paragraph(toc_text, body_style))
+    elements.append(Spacer(1, 6))
+
+    cta_data = [
+        [Paragraph(
+            "<b>Institutional Next Steps:</b><br/>"
+            "→ <b>20-min live demo available:</b> <code>https://calendly.com/eduflow-ai/institutional-demo</code><br/>"
+            f"<b>Architect:</b> Shaik. Abdul Sammed (Founder) | Benchmark: {INSTITUTION_NAME}",
+            callout_style
+        )]
+    ]
+    cta_table = Table(cta_data, colWidths=[522])
+    cta_table.setStyle(TableStyle([
+        ('BACKGROUND', (0,0), (-1,-1), colors.HexColor("#EFF6FF")),
+        ('BOX', (0,0), (-1,-1), 1, accent_blue),
+        ('TOPPADDING', (0,0), (-1,-1), 4),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 4),
+        ('LEFTPADDING', (0,0), (-1,-1), 8),
+        ('RIGHTPADDING', (0,0), (-1,-1), 8),
+    ]))
+    elements.append(cta_table)
+    elements.append(PageBreak())
+
+    # =========================================================================
     # PAGE 1: TITLE, INSTITUTIONAL METADATA & EXECUTIVE SUMMARY (SRI SUDHA)
     # =========================================================================
     elements.append(Paragraph("ENTERPRISE AUTONOMOUS UNIVERSITY OPERATING SYSTEM | ARCHITECT: SHAIK. ABDUL SAMMED", ParagraphStyle('Badge', fontName='Helvetica-Bold', fontSize=7.6, textColor=accent_blue, spaceAfter=2)))
