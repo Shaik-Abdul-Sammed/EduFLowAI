@@ -1,49 +1,72 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import '@testing-library/jest-dom'
 import Page from '../backupManagement'
-import * as backupService from '../../../services/backupService'
-
-jest.mock('../../../services/backupService')
 
 describe('BackupManagement page', () => {
   beforeEach(() => {
-    backupService.getBackupStatus.mockResolvedValue({
-      healthy: true,
-      snapshotCount: 1,
-      rowCount: 2,
-      retentionLimit: 10,
+    global.fetch = jest.fn((url, options) => {
+      if (options?.method === 'POST') {
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({
+            success: true,
+            snapshot: {
+              id: 'snap-2026-new',
+              filename: 'eduflow-snapshot-live.sql.gz',
+              sizeBytes: 2048576,
+              recordCount: 450,
+              createdAt: new Date().toISOString()
+            }
+          })
+        })
+      }
+      return Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({
+          healthy: true,
+          snapshotCount: 3,
+          rowCount: 450,
+          retentionLimit: 14,
+          snapshots: [
+            {
+              id: 'snap-01',
+              filename: 'eduflow-snapshot-01.sql.gz',
+              sizeBytes: 1048576,
+              recordCount: 350,
+              checksum: 'sha256-abc12345',
+              createdAt: new Date('2026-11-20T10:00:00.000Z').toISOString()
+            }
+          ]
+        })
+      })
     })
-    backupService.getBackupSnapshots.mockResolvedValue([
-      {
-        id: 'snapshot_1',
-        recordCount: 2,
-        checksum: 'abc123',
-        createdAt: new Date('2026-05-08T10:00:00.000Z').toISOString(),
-      },
-    ])
-    backupService.createBackupSnapshot.mockResolvedValue({ id: 'snapshot_2' })
-    backupService.exportBackupSnapshot.mockResolvedValue({ snapshot: { id: 'snapshot_1' } })
-    backupService.restoreBackupSnapshot.mockResolvedValue({ snapshotId: 'snapshot_1', restored: 2 })
+  })
+
+  afterEach(() => {
+    delete global.fetch
   })
 
   it('renders backup metrics and snapshot history', async () => {
     render(<Page />)
 
     await waitFor(() => {
-      expect(screen.getByText(/Backup Management/i)).toBeInTheDocument()
-      expect(screen.getByText(/Snapshots/i)).toBeInTheDocument()
-      expect(screen.getByText('snapshot_1')).toBeInTheDocument()
+      expect(screen.getByText(/Database Backup & DRaaS Operations/i)).toBeInTheDocument()
+      expect(screen.getByText(/Automated Enterprise Snapshot Vault/i)).toBeInTheDocument()
+      expect(screen.getByText('snap-01')).toBeInTheDocument()
     })
   })
 
   it('creates a snapshot from the page action', async () => {
     render(<Page />)
 
-    await waitFor(() => expect(screen.getByRole('button', { name: /Create Snapshot/i })).toBeInTheDocument())
-    fireEvent.click(screen.getByRole('button', { name: /Create Snapshot/i }))
+    await waitFor(() => expect(screen.getByTestId('create-snapshot-btn')).toBeInTheDocument())
+    fireEvent.click(screen.getByTestId('create-snapshot-btn'))
 
     await waitFor(() => {
-      expect(backupService.createBackupSnapshot).toHaveBeenCalled()
+      expect(global.fetch).toHaveBeenCalledWith(
+        expect.stringContaining('/backup/snapshot'),
+        expect.objectContaining({ method: 'POST' })
+      )
     })
   })
 })
