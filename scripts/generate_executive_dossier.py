@@ -180,56 +180,142 @@ def build_pdf(target_path):
     elements = []
 
     # =========================================================================
-    # PAGE 1: 1-PAGE EXECUTIVE SUMMARY (60-SECOND SKIM)
+    # PAGE 1: 1-PAGE EXECUTIVE SUMMARY & STRATEGIC INSTITUTIONAL BRIEFING
     # =========================================================================
-    elements.append(Paragraph("EXECUTIVE SUMMARY (1 PAGE)", ParagraphStyle('ExecBadge', fontName='Helvetica-Bold', fontSize=8.5, textColor=accent_blue, spaceAfter=2)))
+    elements.append(Paragraph("EXECUTIVE SUMMARY | STRATEGIC INSTITUTIONAL BRIEFING", ParagraphStyle('ExecBadge', fontName='Helvetica-Bold', fontSize=8.0, textColor=accent_blue, spaceAfter=2)))
     elements.append(Paragraph("EDUFLOW AI OS", title_style))
-    elements.append(Paragraph(f"Autonomous University Operating System — Institutional Pitch for {INSTITUTION_NAME}", subtitle_style))
-    elements.append(HRFlowable(width="100%", thickness=1.5, color=accent_blue, spaceAfter=8))
+    elements.append(Paragraph(f"Autonomous University Operating System — Institutional Briefing for {INSTITUTION_NAME}", subtitle_style))
+    elements.append(HRFlowable(width="100%", thickness=1.5, color=accent_blue, spaceAfter=4))
 
-    elements.append(Paragraph("<b>The Pain (4 Core Institutional Bottlenecks):</b>", h2_style))
-    pain_text = (
-        "• <b>Manual attendance:</b> ~1 hr/day of faculty time lost.<br/>"
-        "• <b>NAAC/NIRF SSR compilation:</b> 4–6 months frantic collation per cycle.<br/>"
-        "• <b>Fee collection lag:</b> 60+ days behind, manual reminders.<br/>"
-        "• <b>Proxy attendance in large lectures:</b> 18–25% buddy-punching."
-    )
-    elements.append(Paragraph(pain_text, body_style))
-    elements.append(Spacer(1, 4))
+    # 1. Executive Metadata Table
+    exec_meta_data = [
+        [Paragraph(f"<b>Founder & Lead Architect:</b> Shaik. Abdul Sammed", body_style),
+         Paragraph(f"<b>Target Demo & Benchmark:</b> {INSTITUTION_NAME}", body_style)],
+        [Paragraph("<b>Software Release:</b> v3.4 — Institutional Pilot Release", body_style),
+         Paragraph("<b>Privacy & Security:</b> DPDP Act 2023-Aligned Data Architecture", body_style)],
+        [Paragraph(f"<b>Proposed Pilot Duration:</b> {PILOT_DURATION_DAYS}-Day Production Trial", body_style),
+         Paragraph(f"<b>Benchmark Population:</b> {STUDENT_COUNT} Students | {FACULTY_COUNT} Faculty", body_style)]
+    ]
+    exec_meta_table = Table(exec_meta_data, colWidths=[256, 266])
+    exec_meta_table.setStyle(TableStyle([
+        ('BACKGROUND', (0,0), (-1,-1), card_bg),
+        ('BOX', (0,0), (-1,-1), 0.75, border_color),
+        ('INNERGRID', (0,0), (-1,-1), 0.5, border_color),
+        ('TOPPADDING', (0,0), (-1,-1), 2.2),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 2.2),
+        ('LEFTPADDING', (0,0), (-1,-1), 5),
+        ('RIGHTPADDING', (0,0), (-1,-1), 5),
+    ]))
+    elements.append(exec_meta_table)
+    elements.append(Spacer(1, 3.5))
 
-    elements.append(Paragraph("<b>What EduFlow AI OS Does:</b>", h2_style))
-    overview_text = (
-        "Passive Wi-Fi/BLE attendance + automated SSR evidence + AI-assisted timetable and fee reconciliation, "
-        "unified across 8 role portals. Designed in alignment with DPDP Act 2023 directives."
-    )
-    elements.append(Paragraph(overview_text, body_style))
-    elements.append(Spacer(1, 4))
+    # 2. Challenge vs. Automated Resolution Table
+    elements.append(Paragraph("<b>1. Campus Friction Bottlenecks & Automated AI Resolutions:</b>", h2_style))
+    challenge_data = [
+        [Paragraph("Operational Dimension", table_header_style), Paragraph("Traditional Campus ERP Friction", table_header_style), Paragraph("EduFlow AI OS Automated Resolution", table_header_style)],
+        [Paragraph("<b>Classroom Attendance</b>", table_cell_bold), Paragraph("~1 hr/day faculty instructional time lost in roll-calls", table_cell_style), Paragraph("Passive BLE 5.2/Wi-Fi dwell capture in < 3 seconds per lecture", table_cell_style)],
+        [Paragraph("<b>Accreditation SSR</b>", table_cell_bold), Paragraph("4–6 months of frantic manual spreadsheet collation", table_cell_style), Paragraph("Autonomous live Criteria 1–7 evidence aggregation & audit trails", table_cell_style)],
+        [Paragraph("<b>Tuition Fee Realization</b>", table_cell_bold), Paragraph("60+ days average collection lag with manual reminder friction", table_cell_style), Paragraph("Automated 4-tier WhatsApp nudges with instant UPI reconciliation", table_cell_style)],
+        [Paragraph("<b>Proxy Manipulation</b>", table_cell_bold), Paragraph("18%–25% buddy-punching & signature forgery in large halls", table_cell_style), Paragraph(">99% proxy resistance via rolling cryptographic HMAC-SHA256 nonces", table_cell_style)]
+    ]
+    challenge_table = Table(challenge_data, colWidths=[115, 197, 210])
+    challenge_table.setStyle(TableStyle([
+        ('BACKGROUND', (0,0), (-1,0), primary_color),
+        ('GRID', (0,0), (-1,-1), 0.5, border_color),
+        ('TOPPADDING', (0,0), (-1,-1), 1.9),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 1.9),
+        ('ROWBACKGROUNDS', (0,1), (-1,-1), [colors.white, card_bg]),
+    ]))
+    elements.append(challenge_table)
+    elements.append(Spacer(1, 3.5))
 
-    elements.append(Paragraph("<b>Verified Impact (Modeled Benchmark):</b>", h2_style))
-    impact_text = (
-        f"• ~2,700 faculty hours/year reclaimed ({STUDENT_COUNT.rstrip('+')}-student campus)<br/>"
-        f"• Projected {ANNUAL_SAVINGS_RANGE} annual savings (benchmark model)<br/>"
-        "• SSR compilation: months → days"
-    )
-    elements.append(Paragraph(impact_text, body_style))
-    elements.append(Spacer(1, 4))
+    # 3. Verified Impact Benchmark Table
+    elements.append(Paragraph("<b>2. Modeled Institutional Transformation & Financial Dividends:</b>", h2_style))
+    impact_data = [
+        [Paragraph("Impact Dimension", table_header_style), Paragraph("Operational Transformation", table_header_style), Paragraph(f"Institutional Milestone ({INSTITUTION_NAME})", table_header_style)],
+        [Paragraph("<b>Faculty Time Reclaimed</b>", table_cell_bold), Paragraph("Automated radio presence ingestion eliminates roll-call delays", table_cell_style), Paragraph(f"~2,700 faculty hours/year reclaimed ({STUDENT_COUNT.rstrip('+')}-student campus)", table_cell_style)],
+        [Paragraph("<b>Operating Economy</b>", table_cell_bold), Paragraph("Eliminates paper trails, consultant fees, and collection lag", table_cell_style), Paragraph(f"Projected {ANNUAL_SAVINGS_RANGE} annual savings (benchmark model)", table_cell_style)],
+        [Paragraph("<b>Accreditation Readiness</b>", table_cell_bold), Paragraph("Continuous digital artifact synthesis for NAAC Criteria 1–7", table_cell_style), Paragraph("SSR accreditation compilation compressed from months to days", table_cell_style)]
+    ]
+    impact_table = Table(impact_data, colWidths=[115, 197, 210])
+    impact_table.setStyle(TableStyle([
+        ('BACKGROUND', (0,0), (-1,0), primary_color),
+        ('GRID', (0,0), (-1,-1), 0.5, border_color),
+        ('TOPPADDING', (0,0), (-1,-1), 1.9),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 1.9),
+        ('ROWBACKGROUNDS', (0,1), (-1,-1), [colors.white, card_bg]),
+    ]))
+    elements.append(impact_table)
+    elements.append(Spacer(1, 3.5))
 
-    elements.append(Paragraph("<b>What's in This Dossier:</b>", h2_style))
-    toc_text = (
-        "• Architecture & multi-tenancy (p. 3)<br/>"
-        "• RF attendance mechanism (p. 4)<br/>"
-        "• DPDP alignment & quarantine (p. 5)<br/>"
-        "• 166-module portfolio (p. 6)<br/>"
-        "• Financial model & cloud SLA (p. 7–8)"
-    )
-    elements.append(Paragraph(toc_text, body_style))
-    elements.append(Spacer(1, 6))
+    # 4. Key Architectural Pillars Table
+    elements.append(Paragraph("<b>3. Key Architectural Pillars & Security Infrastructure:</b>", h2_style))
+    pillars_summary_data = [
+        [Paragraph("Architectural Pillar", table_header_style), Paragraph("Technical Implementation", table_header_style), Paragraph("Operational Guarantee Delivered", table_header_style)],
+        [Paragraph("<b>Zero-Friction Presence</b>", table_cell_bold), Paragraph("Dual BLE 5.2 & Wi-Fi 6 AP telemetry with in-room RSSI bounding", table_cell_style), Paragraph("Eliminates biometric queues; sub-3s automated lecture ingestion", table_cell_style)],
+        [Paragraph("<b>DPDP Act 2023 Privacy</b>", table_cell_bold), Paragraph("Edge-salted ephemeral tokens, SHA-256 nonces, 90-day purging", table_cell_style), Paragraph("Zero unencrypted biometric templates or raw MACs stored on disk", table_cell_style)],
+        [Paragraph("<b>Row-Level Isolation</b>", table_cell_bold), Paragraph("PostgreSQL Row-Level Security (RLS) bound to tenant token", table_cell_style), Paragraph("Enforced institutional boundary; zero unauthorized cross-tenant reads", table_cell_style)],
+        [Paragraph("<b>High-Concurrency Queue</b>", table_cell_bold), Paragraph("Redis in-memory ring-buffer pipeline (BullMQ telemetry workers)", table_cell_style), Paragraph("Sub-15ms ingest latency under simultaneous 4,000-student rush", table_cell_style)]
+    ]
+    pillars_summary_table = Table(pillars_summary_data, colWidths=[115, 197, 210])
+    pillars_summary_table.setStyle(TableStyle([
+        ('BACKGROUND', (0,0), (-1,0), primary_color),
+        ('GRID', (0,0), (-1,-1), 0.5, border_color),
+        ('TOPPADDING', (0,0), (-1,-1), 1.9),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 1.9),
+        ('ROWBACKGROUNDS', (0,1), (-1,-1), [colors.white, card_bg]),
+    ]))
+    elements.append(pillars_summary_table)
+    elements.append(Spacer(1, 3.5))
 
+    # 5. Autonomous AI Officers Table
+    elements.append(Paragraph("<b>4. Autonomous AI Governance Officers (Key Strategic Roles):</b>", h2_style))
+    officers_brief_data = [
+        [Paragraph("AI Officer Persona", table_header_style), Paragraph("Primary Governance Domain", table_header_style), Paragraph("Autonomous Operational Scope & Outputs", table_header_style)],
+        [Paragraph("<b>Accreditation Officer</b>", table_cell_bold), Paragraph("NAAC Criteria 1–7 & NIRF", table_cell_style), Paragraph("Continuous automated SSR evidence collation, QnM metric validation & live export", table_cell_style)],
+        [Paragraph("<b>Timetable Solver</b>", table_cell_bold), Paragraph("Academic Operations", table_cell_style), Paragraph("Multi-objective genetic algorithm resolving room capacity & <2% residual clashes", table_cell_style)],
+        [Paragraph("<b>Finance & Revenue</b>", table_cell_bold), Paragraph("Treasury & Tuition", table_cell_style), Paragraph("Predictive fee default modeling, automated 4-tier WhatsApp nudges & UPI reconciliation", table_cell_style)],
+        [Paragraph("<b>Student Success</b>", table_cell_bold), Paragraph("Mentorship & Retention", table_cell_style), Paragraph("Multi-signal early risk identification preventing statutory 75% attendance detentions", table_cell_style)],
+        [Paragraph("<b>CareerForge Officer</b>", table_cell_bold), Paragraph("Training & Placements", table_cell_style), Paragraph("Real-time ATS resume scoring benchmarked against 1,200+ industry job descriptions", table_cell_style)],
+        [Paragraph("<b>Socratic AI Tutor</b>", table_cell_bold), Paragraph("Pedagogical Support", table_cell_style), Paragraph("Curriculum-grounded adaptive tutoring guiding learners through engineering problems", table_cell_style)]
+    ]
+    officers_brief_table = Table(officers_brief_data, colWidths=[115, 125, 282])
+    officers_brief_table.setStyle(TableStyle([
+        ('BACKGROUND', (0,0), (-1,0), primary_color),
+        ('GRID', (0,0), (-1,-1), 0.5, border_color),
+        ('TOPPADDING', (0,0), (-1,-1), 1.8),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 1.8),
+        ('ROWBACKGROUNDS', (0,1), (-1,-1), [colors.white, card_bg]),
+    ]))
+    elements.append(officers_brief_table)
+    elements.append(Spacer(1, 3.5))
+
+    # 6. Dossier Roadmap Table
+    elements.append(Paragraph("<b>5. Executive Dossier Navigation & Verification Index:</b>", h2_style))
+    roadmap_toc_data = [
+        [Paragraph("Dossier Section", table_header_style), Paragraph("Architectural Focus", table_header_style), Paragraph("Key Technical Artifacts & Verified Implementations", table_header_style)],
+        [Paragraph("<b>Pages 2–3</b>", table_cell_bold), Paragraph("Architecture & Multi-Tenancy", table_cell_style), Paragraph("Node.js 22 modular monolith, PostgreSQL 16 RLS, BullMQ Redis pipeline", table_cell_style)],
+        [Paragraph("<b>Pages 4–5</b>", table_cell_bold), Paragraph("RF Telemetry & DPDP Security", table_cell_style), Paragraph("Log-Distance Path Loss, Kalman filter, foreign device quarantine state machine", table_cell_style)],
+        [Paragraph("<b>Page 6</b>", table_cell_bold), Paragraph("166-Module Ecosystem", table_cell_style), Paragraph("8 role portals, core academic operations, and 8 specialized AI officers", table_cell_style)],
+        [Paragraph("<b>Pages 7–9</b>", table_cell_bold), Paragraph("ROI, Cloud SLA & Attestation", table_cell_style), Paragraph("NIRF/NAAC attainment, Render live deployment, and testing certification", table_cell_style)]
+    ]
+    roadmap_toc_table = Table(roadmap_toc_data, colWidths=[70, 152, 300])
+    roadmap_toc_table.setStyle(TableStyle([
+        ('BACKGROUND', (0,0), (-1,0), primary_color),
+        ('GRID', (0,0), (-1,-1), 0.5, border_color),
+        ('TOPPADDING', (0,0), (-1,-1), 1.8),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 1.8),
+        ('ROWBACKGROUNDS', (0,1), (-1,-1), [colors.white, card_bg]),
+    ]))
+    elements.append(roadmap_toc_table)
+    elements.append(Spacer(1, 3.5))
+
+    # 7. Live Demonstration Callout CTA Box
     cta_data = [
         [Paragraph(
-            "<b>Institutional Next Steps:</b><br/>"
-            "→ <b>20-min live demo available:</b> <code>https://calendly.com/eduflow-ai/institutional-demo</code><br/>"
-            f"<b>Architect:</b> Shaik. Abdul Sammed (Founder) | Benchmark: {INSTITUTION_NAME}",
+            f"<b>Institutional Executive Walkthrough:</b> A 20-minute live demonstration of EduFlow AI OS tailored for {INSTITUTION_NAME} "
+            f"leadership is available. <b>Schedule Demo:</b> <code>https://calendly.com/eduflow-ai/institutional-demo</code><br/>"
+            f"<b>Architect Contact:</b> <b>Shaik. Abdul Sammed</b> (Founder & Lead Architect) | <i>Confidential & Proprietary</i>",
             callout_style
         )]
     ]
@@ -237,8 +323,8 @@ def build_pdf(target_path):
     cta_table.setStyle(TableStyle([
         ('BACKGROUND', (0,0), (-1,-1), colors.HexColor("#EFF6FF")),
         ('BOX', (0,0), (-1,-1), 1, accent_blue),
-        ('TOPPADDING', (0,0), (-1,-1), 4),
-        ('BOTTOMPADDING', (0,0), (-1,-1), 4),
+        ('TOPPADDING', (0,0), (-1,-1), 3.0),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 3.0),
         ('LEFTPADDING', (0,0), (-1,-1), 8),
         ('RIGHTPADDING', (0,0), (-1,-1), 8),
     ]))
