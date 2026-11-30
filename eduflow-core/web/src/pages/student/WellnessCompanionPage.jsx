@@ -7,6 +7,45 @@ export default function WellnessCompanionPage() {
   const [selectedMood, setSelectedMood] = useState('Good')
   const [sessionBooked, setSessionBooked] = useState(false)
   const [bookingMessage, setBookingMessage] = useState('')
+  const [breathingActive, setBreathingActive] = useState(false)
+  const [breathingPhase, setBreathingPhase] = useState('Ready for session')
+  const [breathingCount, setBreathingCount] = useState(4)
+
+  const handleStartBreathing = () => {
+    if (breathingActive) {
+      setBreathingActive(false)
+      setBreathingPhase('Session Paused')
+      return
+    }
+    setBreathingActive(true)
+    setBreathingPhase('Inhale slowly (4s)...')
+    setBreathingCount(4)
+    let phase = 0
+    let count = 4
+    const interval = setInterval(() => {
+      count -= 1
+      if (count <= 0) {
+        phase = (phase + 1) % 3
+        if (phase === 0) {
+          count = 4
+          setBreathingPhase('Inhale slowly (4s)...')
+        } else if (phase === 1) {
+          count = 7
+          setBreathingPhase('Hold your breath (7s)...')
+        } else {
+          count = 8
+          setBreathingPhase('Exhale steadily (8s)...')
+        }
+      }
+      setBreathingCount(count)
+    }, 1000)
+    setTimeout(() => {
+      clearInterval(interval)
+      setBreathingActive(false)
+      setBreathingPhase('Cycle Completed! Cortisol levels lowered.')
+      setBreathingCount(0)
+    }, 38000)
+  }
 
   const handleSelectMood = async (mood) => {
     setSelectedMood(mood)
@@ -85,10 +124,18 @@ export default function WellnessCompanionPage() {
               </div>
               <p className="text-muted small">Inhale for 4 seconds, hold for 7 seconds, and exhale steadily for 8 seconds to lower cortisol levels before exams.</p>
               <div className="p-3 bg-light rounded text-center my-auto">
-                <div className="display-6 fw-bold text-primary mb-1">04 : 00</div>
-                <div className="small text-muted">Ready for session</div>
+                <div className="display-6 fw-bold text-primary mb-1">
+                  {breathingActive ? `00 : 0${breathingCount}` : '04 : 00'}
+                </div>
+                <div className="small text-muted">{breathingPhase}</div>
               </div>
-              <button className="btn btn-outline-primary mt-3 w-100">Start Breathing Cycle</button>
+              <button
+                type="button"
+                onClick={handleStartBreathing}
+                className={`btn ${breathingActive ? 'btn-danger' : 'btn-outline-primary'} mt-3 w-100`}
+              >
+                {breathingActive ? 'Pause Breathing Cycle' : 'Start Breathing Cycle'}
+              </button>
             </div>
           </div>
 

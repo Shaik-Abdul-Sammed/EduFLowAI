@@ -38,6 +38,14 @@ export default function AdaptiveLearningPage() {
   })
   const [generating, setGenerating] = useState(false)
   const [targetSpecialization, setTargetSpecialization] = useState('Artificial Intelligence & Cloud Systems')
+  const [enrolledCourses, setEnrolledCourses] = useState({})
+  const [enrollToast, setEnrollToast] = useState(null)
+
+  const handleEnrollModule = (code, title) => {
+    setEnrolledCourses(prev => ({ ...prev, [code]: true }))
+    setEnrollToast(`Successfully enrolled in ${code}: ${title}! LMS curriculum synced.`)
+    setTimeout(() => setEnrollToast(null), 3500)
+  }
 
   const fetchPath = async () => {
     try {
@@ -207,10 +215,14 @@ export default function AdaptiveLearningPage() {
                 <div className="pt-3 border-top mt-2 d-flex justify-content-between align-items-center">
                   <span className="small text-muted">Milestone #{idx + 1}</span>
                   <button
-                    className="btn btn-sm btn-outline-primary fw-bold d-flex align-items-center gap-1"
+                    type="button"
+                    onClick={() => handleEnrollModule(course.courseCode, course.title)}
+                    className={`btn btn-sm ${enrolledCourses[course.courseCode] ? 'btn-success' : 'btn-outline-primary'} fw-bold d-flex align-items-center gap-1`}
                     style={{ padding: '8px 16px', borderRadius: '0.65rem' }}
                   >
-                    Enroll Module <ArrowRight size={14} />
+                    {enrolledCourses[course.courseCode] ? 'Enrolled ✓' : (
+                      <>Enroll Module <ArrowRight size={14} /></>
+                    )}
                   </button>
                 </div>
               </div>

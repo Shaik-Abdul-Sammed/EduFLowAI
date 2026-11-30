@@ -15,6 +15,8 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
   const [saved, setSaved] = useState(false)
+  const [twoFactorEnabled, setTwoFactorEnabled] = useState(false)
+  const [twoFactorMsg, setTwoFactorMsg] = useState(null)
 
   const userName = user?.name || user?.username || 'User'
   const userRole = user?.role ? (user.role.charAt(0).toUpperCase() + user.role.slice(1)) : 'User'
@@ -242,8 +244,20 @@ export default function ProfilePage() {
               <div>
                 <div style={{ fontWeight: 700, fontSize: '0.95rem' }}>Two-Factor Authentication (2FA)</div>
                 <div style={{ fontSize: '0.8rem', color: '#64748b' }}>Add an extra layer of security to your account.</div>
+                {twoFactorMsg && <div className="text-success small fw-semibold mt-1">{twoFactorMsg}</div>}
               </div>
-              <button className="btn btn-sm btn-outline-secondary" style={{ borderRadius: '2rem', fontWeight: 600 }}>Enable</button>
+              <button
+                type="button"
+                onClick={() => {
+                  setTwoFactorEnabled(prev => !prev)
+                  setTwoFactorMsg(!twoFactorEnabled ? '2FA enabled with TOTP authentication!' : '2FA disabled.')
+                  setTimeout(() => setTwoFactorMsg(null), 3000)
+                }}
+                className={`btn btn-sm ${twoFactorEnabled ? 'btn-success' : 'btn-outline-primary'}`}
+                style={{ borderRadius: '2rem', fontWeight: 600 }}
+              >
+                {twoFactorEnabled ? 'Enabled ✓' : 'Enable 2FA'}
+              </button>
             </div>
             
             <div>

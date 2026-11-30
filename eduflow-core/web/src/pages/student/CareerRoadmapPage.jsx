@@ -7,6 +7,7 @@ export default function CareerRoadmapPage() {
   const [selectedTrack, setSelectedTrack] = useState('Full Stack AI Systems')
   const [readinessScore, setReadinessScore] = useState(86)
   const [loading, setLoading] = useState(false)
+  const [selectedItemModal, setSelectedItemModal] = useState(null)
 
   const [tracks, setTracks] = useState({
     'Full Stack AI Systems': [
@@ -135,7 +136,11 @@ export default function CareerRoadmapPage() {
                     </td>
                     <td>{item.score}</td>
                     <td className="text-end">
-                      <button className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedItemModal(item)}
+                        className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
+                      >
                         View Resources <ChevronRight size={14} />
                       </button>
                     </td>
@@ -145,6 +150,41 @@ export default function CareerRoadmapPage() {
             </table>
           </div>
         </div>
+
+        {selectedItemModal && (
+          <div className="modal show d-block" tabIndex="-1" style={{ background: 'rgba(15,23,42,0.6)', backdropFilter: 'blur(3px)' }}>
+            <div className="modal-dialog modal-dialog-centered">
+              <div className="modal-content border-0 shadow-lg" style={{ borderRadius: '1.25rem' }}>
+                <div className="modal-header border-0 pb-0">
+                  <h5 className="modal-title fw-bold">Step {selectedItemModal.step}: {selectedItemModal.title}</h5>
+                  <button type="button" className="btn-close" onClick={() => setSelectedItemModal(null)}></button>
+                </div>
+                <div className="modal-body py-3">
+                  <p className="text-muted small mb-3">Institutional learning resources, laboratory modules, and industry benchmarks assigned for this milestone.</p>
+                  <div className="d-flex flex-column gap-2">
+                    <div className="p-3 bg-light rounded-3 d-flex justify-content-between align-items-center">
+                      <div>
+                        <div className="fw-semibold small">📚 Socratic Course Notes & Problem Sets</div>
+                        <div className="text-muted" style={{ fontSize: '0.75rem' }}>Dept of Computer Science & Engineering</div>
+                      </div>
+                      <span className="badge bg-primary">Verified</span>
+                    </div>
+                    <div className="p-3 bg-light rounded-3 d-flex justify-content-between align-items-center">
+                      <div>
+                        <div className="fw-semibold small">💻 Interactive Code Sandbox & Testbench</div>
+                        <div className="text-muted" style={{ fontSize: '0.75rem' }}>Automated compiler test suite (Dockerized)</div>
+                      </div>
+                      <span className="badge bg-success">Active</span>
+                    </div>
+                  </div>
+                </div>
+                <div className="modal-footer border-0 pt-0">
+                  <button type="button" className="btn btn-primary btn-sm px-3" onClick={() => setSelectedItemModal(null)}>Close</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </RolePageTemplate>
   )

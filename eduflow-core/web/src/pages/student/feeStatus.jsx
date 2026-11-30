@@ -46,6 +46,33 @@ export default function Page() {
     }
   }
 
+  const handleDownloadReceipt = (tx) => {
+    try {
+      const receiptContent = `================================================
+INSTITUTIONAL FEE PAYMENT RECEIPT
+================================================
+Receipt No    : ${tx.receipt}
+Transaction ID: ${tx.id}
+Date          : ${tx.date}
+Description   : ${tx.description}
+Amount Paid   : ₹${Number(tx.amount).toLocaleString('en-IN')}
+Payment Mode  : ${tx.method}
+Status        : ${tx.status.toUpperCase()}
+================================================
+Generated via EduFlow AI Financial Portal
+`
+      const blob = new Blob([receiptContent], { type: 'text/plain' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `Receipt_${tx.receipt}.txt`
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      URL.revokeObjectURL(url)
+    } catch (_e) {}
+  }
+
   useEffect(() => {
     fetchFeeData()
   }, [])
@@ -204,7 +231,12 @@ export default function Page() {
                             </td>
                             <td>
                               {tx.receipt ? (
-                                <button style={{ fontSize: '0.78rem', color: '#2563EB', background: 'none', border: 'none', cursor: 'pointer', fontWeight: 600, padding: 0 }}>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDownloadReceipt(tx)}
+                                  aria-label={`Download receipt ${tx.receipt}`}
+                                  style={{ fontSize: '0.78rem', color: '#2563EB', background: 'none', border: 'none', cursor: 'pointer', fontWeight: 600, padding: 0 }}
+                                >
                                   📄 {tx.receipt}
                                 </button>
                               ) : <span style={{ color: '#94a3b8', fontSize: '0.78rem' }}>—</span>}

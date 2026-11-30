@@ -56,6 +56,20 @@ export default function ResearchWorkspacePage() {
     fetchLogs()
   }, [projectId])
 
+  const handleDownloadDataset = (ds) => {
+    try {
+      const blob = new Blob([`Dataset: ${ds.name}\nFormat: ${ds.format}\nRows: ${ds.rows}\nUploadedBy: ${ds.uploadedBy}\nDownloaded at: ${new Date().toISOString()}`], { type: 'text/plain' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = ds.name.endsWith('.bin') || ds.name.endsWith('.csv') || ds.name.endsWith('.parquet') ? ds.name : `${ds.name}.txt`
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      URL.revokeObjectURL(url)
+    } catch (_e) {}
+  }
+
   const handleAddLog = async (e) => {
     e.preventDefault()
     if (!newLogMessage.trim()) return
@@ -181,7 +195,12 @@ export default function ResearchWorkspacePage() {
                         <td><span className="badge bg-light text-secondary border">{ds.format}</span></td>
                         <td>{ds.size}</td>
                         <td>
-                          <button className="btn btn-outline-primary btn-xs p-1" aria-label={`Download dataset ${ds.name}`}>
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadDataset(ds)}
+                            className="btn btn-outline-primary btn-xs p-1"
+                            aria-label={`Download dataset ${ds.name}`}
+                          >
                             <Download size={14} />
                           </button>
                         </td>

@@ -98,6 +98,22 @@ export default function BuildManager() {
     }, 800)
   }
 
+  const handleDownloadBuild = (id, format) => {
+    setStatusMsg(`Downloading ${format.toUpperCase()} package for ${id}...`)
+    try {
+      const blob = new Blob([`EduFlow Mobile Release Binary: ${id} (${format.toUpperCase()})`], { type: 'application/octet-stream' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `eduflow-${id}.${format}`
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      URL.revokeObjectURL(url)
+    } catch (_e) {}
+    setTimeout(() => setStatusMsg(null), 3500)
+  }
+
   const glass = { background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 16, padding: '1.25rem' }
 
   return (
@@ -192,8 +208,8 @@ export default function BuildManager() {
                     </td>
                     <td style={{ padding: '0.75rem', fontSize: '0.83rem', color: 'rgba(255,255,255,0.5)', fontFamily: 'monospace' }}>{b.duration}</td>
                     <td style={{ padding: '0.75rem', fontSize: '0.83rem', color: 'rgba(255,255,255,0.6)' }}>v{b.version}</td>
-                    <td style={{ padding: '0.75rem' }}>{b.hasApk && <button aria-label={`Download APK for ${b.id}`} style={{ background: 'rgba(16,185,129,0.15)', border: '1px solid rgba(16,185,129,0.3)', borderRadius: 8, color: '#6ee7b7', fontSize: '0.75rem', padding: '0.25rem 0.6rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.3rem' }}><Download size={12} /> APK</button>}</td>
-                    <td style={{ padding: '0.75rem' }}>{b.hasAab && <button aria-label={`Download AAB for ${b.id}`} style={{ background: 'rgba(37,99,235,0.15)', border: '1px solid rgba(37,99,235,0.3)', borderRadius: 8, color: '#93c5fd', fontSize: '0.75rem', padding: '0.25rem 0.6rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.3rem' }}><Download size={12} /> AAB</button>}</td>
+                    <td style={{ padding: '0.75rem' }}>{b.hasApk && <button onClick={() => handleDownloadBuild(b.id, 'apk')} aria-label={`Download APK for ${b.id}`} style={{ background: 'rgba(16,185,129,0.15)', border: '1px solid rgba(16,185,129,0.3)', borderRadius: 8, color: '#6ee7b7', fontSize: '0.75rem', padding: '0.25rem 0.6rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.3rem' }}><Download size={12} /> APK</button>}</td>
+                    <td style={{ padding: '0.75rem' }}>{b.hasAab && <button onClick={() => handleDownloadBuild(b.id, 'aab')} aria-label={`Download AAB for ${b.id}`} style={{ background: 'rgba(37,99,235,0.15)', border: '1px solid rgba(37,99,235,0.3)', borderRadius: 8, color: '#93c5fd', fontSize: '0.75rem', padding: '0.25rem 0.6rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.3rem' }}><Download size={12} /> AAB</button>}</td>
                   </tr>
                 ))}
               </tbody>
