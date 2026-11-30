@@ -44,7 +44,7 @@ describe('Timetable Upload and Delta Regeneration Page', () => {
     })
 
     expect(global.fetch).toHaveBeenCalledWith(
-      expect.stringContaining('/api/admin/timetable'),
+      expect.stringMatching(/\/v1\/admin\/timetable/),
       expect.objectContaining({
         method: 'POST'
       })

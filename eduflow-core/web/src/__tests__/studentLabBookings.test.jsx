@@ -76,7 +76,7 @@ describe('Student Lab Bookings Page', () => {
 
     await waitFor(() => {
       expect(global.fetch).toHaveBeenCalledWith(
-        '/v1/support/tickets',
+        expect.stringMatching(/\/v1\/support\/tickets/),
         expect.objectContaining({
           method: 'POST',
           body: expect.stringContaining('lab_booking')

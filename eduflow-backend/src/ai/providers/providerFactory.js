@@ -1662,6 +1662,8 @@ Estimated hours saved: 120 hrs | Consulting cost saved: ₹3,00,000`
     const institution = "Sri Siddhartha Institute of Technology (SSIT)";
     return `### ⚡ EduFlow AI OS — Institutional Intelligence Active
 
+I am currently in offline mode, but I received your data: ${cleanPrompt}.
+
 Hello! I am **EduFlow AI OS**, the Autonomous Institution Operating System serving **${institution}**.
 
 I continuously assist institutional leadership, faculty, and administrators with autonomous academic, accreditation, and operational workflows:
@@ -1679,9 +1681,7 @@ You can ask me to:
 - *"Resolve 3rd-semester CSE room clash between Lab 2 and Lecture Hall 104"*
 - *"List top 10 at-risk students with attendance under 75% for faculty intervention"*
 - *"Predict B.Tech CSE applicant yield and branch conversion rates"*
-- *"Reconcile recent term fee deposits and show 60-day outstanding defaulters"*
-
-*Query processed:* "${cleanPrompt}"`;
+- *"Reconcile recent term fee deposits and show 60-day outstanding defaulters"*`;
   }
 
   async chat(messages, systemPrompt) {

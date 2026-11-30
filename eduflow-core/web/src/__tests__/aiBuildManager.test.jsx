@@ -79,7 +79,7 @@ describe('AI Build Manager Page', () => {
 
     await waitFor(() => {
       expect(global.fetch).toHaveBeenCalledWith(
-        '/api/backup/snapshot',
+        expect.stringMatching(/\/v1\/backup\/snapshot/),
         expect.objectContaining({
           method: 'POST'
         })

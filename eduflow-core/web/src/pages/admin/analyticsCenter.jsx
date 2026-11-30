@@ -45,6 +45,8 @@ export default function AnalyticsCenterPage() {
           setData(resData)
           return
         }
+      } else {
+        setError(`Analytics service responded with status ${res.status}`)
       }
     } catch (_err) {
       // Fallback gracefully to defaultAnalytics

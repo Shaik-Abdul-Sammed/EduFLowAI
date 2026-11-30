@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
-    "test": "node --test",
+    "test": "NODE_ENV=test DB_MODE=memory node --test",
     "test:coverage": "node --experimental-test-coverage --test",
     "coverage": "node --experimental-test-coverage --test",
     "seed:naac": "node scripts/seed-naac-data.js",
