@@ -184,21 +184,62 @@ export class IntentClassifier {
       matchedPattern = 'inquiry question pattern matched'
     }
 
-    // 2. Sub-Agent Domain Determination
-    let targetDomain = context.officerType || context.domain || 'accreditation'
+    // 2. Sub-Agent Domain Scoring & Out-of-Domain Detection
+    const domainKeywords = {
+      accreditation: ['naac', 'ssr', 'criteria', 'criterion', 'accredit', 'nba', 'ugc', 'nep', 'curriculum', 'syllabus', 'compliance', 'grievance', 'calendar', 'semester', 'aicte', 'iqac', 'aqar'],
+      'student-success': ['student', 'students', 'dropout', 'cgpa', 'gpa', 'attendance', 'at-risk', 'retention', 'backlog', 'shortage', 'condonation', 'cohort', 'male', 'female', 'marks', 'grade'],
+      timetable: ['timetable', 'schedule', 'clash', 'slot', 'room', 'hall', 'classroom', 'lab'],
+      admissions: ['admission', 'admissions', 'applicant', 'inquiry', 'funnel', 'yield', 'seat', 'intake', 'enrollment'],
+      finance: ['fee', 'fees', 'finance', 'defaulter', 'defaulters', 'invoice', 'arrear', 'arrears', 'dues', 'reconcil', 'upi', 'tuition', 'scholarship', 'payroll'],
+      nirf: ['nirf', 'rank', 'ranking', 'peer', 'benchmark', 'tlr'],
+    }
+    const genericAcademicWords = /\b(report|reports|summary|overview|audit|portal|alert|alerts|faculty|staff|hr|non-teaching|department|college|university|campus|institution|exam|exams)\b/i
 
-    if (lower.includes('naac') || lower.includes('ssr') || lower.includes('criteria') || lower.includes('accredit') || lower.includes('nba')) {
-      targetDomain = 'accreditation'
-    } else if (lower.includes('student') || lower.includes('dropout') || lower.includes('cgpa') || lower.includes('attendance') || lower.includes('at-risk') || lower.includes('retention')) {
-      targetDomain = 'student-success'
-    } else if (lower.includes('timetable') || lower.includes('schedule') || lower.includes('clash') || lower.includes('slot') || lower.includes('room') || lower.includes('hall')) {
-      targetDomain = 'timetable'
-    } else if (lower.includes('admission') || lower.includes('applicant') || lower.includes('inquiry') || lower.includes('funnel') || lower.includes('yield') || lower.includes('seat')) {
-      targetDomain = 'admissions'
-    } else if (lower.includes('fee') || lower.includes('finance') || lower.includes('defaulter') || lower.includes('invoice') || lower.includes('arrear') || lower.includes('dues') || lower.includes('reconcil')) {
-      targetDomain = 'finance'
-    } else if (lower.includes('nirf') || lower.includes('rank') || lower.includes('peer') || lower.includes('benchmark')) {
-      targetDomain = 'nirf'
+    const scores = {}
+    let totalMatched = 0
+    for (const [dom, kws] of Object.entries(domainKeywords)) {
+      let count = 0
+      for (const kw of kws) {
+        if (new RegExp(`\\b${kw}\\b`, 'i').test(lower)) count++
+      }
+      scores[dom] = count
+      totalMatched += count
+    }
+
+    const hasGenericAcademic = genericAcademicWords.test(lower)
+    const hasExplicitContext = Boolean(context.officerType || context.domain)
+
+    // Out-of-domain guard: no domain keywords, no generic academic terms, no data analysis, no explicit officer context
+    if (totalMatched === 0 && !hasGenericAcademic && !isDataAnalysis && !isGeneralStaffQuery && !hasExplicitContext) {
+      return {
+        intent: 'OUT_OF_DOMAIN',
+        targetDomain: 'out-of-domain',
+        subAgent: null,
+        confidence: 0.90,
+        isOutOfDomain: true,
+        needsClarification: true,
+        reasoning: 'no institutional or statutory domain keywords matched',
+        extractedParams: {},
+      }
+    }
+
+    // Pick highest scoring domain (preserve tie-break priority)
+    let targetDomain = context.officerType || context.domain || 'accreditation'
+    let bestScore = 0
+    let secondScore = 0
+    for (const dom of ['accreditation', 'student-success', 'timetable', 'admissions', 'finance', 'nirf']) {
+      if (scores[dom] > bestScore) {
+        secondScore = bestScore
+        bestScore = scores[dom]
+        targetDomain = dom
+      } else if (scores[dom] > secondScore) {
+        secondScore = scores[dom]
+      }
+    }
+
+    const isAmbiguous = !isGeneralStaffQuery && !isDataAnalysis && (bestScore === 0 || (bestScore > 0 && bestScore === secondScore))
+    if (isAmbiguous && confidence > 0.65) {
+      confidence = 0.58
     }
 
     // 3. Sub-agent router mapping
@@ -224,6 +265,9 @@ export class IntentClassifier {
       targetDomain,
       subAgent: subAgentMap[targetDomain] || 'GeneralOfficerSubAgent',
       confidence,
+      isOutOfDomain: false,
+      isAmbiguous,
+      needsClarification: isAmbiguous,
       reasoning: matchedPattern,
       extractedParams,
     }

@@ -165,8 +165,8 @@ function runRoutingBenchmark() {
 
     const withoutRes = IntentClassifier.classify(item.q)
 
-    const matchWith = item.d === 'out-of-domain' ? false : withRes.targetDomain === item.d
-    const matchWithout = item.d === 'out-of-domain' ? false : withoutRes.targetDomain === item.d
+    const matchWith = withRes.targetDomain === item.d
+    const matchWithout = withoutRes.targetDomain === item.d
 
     results.withAutoCorrect[item.cat].n++
     results.withAutoCorrect.total.n++
@@ -184,8 +184,8 @@ function runRoutingBenchmark() {
   }
 
   const inDomainN = 80
-  const inDomainWithK = results.withAutoCorrect.total.k
-  const inDomainWithoutK = results.withoutAutoCorrect.total.k
+  const inDomainWithK = results.withAutoCorrect.total.k - results.withAutoCorrect.outOfDomain.k
+  const inDomainWithoutK = results.withoutAutoCorrect.total.k - results.withoutAutoCorrect.outOfDomain.k
 
   return {
     totalQueries: evalSet.length,

@@ -3,30 +3,92 @@ import { BaseProvider } from './BaseProvider.js'
 export class FallbackProvider extends BaseProvider {
   /**
    * @param {BaseProvider[]} providers Array of providers to attempt in order
+   * @param {{ timeoutMs?: number, maxRetries?: number }} options
    */
-  constructor(providers = []) {
+  constructor(providers = [], options = {}) {
     super()
     if (!providers.length) {
       throw new Error('FallbackProvider requires at least one provider')
     }
     this.providers = providers
     this.name = 'fallback'
+    this.timeoutMs = options.timeoutMs ?? 15000
+    this.maxRetries = options.maxRetries ?? 0
+    this.lastErrors = []
+    this.lastTransitions = 0
+  }
+
+  _isValidResponse(operationName, result) {
+    if (result === null || result === undefined) return false
+    if (operationName === 'chat') {
+      if (typeof result !== 'string') return false
+      if (result.trim().length === 0) return false
+      return true
+    }
+    if (operationName === 'extractStructured' || operationName === 'analyzeAndRepair') {
+      if (typeof result === 'string') {
+        try {
+          const parsed = JSON.parse(result)
+          return parsed !== null && typeof parsed === 'object'
+        } catch {
+          return false
+        }
+      }
+      return typeof result === 'object'
+    }
+    if (operationName === 'generateCode') {
+      if (typeof result === 'string') return result.trim().length > 0
+      return typeof result === 'object' && Object.keys(result).length > 0
+    }
+    return true
+  }
+
+  async _callWithTimeout(fn, timeoutMs) {
+    if (!timeoutMs || timeoutMs <= 0) return fn()
+    let timer = null
+    try {
+      return await Promise.race([
+        fn(),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error(`Provider timeout after ${timeoutMs}ms`)), timeoutMs)
+          timer.unref?.()
+        }),
+      ])
+    } finally {
+      if (timer) clearTimeout(timer)
+    }
   }
 
   async _executeWithFallback(operationName, args) {
     let lastError = null
     const errors = []
+    let transitions = 0
 
     for (const provider of this.providers) {
-      try {
-        const result = await provider[operationName](...args)
-        this.lastSuccessfulProviderName = provider.constructor.name
-        return result
-      } catch (err) {
-        lastError = err
-        errors.push({ provider: provider.constructor.name, error: err.message })
+      const providerName = provider?.constructor?.name || 'UnknownProvider'
+      for (let attempt = 0; attempt <= this.maxRetries; attempt++) {
+        try {
+          const result = await this._callWithTimeout(
+            () => provider[operationName](...args),
+            this.timeoutMs
+          )
+          if (!this._isValidResponse(operationName, result)) {
+            throw new Error(`Invalid or empty ${operationName} response from ${providerName}`)
+          }
+          this.lastSuccessfulProviderName = providerName
+          this.lastErrors = errors
+          this.lastTransitions = transitions
+          return result
+        } catch (err) {
+          lastError = err
+          errors.push({ provider: providerName, attempt: attempt + 1, error: err.message })
+        }
       }
+      transitions++
     }
+
+    this.lastErrors = errors
+    this.lastTransitions = transitions
 
     // Safety fallback: if all configured providers fail, fall back to MockProvider
     try {
