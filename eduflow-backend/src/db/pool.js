@@ -78,12 +78,19 @@ if (!process.env.RENDER && /@dpg-[a-z0-9]+-[a-z0-9]+(?=[:/])/.test(normalizedDat
 }
 
 const isRemote = /render\.com|dpg-/.test(normalizedDatabaseUrl);
+const isPgBouncer = Boolean(
+  process.env.USE_PGBOUNCER === 'true' ||
+  normalizedDatabaseUrl.includes(':6432') ||
+  normalizedDatabaseUrl.includes('pgbouncer=true')
+);
+
 const realPoolConfig = {
   connectionString: normalizedDatabaseUrl,
-  max: 50,
+  max: Number(process.env.DB_POOL_MAX) || (isPgBouncer ? 100 : 50),
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 10000,
-  maxUses: 7500,
+  maxUses: isPgBouncer ? 20000 : 7500,
+  statement_timeout: 30000,
 };
 const isInternalRender = normalizedDatabaseUrl.includes('dpg-') && !normalizedDatabaseUrl.includes('.render.com');
 const needsSsl = (

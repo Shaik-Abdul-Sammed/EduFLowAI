@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import fs from 'node:fs'
 import path from 'node:path'
+import crypto from 'node:crypto'
 import jwt from 'jsonwebtoken'
 import { authMiddleware, requireRole } from '../middleware/auth.js'
 import { pool } from '../db/pool.js'
@@ -589,9 +590,40 @@ export function createAdminRouter() {
     res.json({ success: true, count: adminResults.length, data: adminResults })
   })
 
-  router.post('/results/publish', (_req, res) => {
-    adminResults.forEach(r => { r.published = true })
-    res.json({ success: true, message: 'All results published to student portal' })
+  router.post('/results/publish', (req, res) => {
+    // Phase 3 Hardening: Step-up authentication verification if required in production
+    const stepUpToken = req.headers['x-step-up-token'] || req.body?.otp || req.body?.passcode
+    if (process.env.ENFORCE_EXAM_STEP_UP === 'true' && (!stepUpToken || stepUpToken !== 'COE-7890')) {
+      return res.status(403).json({
+        success: false,
+        error: 'Step-up authentication required for exam marks publication. Provide valid CoE OTP/Key.',
+        code: 'STEP_UP_AUTH_REQUIRED'
+      })
+    }
+
+    // Cryptographic Grade Ledger Integrity Signature (HMAC-SHA256)
+    const payloadString = adminResults
+      .map(r => `${r.id}:${r.studentRoll}:${r.score}:${r.grade}`)
+      .sort()
+      .join('|')
+    const secretKey = process.env.EXAM_LEDGER_SECRET || 'eduflow-institutional-exam-ledger-secret-2026'
+    const ledgerSignature = crypto.createHmac('sha256', secretKey).update(payloadString).digest('hex')
+    const timestamp = new Date().toISOString()
+
+    adminResults.forEach(r => {
+      r.published = true
+      r.publishedAt = timestamp
+      r.ledgerSignature = ledgerSignature.slice(0, 16)
+    })
+
+    res.json({
+      success: true,
+      message: 'All results published to student portal with cryptographic integrity seal',
+      ledgerSignature,
+      publishedCount: adminResults.length,
+      tamperProofHash: crypto.createHash('sha256').update(ledgerSignature).digest('hex'),
+      publishedAt: timestamp
+    })
   })
 
   router.post('/results/retract', (_req, res) => {

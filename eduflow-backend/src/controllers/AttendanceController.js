@@ -1,5 +1,6 @@
 import { AttendanceIngestionService } from '../services/attendance/AttendanceIngestionService.js'
 import { AttendanceAnalysis } from '../services/attendance/AttendanceAnalysis.js'
+import { AttendanceQueueService } from '../services/attendance/AttendanceQueueService.js'
 import {
   classifyPresence,
   computeCalibration,
@@ -119,6 +120,60 @@ export class AttendanceController {
     } catch (err) {
       return res.status(500).json({ error: 'Failed to sync attendance sources' })
     }
+  }
+
+  /**
+   * Ingest a single high-frequency biometric/RFID punch into the decoupled queue
+   * POST /api/v1/attendance/punch
+   */
+  static async ingestPunch(req, res) {
+    try {
+      const punchData = {
+        ...req.body,
+        institution_id: req.user?.institutionId || req.body?.institution_id || 1,
+      }
+      const result = AttendanceQueueService.enqueuePunch(punchData)
+      return res.status(result.deduplicated ? 200 : 202).json({
+        success: true,
+        ...result,
+      })
+    } catch (err) {
+      logger.error(`Error in ingestPunch: ${err.message}`)
+      return res.status(500).json({ error: 'Failed to process biometric punch' })
+    }
+  }
+
+  /**
+   * Ingest a batch of biometric punches with automatic deduplication
+   * POST /api/v1/attendance/punch/batch
+   */
+  static async ingestPunchBatch(req, res) {
+    try {
+      const punches = Array.isArray(req.body?.punches) ? req.body.punches : Array.isArray(req.body) ? req.body : []
+      const instId = req.user?.institutionId || 1
+      const normalized = punches.map(p => ({ ...p, institution_id: p.institution_id || instId }))
+      const result = AttendanceQueueService.enqueueBatch(normalized)
+      return res.status(202).json({
+        success: true,
+        message: `Accepted ${result.accepted} punches into ingestion queue (${result.duplicates} deduplicated)`,
+        ...result,
+      })
+    } catch (err) {
+      logger.error(`Error in ingestPunchBatch: ${err.message}`)
+      return res.status(500).json({ error: 'Failed to process batch punches' })
+    }
+  }
+
+  /**
+   * Real-time metrics for queue depth & throughput
+   * GET /api/v1/attendance/queue/metrics
+   */
+  static async getQueueMetrics(req, res) {
+    const metrics = AttendanceQueueService.getMetrics()
+    return res.status(200).json({
+      success: true,
+      data: metrics,
+    })
   }
 
   static async getAtRisk(req, res) {

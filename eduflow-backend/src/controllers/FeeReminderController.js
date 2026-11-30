@@ -1,4 +1,5 @@
 import { FeeReminderService } from '../services/finance/FeeReminderService.js'
+import { BankReconciliationService } from '../services/finance/BankReconciliationService.js'
 
 export class FeeReminderController {
   /**
@@ -57,6 +58,16 @@ export class FeeReminderController {
       let sentCount = 0
 
       for (const inv of targets) {
+        // Phase 3 Hardening: Check 48-hour bank clearing dispute buffer
+        if (BankReconciliationService.isCoveredUnderDisputeBuffer(inv)) {
+          results.push({
+            invoiceId: inv.id,
+            skipped: true,
+            reason: 'Payment clearing or dispute grace buffer active (no notification dispatched)',
+          })
+          continue
+        }
+
         for (const ch of selectedChannels) {
           const outcome = await FeeReminderService.sendReminder(inv, ch, institutionId)
           results.push(outcome)
@@ -171,7 +182,9 @@ export class FeeReminderController {
       const institutionId = req.user?.institutionId || 1
       const overdue = await FeeReminderService.findOverdueInvoices(institutionId)
       const overdueList = Array.isArray(overdue) ? overdue : []
-      const defaulters = overdueList.filter((inv) => (inv.daysOverdue || 0) >= 60)
+      const defaulters = overdueList
+        .filter((inv) => (inv.daysOverdue || 0) >= 60)
+        .filter((inv) => !BankReconciliationService.isCoveredUnderDisputeBuffer(inv))
 
       const escalations = defaulters.map((inv) => ({
         invoiceId: inv.id,
@@ -194,6 +207,39 @@ export class FeeReminderController {
     } catch (err) {
       console.error('FeeReminderController.autoEscalateDefaulters error:', err)
       return res.status(500).json({ error: 'Failed to auto-escalate fee defaulters', details: err.message })
+    }
+  }
+
+  /**
+   * Batch Bank Statement Reconciliation (CSV / MT940 / UTR matching)
+   * POST /api/v1/fee-reminders/reconcile-bank-statement
+   */
+  static async reconcileBankStatement(req, res) {
+    try {
+      const institutionId = req.user?.institutionId || 1
+      const { statementContent, statementRows } = req.body || {}
+      const overdue = await FeeReminderService.findOverdueInvoices(institutionId)
+      const overdueList = Array.isArray(overdue) ? overdue : []
+      const report = BankReconciliationService.reconcileStatement(statementContent || statementRows, overdueList)
+      return res.status(200).json(report)
+    } catch (err) {
+      console.error('FeeReminderController.reconcileBankStatement error:', err)
+      return res.status(500).json({ error: 'Failed to reconcile bank statement', details: err.message })
+    }
+  }
+
+  /**
+   * Register a 48-hour dispute / offline payment slip claim
+   * POST /api/v1/fee-reminders/dispute
+   */
+  static async registerDispute(req, res) {
+    try {
+      const { invoiceId, remarks } = req.body || {}
+      if (!invoiceId) return res.status(400).json({ error: 'invoiceId is required' })
+      const dispute = BankReconciliationService.registerDisputeBuffer(invoiceId, remarks)
+      return res.status(200).json({ success: true, message: 'Dispute grace buffer activated for 48 hours', data: dispute })
+    } catch (err) {
+      return res.status(500).json({ error: err.message })
     }
   }
 }

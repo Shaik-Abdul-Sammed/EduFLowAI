@@ -1747,6 +1747,11 @@ export function createAIProvider() {
       case 'ollama':
         primary = new OllamaProvider()
         break
+      case 'vllm':
+        process.env.AI_BASE_URL = process.env.AI_BASE_URL || process.env.VLLM_BASE_URL || 'http://localhost:8000/v1'
+        process.env.AI_API_KEY = process.env.AI_API_KEY || process.env.VLLM_API_KEY || 'vllm-local'
+        primary = new OpenAIProvider()
+        break
       case 'lmstudio':
         process.env.AI_BASE_URL = process.env.AI_BASE_URL || 'http://localhost:1234/v1'
         process.env.AI_API_KEY = process.env.AI_API_KEY || 'lm-studio'

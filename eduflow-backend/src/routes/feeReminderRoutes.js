@@ -13,6 +13,8 @@ export function createFeeReminderRouter() {
   router.post('/settings', FeeReminderController.updateSettings)
   router.post('/test-preview', FeeReminderController.sendTestPreview)
   router.post('/auto-escalate', FeeReminderController.autoEscalateDefaulters)
+  router.post('/reconcile-bank-statement', FeeReminderController.reconcileBankStatement)
+  router.post('/dispute', FeeReminderController.registerDispute)
 
   return router
 }

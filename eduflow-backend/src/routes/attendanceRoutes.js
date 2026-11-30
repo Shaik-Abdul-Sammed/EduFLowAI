@@ -7,7 +7,14 @@ const router = express.Router()
 // Presence Pulse Report (Callable by student app / background beacon pulse with session code)
 router.post('/presence/report', AttendanceController.reportPresence)
 
+// High-throughput biometric & RFID punch ingestion (supports high-concurrency 9:00 AM rush)
+router.post('/punch', AttendanceController.ingestPunch)
+router.post('/punch/batch', AttendanceController.ingestPunchBatch)
+
 router.use(authMiddleware)
+
+// Real-time punch ingestion queue metrics
+router.get('/queue/metrics', AttendanceController.getQueueMetrics)
 
 // Session-bound rotating code to prevent proxy attendance (Faculty-only)
 router.post('/session/:sessionId/code', requireRole('faculty', 'admin', 'hod', 'teacher'), AttendanceController.generateSessionCode)
