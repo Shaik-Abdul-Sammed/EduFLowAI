@@ -252,6 +252,47 @@ export class RealWorldDataSanitizer {
 
     return rows
   }
+
+  /**
+   * Parses messy CSV exports and quarantines malformed rows missing required fields
+   * or containing only empty cells so legacy Excel/Tally exports never corrupt DB state.
+   *
+   * @param {string} csvText
+   * @param {string[]} requiredFields
+   * @returns {{ validRows: Array, quarantinedRows: Array, totalRows: number }}
+   */
+  static parseCSVWithQuarantine(csvText, requiredFields = []) {
+    const rows = this.parseCSV(csvText)
+    const validRows = []
+    const quarantinedRows = []
+
+    rows.forEach((row, idx) => {
+      const values = Object.values(row)
+      const allEmpty = values.length === 0 || values.every((v) => String(v || '').trim() === '')
+      if (allEmpty) {
+        quarantinedRows.push({ rowNumber: idx + 1, row, reason: 'Empty or corrupted row' })
+        return
+      }
+
+      const missing = requiredFields.filter((f) => !row[f] || String(row[f]).trim() === '')
+      if (missing.length > 0) {
+        quarantinedRows.push({
+          rowNumber: idx + 1,
+          row,
+          reason: `Missing required field(s): ${missing.join(', ')}`,
+        })
+        return
+      }
+
+      validRows.push(row)
+    })
+
+    return {
+      validRows,
+      quarantinedRows,
+      totalRows: rows.length,
+    }
+  }
 }
 
 export default RealWorldDataSanitizer

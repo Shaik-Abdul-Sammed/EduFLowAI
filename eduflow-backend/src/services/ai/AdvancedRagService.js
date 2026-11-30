@@ -5,6 +5,14 @@ import { logger } from '../../utils/logger.js'
  * Advanced RAG Service with pgvector / in-memory cosine similarity and re-ranking.
  */
 export class AdvancedRagService {
+  static queryCache = new Map()
+  static CACHE_TTL_MS = 5 * 60 * 1000 // 5 minutes
+  static MAX_CACHE_ENTRIES = 500
+
+  static clearCache() {
+    this.queryCache.clear()
+  }
+
   /**
    * Compute cosine similarity between two numeric vectors.
    * Formula: (A · B) / (||A|| * ||B||)
@@ -132,6 +140,15 @@ export class AdvancedRagService {
   static async searchKnowledgeBase(query = '', institutionId = 1, options = {}) {
     const topK = options.topK || 5
     const candidateLimit = options.candidateLimit || 20
+    const normalizedCacheKey = `${institutionId}:${topK}:${String(query).trim().toLowerCase()}`
+
+    if (!options.bypassCache && !options.embedding) {
+      const cached = this.queryCache.get(normalizedCacheKey)
+      if (cached && Date.now() - cached.cachedAt < this.CACHE_TTL_MS) {
+        return cached.results
+      }
+    }
+
     const queryVector = options.embedding || this.generateFastEmbedding(query)
 
     let rawCandidates = []
@@ -206,7 +223,17 @@ export class AdvancedRagService {
     }
 
     // 4. Apply 2-stage Re-ranking
-    return this.rerankChunks(rawCandidates, query, { topK })
+    const ranked = this.rerankChunks(rawCandidates, query, { topK })
+
+    if (!options.bypassCache && !options.embedding && normalizedCacheKey) {
+      if (this.queryCache.size >= this.MAX_CACHE_ENTRIES) {
+        const oldestKey = this.queryCache.keys().next().value
+        this.queryCache.delete(oldestKey)
+      }
+      this.queryCache.set(normalizedCacheKey, { results: ranked, cachedAt: Date.now() })
+    }
+
+    return ranked
   }
 }
 

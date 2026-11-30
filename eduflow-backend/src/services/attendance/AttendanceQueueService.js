@@ -5,12 +5,14 @@ import { RealWorldDataSanitizer } from '../../utils/RealWorldDataSanitizer.js'
 export class AttendanceQueueService {
   static queue = []
   static seenPunches = new Map() // key -> timestamp for 60s sliding window deduplication
+  static seenIdempotencyKeys = new Map() // explicit event_id / idempotency_key -> timestamp
   static isProcessing = false
   static flushInterval = null
   static metrics = {
     totalEnqueued: 0,
     totalProcessed: 0,
     totalDeduplicated: 0,
+    totalQuarantined: 0,
     lastFlushDurationMs: 0,
     activeQueueDepth: 0,
   }
@@ -41,7 +43,30 @@ export class AttendanceQueueService {
   static enqueuePunch(punch) {
     this.init()
 
-    const studentIdentifier = punch.student_id || punch.badge_id || punch.student_external_id || 'UNKNOWN'
+    if (!punch || typeof punch !== 'object') {
+      this.metrics.totalQuarantined++
+      return { enqueued: false, deduplicated: false, quarantined: true, reason: 'Invalid punch payload' }
+    }
+
+    const rawId = punch.student_id || punch.badge_id || punch.student_external_id
+    const studentIdentifier = rawId !== undefined && rawId !== null ? String(rawId).trim() : ''
+    if (!studentIdentifier || studentIdentifier.toUpperCase() === 'UNKNOWN') {
+      this.metrics.totalQuarantined++
+      return { enqueued: false, deduplicated: false, quarantined: true, reason: 'Missing student identifier' }
+    }
+
+    const idempotencyKey = punch.idempotency_key || punch.event_id
+    if (idempotencyKey && this.seenIdempotencyKeys.has(String(idempotencyKey))) {
+      this.metrics.totalDeduplicated++
+      return {
+        enqueued: false,
+        deduplicated: true,
+        message: 'Duplicate idempotency_key ignored',
+        studentIdentifier,
+        idempotencyKey: String(idempotencyKey),
+      }
+    }
+
     const terminalId = punch.terminal_id || 'DEFAULT_GATE'
     const punchDate = RealWorldDataSanitizer.parseDate(punch.timestamp, new Date())
     const punchTime = punchDate.getTime()
@@ -49,20 +74,26 @@ export class AttendanceQueueService {
     const dedupeKey = `${studentIdentifier}_${terminalId}_${minuteWindow}`
 
     const now = Date.now()
-    // Check sliding window deduplication
-    const lastSeen = this.seenPunches.get(dedupeKey)
-    if (lastSeen && (now - lastSeen) < this.DEDUPE_WINDOW_MS) {
+    // Check punch-minute window deduplication (catches both live double-taps and delayed device replays)
+    if (this.seenPunches.has(dedupeKey)) {
       this.metrics.totalDeduplicated++
       return {
         enqueued: false,
         deduplicated: true,
-        message: 'Duplicate punch within 60s sliding window ignored',
+        message: 'Duplicate punch within 60s window ignored',
         studentIdentifier,
         terminalId,
       }
     }
 
     this.seenPunches.set(dedupeKey, now)
+    if (idempotencyKey) {
+      this.seenIdempotencyKeys.set(String(idempotencyKey), now)
+      if (this.seenIdempotencyKeys.size > 20000) {
+        const oldestKey = this.seenIdempotencyKeys.keys().next().value
+        this.seenIdempotencyKeys.delete(oldestKey)
+      }
+    }
 
     // Housekeeping: purge entries older than 2 minutes from seenPunches
     if (this.seenPunches.size > 20000) {
@@ -100,22 +131,42 @@ export class AttendanceQueueService {
   }
 
   /**
-   * Enqueue a batch of punches (e.g. from biometric gateway sync)
+   * Enqueue a batch of punches (e.g. from biometric gateway sync).
+   * Sorts out-of-order timestamps chronologically and quarantines malformed items.
    */
   static enqueueBatch(punches = []) {
+    if (!Array.isArray(punches)) {
+      return { totalReceived: 0, accepted: 0, duplicates: 0, quarantined: 0, quarantinedItems: [], queueDepth: this.queue.length }
+    }
+
+    // Sort chronologically to handle out-of-order offline biometric batches
+    const sorted = [...punches].sort((a, b) => {
+      const ta = RealWorldDataSanitizer.parseDate(a?.timestamp, new Date(0)).getTime()
+      const tb = RealWorldDataSanitizer.parseDate(b?.timestamp, new Date(0)).getTime()
+      return ta - tb
+    })
+
     let accepted = 0
     let duplicates = 0
+    let quarantined = 0
+    const quarantinedItems = []
 
-    for (const p of punches) {
+    for (const p of sorted) {
       const res = this.enqueuePunch(p)
       if (res.enqueued) accepted++
-      if (res.deduplicated) duplicates++
+      else if (res.deduplicated) duplicates++
+      else if (res.quarantined) {
+        quarantined++
+        quarantinedItems.push({ punch: p, reason: res.reason })
+      }
     }
 
     return {
       totalReceived: punches.length,
       accepted,
       duplicates,
+      quarantined,
+      quarantinedItems,
       queueDepth: this.queue.length,
     }
   }
