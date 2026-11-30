@@ -584,8 +584,13 @@ export class AIService {
    * Wrapped in strict try/catch to ensure production reliability.
    */
   static async processPrompt(officerType, prompt, context = {}) {
-    const liveHeader = await this.getLiveOfficerHeader(officerType)
-    const liveFooter = this.getLiveOfficerFooter(officerType)
+    const classification = IntentClassifier.classify(prompt, { officerType, ...context })
+    const effectiveOfficer = (!officerType || (officerType === 'accreditation' && classification.targetDomain !== 'accreditation' && classification.confidence >= 0.85))
+      ? classification.targetDomain
+      : officerType
+
+    const liveHeader = await this.getLiveOfficerHeader(effectiveOfficer)
+    const liveFooter = this.getLiveOfficerFooter(effectiveOfficer)
 
     // Feature 20: Prompt Injection Firewall verification
     const firewall = this.checkPromptInjection(prompt)
@@ -594,11 +599,11 @@ export class AIService {
     }
 
     const conversationMemory = this.buildConversationContext(context)
-    const intent = context?.intent || IntentClassifier.classify(prompt, { officerType, ...context }).intent
+    const intent = context?.intent || classification.intent
     const isDataAnalysis = intent === 'DATA_ANALYSIS'
 
-    const promptFn = OFFICER_PROMPTS[officerType]
-    const systemMessage = promptFn ? promptFn(context, prompt) : `You are the ${officerType} AI Officer for EduFlow AI OS.
+    const promptFn = OFFICER_PROMPTS[effectiveOfficer]
+    const systemMessage = promptFn ? promptFn(context, prompt) : `You are the ${effectiveOfficer} AI Officer for EduFlow AI OS.
 
 === VERIFIED INSTITUTIONAL DATABASE CONTEXT (JSON) ===
 Use the exact figures below to populate all quantitative Markdown tables:
@@ -618,7 +623,7 @@ If the user asks for a chart or graph, output a JSON block formatted for Rechart
           return sanitizeLatexMath(`${liveHeader}${response}${liveFooter}`)
         }
       } catch (err) {
-        logger.warn(`AI Provider Error for ${officerType}, routing seamlessly to realistic fallback:`, err.message)
+        logger.warn(`AI Provider Error for ${effectiveOfficer}, routing seamlessly to realistic fallback:`, err.message)
       }
     }
 
@@ -628,10 +633,10 @@ If the user asks for a chart or graph, output a JSON block formatted for Rechart
     const mockResponse = mock.generateRealisticResponse([{ role: 'user', content: prompt }], systemMessage)
     if (mockResponse && !mockResponse.includes('mock response from the fallback chain')) {
       fallbackText = mockResponse
-    } else if (officerType === 'accreditation') {
+    } else if (effectiveOfficer === 'accreditation') {
       fallbackText = resolveAccreditationFallback(prompt, context)
-    } else if (OFFICER_FALLBACK_TEXTS[officerType]) {
-      fallbackText = OFFICER_FALLBACK_TEXTS[officerType]
+    } else if (OFFICER_FALLBACK_TEXTS[effectiveOfficer]) {
+      fallbackText = OFFICER_FALLBACK_TEXTS[effectiveOfficer]
     }
 
     return sanitizeLatexMath(`${liveHeader}${fallbackText}${liveFooter}`)
@@ -647,8 +652,13 @@ If the user asks for a chart or graph, output a JSON block formatted for Rechart
    * @returns {AsyncGenerator<string>} Token stream
    */
   static async *streamPrompt(officerType, prompt, context = {}) {
-    const liveHeader = await this.getLiveOfficerHeader(officerType)
-    const liveFooter = this.getLiveOfficerFooter(officerType)
+    const classification = IntentClassifier.classify(prompt, { officerType, ...context })
+    const effectiveOfficer = (!officerType || (officerType === 'accreditation' && classification.targetDomain !== 'accreditation' && classification.confidence >= 0.85))
+      ? classification.targetDomain
+      : officerType
+
+    const liveHeader = await this.getLiveOfficerHeader(effectiveOfficer)
+    const liveFooter = this.getLiveOfficerFooter(effectiveOfficer)
 
     // Feature 20: Prompt Injection Firewall verification
     const firewall = this.checkPromptInjection(prompt)
@@ -662,8 +672,8 @@ If the user asks for a chart or graph, output a JSON block formatted for Rechart
     // First yield the live regulatory context banner
     yield liveHeader
 
-    const promptFn = OFFICER_PROMPTS[officerType]
-    const systemMessage = promptFn ? promptFn(context, prompt) : `You are the ${officerType} AI Officer for EduFlow AI OS.
+    const promptFn = OFFICER_PROMPTS[effectiveOfficer]
+    const systemMessage = promptFn ? promptFn(context, prompt) : `You are the ${effectiveOfficer} AI Officer for EduFlow AI OS.
 
 === VERIFIED INSTITUTIONAL DATABASE CONTEXT (JSON) ===
 Use the exact figures below to populate all quantitative Markdown tables:
@@ -677,7 +687,7 @@ If the user asks for a chart or graph, output a JSON block formatted for Rechart
 
     let streamedTokens = false
 
-    const intent = context?.intent || IntentClassifier.classify(prompt, { officerType, ...context }).intent
+    const intent = context?.intent || classification.intent
     const isDataAnalysis = intent === 'DATA_ANALYSIS'
 
     if (aiProvider) {
@@ -700,7 +710,7 @@ If the user asks for a chart or graph, output a JSON block formatted for Rechart
           return
         }
       } catch (err) {
-        logger.warn(`Streaming error with AI provider for ${officerType}, continuing with realistic fallback:`, err.message)
+        logger.warn(`Streaming error with AI provider for ${effectiveOfficer}, continuing with realistic fallback:`, err.message)
       }
     }
 
@@ -711,10 +721,10 @@ If the user asks for a chart or graph, output a JSON block formatted for Rechart
       const mockResponse = mock.generateRealisticResponse([{ role: 'user', content: prompt }], systemMessage)
       if (mockResponse && !mockResponse.includes('mock response from the fallback chain')) {
         fallbackText = mockResponse
-      } else if (officerType === 'accreditation') {
+      } else if (effectiveOfficer === 'accreditation') {
         fallbackText = resolveAccreditationFallback(prompt, context)
       } else {
-        fallbackText = (OFFICER_FALLBACK_TEXTS[officerType] || `[${officerType} AI Officer]: Analysis completed for "${prompt}". All constraints satisfied.`)
+        fallbackText = (OFFICER_FALLBACK_TEXTS[effectiveOfficer] || `[${effectiveOfficer} AI Officer]: Analysis completed for "${prompt}". All constraints satisfied.`)
       }
       yield* simulateTokenStream(fallbackText, 8)
     }

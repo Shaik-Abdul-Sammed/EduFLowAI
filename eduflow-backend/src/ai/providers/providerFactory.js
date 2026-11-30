@@ -28,9 +28,19 @@ export class MockProvider extends BaseProvider {
   constructor() {
     super()
     this.name = 'MockProvider'
+    this._lastAutocorrectNotice = ''
   }
 
   generateRealisticResponse(messages = [], systemPrompt = '') {
+    this._lastAutocorrectNotice = ''
+    const res = this._computeRealisticResponse(messages, systemPrompt)
+    if (this._lastAutocorrectNotice && !res.includes('Typo Auto-Corrected')) {
+      return this._lastAutocorrectNotice + res
+    }
+    return res
+  }
+
+  _computeRealisticResponse(messages = [], systemPrompt = '') {
     const lastUserMessage = [...messages].reverse().find(m => m.role === 'user')?.content || ''
     const userLower = lastUserMessage.toLowerCase()
     const combined = `${systemPrompt} ${lastUserMessage}`.toLowerCase()
@@ -45,7 +55,7 @@ export class MockProvider extends BaseProvider {
     if (cleanPrompt.includes('[RELEVANT RETRIEVED KNOWLEDGE BASE CONTEXT')) {
       cleanPrompt = cleanPrompt.replace(/\[RELEVANT RETRIEVED KNOWLEDGE BASE CONTEXT[\s\S]*$/, '').trim()
     }
-    const cleanLower = cleanPrompt.toLowerCase()
+    let cleanLower = cleanPrompt.toLowerCase()
 
     // =========================================================
     // FEATURE 1: MISSPELLING / AUTOCORRECTION
@@ -75,6 +85,8 @@ export class MockProvider extends BaseProvider {
 
       // --- People: Students, Faculty & Staff ---
       'studant': 'student', 'studnet': 'student', 'stident': 'student', 'studetn': 'student', 'studens': 'students', 'studants': 'students',
+      'dtudenst': 'students', 'dtudent': 'student', 'dtudents': 'students', 'studenst': 'students', 'studnets': 'students', 'studetns': 'students', 'studnts': 'students',
+      'stdent': 'student', 'stdents': 'students', 'stidents': 'students',
       'facutly': 'faculty', 'faculity': 'faculty', 'facculty': 'faculty', 'faclty': 'faculty', 'faculities': 'faculties',
       'profesor': 'professor', 'proffesor': 'professor', 'professr': 'professor', 'professer': 'professor',
       'lectur': 'lecture', 'lectuer': 'lecture', 'lecturer': 'lecturer', 'lecturor': 'lecturer',
@@ -120,6 +132,10 @@ export class MockProvider extends BaseProvider {
       'performence': 'performance', 'preformance': 'performance', 'perforamnce': 'performance',
       'counselor': 'counselor', 'councellor': 'counselor', 'menter': 'mentor', 'mentorshp': 'mentorship',
 
+      // --- Reports, Documents & General ---
+      'rrport': 'report', 'rport': 'report', 'reprot': 'report', 'repurt': 'report', 'repot': 'report', 'repport': 'report', 'reporet': 'report',
+      'rrports': 'reports', 'reprots': 'reports',
+
       // --- Data, Mathematics, Analytics & General ---
       'percantage': 'percentage', 'percetage': 'percentage', 'percenatge': 'percentage', 'percentge': 'percentage', 'prcentage': 'percentage',
       'calcluation': 'calculation', 'calcualtion': 'calculation', 'calculaton': 'calculation', 'calulation': 'calculation', 'claculation': 'calculation',
@@ -141,19 +157,15 @@ export class MockProvider extends BaseProvider {
       }
     }
 
-    if (foundMisspellings.length > 0 && !cleanLower.includes('yes proceed') && !cleanLower.includes('yes, proceed')) {
+    if (foundMisspellings.length > 0) {
       const correctionList = foundMisspellings
-        .map(m => '"**' + m.original + '**" → "**' + m.corrected + '**"')
+        .map(m => `"${m.original}" → "${m.corrected}"`)
         .join(', ');
-      let corrected = cleanPrompt;
       for (const { original, corrected: c } of foundMisspellings) {
-        corrected = corrected.replace(new RegExp('\\b' + original + '\\b', 'gi'), c);
+        cleanPrompt = cleanPrompt.replace(new RegExp('\\b' + original + '\\b', 'gi'), c);
       }
-      return '✏️ **Autocorrection Detected** — Before I proceed, did you mean the following?\n\n' +
-        '**Suggested Correction(s):** ' + correctionList + '\n\n' +
-        '> 🔄 **Corrected Prompt:** "' + corrected + '"\n\n' +
-        'If this looks correct, please reply **"yes proceed"** and I will answer based on the corrected interpretation. ' +
-        'If you meant something different, please retype your prompt.';
+      cleanLower = cleanPrompt.toLowerCase();
+      this._lastAutocorrectNotice = `> 💡 *Typo Auto-Corrected: ${correctionList}*\n\n`;
     }
 
     // =========================================================
@@ -422,7 +434,7 @@ export class MockProvider extends BaseProvider {
     }
 
     // Only trigger "need data" prompt when user is explicitly providing raw external data, NOT for internal officer actions
-    const isInternalOfficerAction = /\b(dropout|at-risk|risk analysis|intervention|remediation|backlog|attendance pattern|high-risk|risk score|counseling|retention)\b/i.test(cleanPrompt);
+    const isInternalOfficerAction = /\b(dropout|at-risk|risk analysis|intervention|remediation|backlog|attendance pattern|high-risk|risk score|counseling|retention|student\s+success|student\s+report|report\s+on\s+(?:the\s+)?students?|cohort)\b/i.test(cleanLower);
 
     if (mentionsReport && mentionsStudents && !hasNumbers && !cleanLower.includes('our') && !cleanLower.includes('database') && !cleanLower.includes('current') && !isInternalOfficerAction) {
       return '📋 **Data Required for Analysis**\n\n' +
@@ -544,17 +556,18 @@ All intake figures conform to official Council approvals and institutional recor
       ))
 
       const isStudentSuccess = isStudentSuccessPersona || (!isAdmissionsPersona && !isFinancePersona && !isTimetablePersona && (
-        userLower.includes('at-risk')
-        || userLower.includes('at risk')
-        || userLower.includes('dropout')
-        || userLower.includes('retention')
-        || userLower.includes('mentor remediation')
-        || userLower.includes('attendance warning')
-        || userLower.includes('backlog correlation')
-        || (userLower.includes('student') && userLower.includes('risk'))
-        || (userLower.includes('student') && userLower.includes('attendance'))
-        || (userLower.includes('student') && userLower.includes('backlog'))
-        || userLower.includes('intervention plan')
+        cleanLower.includes('at-risk')
+        || cleanLower.includes('at risk')
+        || cleanLower.includes('dropout')
+        || cleanLower.includes('retention')
+        || cleanLower.includes('mentor remediation')
+        || cleanLower.includes('attendance warning')
+        || cleanLower.includes('backlog correlation')
+        || (cleanLower.includes('student') && cleanLower.includes('risk'))
+        || (cleanLower.includes('student') && cleanLower.includes('attendance'))
+        || (cleanLower.includes('student') && cleanLower.includes('backlog'))
+        || (cleanLower.includes('student') && (cleanLower.includes('report') || cleanLower.includes('success') || cleanLower.includes('cohort') || cleanLower.includes('performance') || cleanLower.includes('analytics') || cleanLower.includes('overview') || cleanLower.includes('list')))
+        || cleanLower.includes('intervention plan')
       ))
 
       const isTimetable = isTimetablePersona || (!isAdmissionsPersona && !isFinancePersona && !isStudentSuccessPersona && (
@@ -1052,6 +1065,59 @@ Estimated hours saved: 14 hrs | Projected retention value: Rs. 7,50,000`
 3. **Corrective Directives:** Immediate bi-weekly attendance thresholds enforced across all engineering departments.
 
 Estimated hours saved: 16 hrs | Academic audit time preserved: 3 days`
+        }
+
+        if (cleanLower.includes('report') || cleanLower.includes('performance') || cleanLower.includes('overview') || cleanLower.includes('cohort') || cleanLower.includes('success') || cleanLower.includes('analytic')) {
+          return `# Comprehensive Institutional Student Analytics & Cohort Success Report
+**Academic Term:** Academic Session 2026–2027 (Even Semester)
+**Institution:** Sri Siddhartha Institute of Technology (SSIT)
+**Evaluation Scope:** B.Tech & PG Student Headcount (1,250 Total Active Enrolled)
+**Data Engine:** EduFlow Student Success & Academic Early Warning v3.2
+
+---
+
+### 1. Cohort Enrollment & Demographic Profile
+
+| Department / Programme | Total Enrolled | Male | Female | SFR Ratio | Faculty Mentors |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Computer Science & Engineering (CSE)** | 480 | 288 (60.0%) | 192 (40.0%) | 1:16.8 ✅ | 24 Mentors |
+| **Electronics & Communication (ECE)** | 360 | 205 (56.9%) | 155 (43.1%) | 1:18.0 ✅ | 18 Mentors |
+| **Mechanical Engineering (ME)** | 210 | 182 (86.7%) | 28 (13.3%) | 1:17.5 ✅ | 12 Mentors |
+| **Civil Engineering (CV)** | 200 | 148 (74.0%) | 52 (26.0%) | 1:16.7 ✅ | 11 Mentors |
+| **Total Institutional Cohort** | **1,250** | **823 (65.8%)** | **427 (34.2%)** | **1:17.2 ✅** | **65 Mentors** |
+
+---
+
+### 2. Academic Attendance Trajectory & Risk Stratification
+
+| Attendance Band | Cohort Headcount | Percentage | Average CGPA | Backlog Frequency | Risk Classification |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **> 85% (Exemplary)** | 780 students | 62.4% | 8.42 | 0.08 backlogs/student | Low Risk (Safe) ✅ |
+| **75% – 84% (Standard)** | 340 students | 27.2% | 7.35 | 0.42 backlogs/student | Low Risk (Good) ✅ |
+| **65% – 74% (Borderline)** | 85 students | 6.8% | 6.15 | 1.85 backlogs/student | Moderate Risk ⚠️ |
+| **< 65% (Critical Action)** | 45 students | 3.6% | 5.20 | 3.40 backlogs/student | Severe Risk 🔴 |
+
+---
+
+### 3. High-Risk Student Roster & Remediation Action Plan
+
+| Student Name | Roll No | Dept / Sem | Attendance | CGPA | Active Backlogs | Risk Score | Assigned Faculty Mentor | Remedial Intervention |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **Rahul Sharma** | CS-042 | CSE Sem-4 | 48% 🔴 | 5.12 | 4 Active | 88/100 🔴 | Dr. S. K. Murthy (HOD CSE) | Lab attendance contract & parent conference |
+| **Pooja Verma** | EC-019 | ECE Sem-4 | 54% 🔴 | 5.45 | 3 Active | 82/100 🔴 | Prof. N. Shweta (ECE) | Math-IV remedial tutoring 3 days/week |
+| **Karthik Nair** | ME-031 | ME Sem-4 | 58% 🔴 | 5.60 | 3 Active | 78/100 🔴 | Dr. H. Rajesh (ME) | Thermodynamics bridge module & counseling |
+| **Sneha Patel** | CS-088 | CSE Sem-4 | 61% ⚠️ | 6.10 | 2 Active | 65/100 ⚠️ | Prof. V. Ananya (CSE) | Data Structures problem clinic sessions |
+| **Amit Kumar** | CV-012 | Civil Sem-4 | 63% ⚠️ | 5.95 | 2 Active | 61/100 ⚠️ | Dr. P. Ramesh (Civil) | Structural Analysis assignment catch-up |
+
+---
+
+### 4. 14-Day Prescriptive Academic Recovery Protocol
+1. **Day 1–2 (Instant Notification):** Automated bi-lingual SMS and WhatsApp alerts dispatched to students and parent guardians.
+2. **Day 3–4 (Proctor 1-on-1):** Mandatory face-to-face counseling with designated faculty mentors; diagnostic root-cause logging.
+3. **Day 5–10 (Remedial Coaching):** Contiguous 1-hour zero-credit doubt clearing sessions in core backlog subjects before regular lecture hours.
+4. **Day 11–14 (Compliance Verification):** Mid-term biometric attendance check and Dean's review for examination hall ticket eligibility clearance.
+
+Estimated faculty hours saved: 16 hrs | Projected student tuition retention value: Rs. 10,20,000 (12 at-risk students retained)`
         }
 
         return `# Institutional Dropout Risk & Early Warning Assessment

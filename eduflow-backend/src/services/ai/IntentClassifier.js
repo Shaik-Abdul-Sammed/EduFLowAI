@@ -9,6 +9,134 @@
  * - accreditation, student-success, timetable, admissions, finance, or nirf
  */
 
+function levenshteinDistance(s1, s2) {
+  if (s1 === s2) return 0
+  if (!s1.length) return s2.length
+  if (!s2.length) return s1.length
+  const d = []
+  for (let i = 0; i <= s1.length; i++) d[i] = [i]
+  for (let j = 0; j <= s2.length; j++) d[0][j] = j
+  for (let i = 1; i <= s1.length; i++) {
+    for (let j = 1; j <= s2.length; j++) {
+      const cost = s1[i - 1] === s2[j - 1] ? 0 : 1
+      d[i][j] = Math.min(
+        d[i - 1][j] + 1,
+        d[i][j - 1] + 1,
+        d[i - 1][j - 1] + cost
+      )
+    }
+  }
+  return d[s1.length][s2.length]
+}
+
+const COMMON_TYPOS = {
+  // Report variants
+  rrport: 'report',
+  rport: 'report',
+  reprot: 'report',
+  repurt: 'report',
+  repot: 'report',
+  repport: 'report',
+  reporet: 'report',
+  reprots: 'reports',
+  rrports: 'reports',
+
+  // Student variants
+  dtudenst: 'students',
+  dtudent: 'student',
+  dtudents: 'students',
+  studenst: 'students',
+  studnet: 'student',
+  studnets: 'students',
+  studetn: 'student',
+  studetns: 'students',
+  studnts: 'students',
+  studant: 'student',
+  studants: 'students',
+  stdent: 'student',
+  stdents: 'students',
+  stident: 'student',
+  stidents: 'students',
+
+  // Attendance
+  attandance: 'attendance',
+  attendence: 'attendance',
+  attandence: 'attendance',
+  attandanc: 'attendance',
+  attendace: 'attendance',
+
+  // Dropout / at-risk / backlog
+  dropuot: 'dropout',
+  baclog: 'backlog',
+  baklog: 'backlog',
+
+  // Timetable & Scheduling
+  timetabel: 'timetable',
+  timetabl: 'timetable',
+  timetble: 'timetable',
+  titmetable: 'timetable',
+  shedule: 'schedule',
+  schedul: 'schedule',
+
+  // Faculty / Admissions / Finance
+  facutly: 'faculty',
+  faculity: 'faculty',
+  facculty: 'faculty',
+  addmission: 'admission',
+  admision: 'admission',
+  finanace: 'finance',
+  finace: 'finance',
+  feee: 'fee',
+  feees: 'fees',
+  defulter: 'defaulter',
+  defaluter: 'defaulter',
+  accrediation: 'accreditation',
+  nacc: 'naac',
+  critiera: 'criteria',
+  crietria: 'criteria',
+}
+
+const ANCHOR_TERMS = [
+  'student',
+  'students',
+  'report',
+  'reports',
+  'attendance',
+  'faculty',
+  'timetable',
+  'schedule',
+  'admission',
+  'admissions',
+  'finance',
+  'defaulter',
+  'accreditation',
+  'criterion',
+  'criteria',
+  'dropout',
+  'backlog',
+]
+
+function normalizeInstitutionalPrompt(text = '') {
+  const words = String(text || '').split(/\b/)
+  return words
+    .map(token => {
+      const lower = token.toLowerCase()
+      if (COMMON_TYPOS[lower]) {
+        return COMMON_TYPOS[lower]
+      }
+      if (lower.length >= 5) {
+        for (const anchor of ANCHOR_TERMS) {
+          const maxDist = anchor.length <= 5 ? 1 : 2
+          if (levenshteinDistance(lower, anchor) <= maxDist) {
+            return anchor
+          }
+        }
+      }
+      return token
+    })
+    .join('')
+}
+
 export class IntentClassifier {
   /**
    * Classify user prompt intent and target sub-agent.
@@ -19,12 +147,13 @@ export class IntentClassifier {
    */
   static classify(prompt = '', context = {}) {
     const raw = String(prompt || '').trim()
-    const lower = raw.toLowerCase()
+    const lower = normalizeInstitutionalPrompt(raw).toLowerCase()
 
     // 1. Intent Detection Keywords & Patterns
     const reportPatterns = [
       /generate\s+(?:naac|ssr|report|dossier|analysis|criteria|plan)/i,
-      /\b(export|create|draft|prepare|compile)\b.*\b(report|ssr|analysis|dossier)\b/i,
+      /\b(export|create|draft|prepare|compile|want|give|show|get|provide|run)\b.*\b(report|ssr|analysis|dossier)\b/i,
+      /\b(report\s+(?:on|about|for)|summary\s+of|overview\s+of)\b/i,
       /\b(criterion\s+[1-7]|ssr\s+analysis|accreditation\s+report)\b/i,
       /\b(action\s+plan|improvement\s+plan|annual\s+report)\b/i,
     ]

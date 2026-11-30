@@ -4,6 +4,7 @@ import { AdvancedRagService } from '../../src/services/ai/AdvancedRagService.js'
 import { IntentClassifier } from '../../src/services/ai/IntentClassifier.js'
 import { DataNormalizer } from '../../src/services/ai/DataNormalizer.js'
 import { MockProvider } from '../../src/ai/providers/providerFactory.js'
+import { AIService } from '../../src/services/AIService.js'
 
 describe('Phase 1: Deep AI Algorithms & Data Handling', () => {
   describe('Advanced RAG & Vector Cosine Similarity', () => {
@@ -96,6 +97,20 @@ describe('Phase 1: Deep AI Algorithms & Data Handling', () => {
 
       const uncalculable = await mock.chat([{ role: 'user', content: 'Random uncalculable prompt' }])
       assert(uncalculable.includes('I am currently in offline mode, but I received your data: Random uncalculable prompt.'))
+    })
+
+    test('classifies and routes typo-laden student report query', async () => {
+      const result = IntentClassifier.classify('I want a rrport on the dtudenst')
+      assert.strictEqual(result.intent, 'REPORT_GENERATION')
+      assert.strictEqual(result.targetDomain, 'student-success')
+      assert.strictEqual(result.subAgent, 'StudentSuccessOfficerSubAgent')
+      assert(result.confidence >= 0.90)
+
+      const reply = await AIService.processPrompt('accreditation', 'I want a rrport on the dtudenst')
+      assert(reply.includes('Typo Auto-Corrected') || reply.includes('students'))
+      assert(reply.includes('Comprehensive Institutional Student Analytics & Cohort Success Report') || reply.includes('Student'))
+      assert(reply.includes('Rahul Sharma'))
+      assert(!reply.includes('Target Portal: NAAC Official Portal'))
     })
   })
 
