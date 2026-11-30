@@ -86,11 +86,14 @@ export default function Layout({ routes }) {
           @media (min-width: 992px) {
             .main-content-wrapper { margin-left: 260px !important; }
           }
+          @media (max-width: 768px) {
+            .main-content-area { padding: 0.75rem !important; }
+          }
         `}</style>
         
         <NavBar routes={routes} onMenuClick={() => setSidebarOpen(true)} />
         
-        <main id="main-content" style={{ flex: 1, padding: '1.25rem', overflowY: 'auto', color: 'var(--app-text)' }}>
+        <main id="main-content" className="main-content-area" style={{ flex: 1, padding: '1.25rem', overflowY: 'auto', color: 'var(--app-text)' }}>
           <div className="d-flex align-items-center justify-content-between gap-2 mb-3 flex-wrap">
             {!isDashboardRoot ? (
               <div className="d-flex align-items-center gap-2 flex-wrap">

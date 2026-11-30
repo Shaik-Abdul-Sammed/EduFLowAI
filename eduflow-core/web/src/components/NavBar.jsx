@@ -103,6 +103,7 @@ export default function NavBar({ routes, onMenuClick }) {
             <button
               className="d-lg-none btn btn-sm"
               onClick={onMenuClick}
+              aria-label="Open navigation menu"
               style={{
                 background: 'rgba(37,99,235,0.08)',
                 color: '#2563EB', padding: '0.4rem 0.6rem',
@@ -423,6 +424,7 @@ export default function NavBar({ routes, onMenuClick }) {
               to="/docs"
               target="_blank"
               rel="noreferrer"
+              className="d-none d-sm-inline-flex"
               style={{
                 textDecoration: 'none',
                 color: isDark ? '#94a3b8' : '#475569',
@@ -527,6 +529,7 @@ export default function NavBar({ routes, onMenuClick }) {
               to="/help"
               target="_blank"
               rel="noreferrer"
+              className="d-none d-md-inline-flex"
               style={{
                 textDecoration: 'none',
                 color: isDark ? '#94a3b8' : '#2563EB',
