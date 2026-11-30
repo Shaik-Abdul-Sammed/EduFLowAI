@@ -17,17 +17,25 @@ export function validateEnv() {
   // JWT_SECRET (auto-provision secure 64-char fallback if missing or short)
   const jwtSecret = process.env.JWT_SECRET || ''
   if (!jwtSecret || jwtSecret.length < 32) {
-    const fallbackSecret = crypto.randomBytes(32).toString('hex')
-    process.env.JWT_SECRET = fallbackSecret
-    logger.warn('JWT_SECRET was missing or <32 characters; generated ephemeral cryptographically secure 256-bit secret')
+    if (isProduction) {
+      const fallbackSecret = crypto.randomBytes(32).toString('hex')
+      process.env.JWT_SECRET = fallbackSecret
+      logger.warn('JWT_SECRET was missing or <32 characters; generated ephemeral cryptographically secure 256-bit secret')
+    } else {
+      process.env.JWT_SECRET = 'eduflow-secure-secret-key-123-dev-long-key-32chars'
+    }
   }
 
   // JWT_REFRESH_SECRET
   const jwtRefreshSecret = process.env.JWT_REFRESH_SECRET || ''
   if (!jwtRefreshSecret || jwtRefreshSecret.length < 32) {
-    const fallbackRefreshSecret = crypto.randomBytes(32).toString('hex')
-    process.env.JWT_REFRESH_SECRET = fallbackRefreshSecret
-    logger.warn('JWT_REFRESH_SECRET was missing or <32 characters; generated ephemeral cryptographically secure 256-bit refresh secret')
+    if (isProduction) {
+      const fallbackRefreshSecret = crypto.randomBytes(32).toString('hex')
+      process.env.JWT_REFRESH_SECRET = fallbackRefreshSecret
+      logger.warn('JWT_REFRESH_SECRET was missing or <32 characters; generated ephemeral cryptographically secure 256-bit refresh secret')
+    } else {
+      process.env.JWT_REFRESH_SECRET = 'eduflow-refresh-secret-key-456-dev-long-key-32chars'
+    }
   }
 
   // AI_PROVIDER
