@@ -14,6 +14,16 @@ export class AdvancedRagService {
   }
 
   /**
+   * Neutralizes indirect prompt-injection directives embedded inside untrusted documents.
+   */
+  static sanitizeRetrievedChunk(text = '') {
+    return String(text || '')
+      .replace(/ignore\s+(?:all\s+)?(?:previous|prior|above)\s+instructions?/gi, '[REDACTED_DIRECTIVE]')
+      .replace(/<\/?(?:system|assistant|im_start|im_end)[^>]*>/gi, '')
+      .trim()
+  }
+
+  /**
    * Compute cosine similarity between two numeric vectors.
    * Formula: (A · B) / (||A|| * ||B||)
    *
@@ -106,27 +116,39 @@ export class AdvancedRagService {
       }
       const tokenDensity = queryTokens.length > 0 ? (tokenMatches / queryTokens.length) * 0.35 : 0.0
 
-      // 3. Regulatory / Institutional authority boost
+      // 3. Regulatory / Institutional authority boost + superseded penalty
       let authorityBoost = 0.0
       const metadata = item.metadata || item.structured_knowledge || {}
+      const isSuperseded = Boolean(metadata.superseded || item.superseded)
       if (metadata.verified || metadata.isOfficial || text.includes('naac') || text.includes('ssr') || text.includes('aicte')) {
         authorityBoost = 0.10
       }
+      const validityPenalty = isSuperseded ? 0.35 : 0.0
 
       // Final weighted composite re-ranking score
-      const reRankScore = (vectorScore * 0.40) + tokenDensity + hasExactPhrase + authorityBoost
+      const reRankScore = Math.max(0, (vectorScore * 0.40) + tokenDensity + hasExactPhrase + authorityBoost - validityPenalty)
 
       return {
         ...item,
+        text: this.sanitizeRetrievedChunk(item.text || item.extractedText || item.content || ''),
         originalVectorScore: vectorScore,
         reRankScore: Number(reRankScore.toFixed(4)),
+        supersededWarning: isSuperseded ? 'Superseded regulation — verify against latest circular' : null,
+        provenance: {
+          sourceName: item.sourceName || metadata.sourceName || 'Institutional Document',
+          version: metadata.version || null,
+          effectiveDate: metadata.effectiveDate || null,
+          issuingAuthority: metadata.issuingAuthority || null,
+          superseded: isSuperseded,
+        },
       }
     })
 
+    const filtered = options.excludeSuperseded ? scored.filter(c => !c.provenance?.superseded) : scored
     // Sort descending by reRankScore
-    scored.sort((a, b) => b.reRankScore - a.reRankScore)
+    filtered.sort((a, b) => b.reRankScore - a.reRankScore)
     const topK = options.topK || 5
-    return scored.slice(0, topK)
+    return filtered.slice(0, topK)
   }
 
   /**

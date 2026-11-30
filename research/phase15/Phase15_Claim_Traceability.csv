@@ -1,0 +1,10 @@
+claim_id,manuscript_claim,code_status,source_file,verification_method
+C1,Three-tier SPA/Express/PostgreSQL prototype,Implemented,eduflow-backend/src/app.js,Code inspection + Vite build
+C2,Response-validated 5-tier fallback + circuit breaker,Implemented,eduflow-backend/src/ai/providers/FallbackProvider.js,tests/phase15Hardening.test.js + 70-trial fault injection
+C3,OOD-aware multi-domain intent classification,Implemented,eduflow-backend/src/services/ai/IntentClassifier.js,500-query stratified benchmark (493/500)
+C4,Version-aware hybrid RAG + 5m TTL cache,Implemented,eduflow-backend/src/services/ai/AdvancedRagService.js,100-doc 120-query RAG benchmark + tests/phase15Hardening.test.js
+C5,BOM CSV quarantine + Lakh/Crore + CSV formula neutralization,Implemented,eduflow-backend/src/utils/RealWorldDataSanitizer.js,tests/phase15Hardening.test.js + eval_ieee_benchmark.mjs
+C6,Idempotent chronological attendance batching,Implemented,eduflow-backend/src/services/attendance/AttendanceQueueService.js,tests/realWorldHardening.test.js
+C7,Live PostgreSQL 16 concurrency & pgvector scaling,Pending Credentials,eduflow-backend/scripts/pg_benchmark.mjs,Blocked by local peer-auth (port 5434)
+C8,Dense transformer embeddings (BGE/text-embedding),Pending External Infra,N/A,Not available offline; lexical-hash fallback documented
+C9,2-week institutional shadow-mode pilot,Planned Protocol,research/phase15/Phase15_Pilot_Readiness.md,Protocol only; not executed

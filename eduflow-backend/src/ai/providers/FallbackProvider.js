@@ -14,8 +14,34 @@ export class FallbackProvider extends BaseProvider {
     this.name = 'fallback'
     this.timeoutMs = options.timeoutMs ?? 15000
     this.maxRetries = options.maxRetries ?? 0
+    this.failureThreshold = options.failureThreshold ?? 3
+    this.cooldownMs = options.cooldownMs ?? 30000
+    this.circuitBreakers = new Map()
     this.lastErrors = []
     this.lastTransitions = 0
+  }
+
+  getCircuitState(providerName) {
+    const entry = this.circuitBreakers.get(providerName)
+    if (!entry) return { state: 'CLOSED', failures: 0, openedAt: null }
+    if (entry.state === 'OPEN' && Date.now() - entry.openedAt >= this.cooldownMs) {
+      return { ...entry, state: 'HALF_OPEN' }
+    }
+    return { ...entry }
+  }
+
+  _recordSuccess(providerName) {
+    this.circuitBreakers.set(providerName, { state: 'CLOSED', failures: 0, openedAt: null })
+  }
+
+  _recordFailure(providerName) {
+    const prev = this.getCircuitState(providerName)
+    const failures = prev.failures + 1
+    if (prev.state === 'HALF_OPEN' || failures >= this.failureThreshold) {
+      this.circuitBreakers.set(providerName, { state: 'OPEN', failures, openedAt: Date.now() })
+    } else {
+      this.circuitBreakers.set(providerName, { state: 'CLOSED', failures, openedAt: null })
+    }
   }
 
   _isValidResponse(operationName, result) {
@@ -66,6 +92,13 @@ export class FallbackProvider extends BaseProvider {
 
     for (const provider of this.providers) {
       const providerName = provider?.constructor?.name || 'UnknownProvider'
+      const cb = this.getCircuitState(providerName)
+      if (cb.state === 'OPEN') {
+        errors.push({ provider: providerName, attempt: 0, error: `Circuit OPEN for ${providerName}; skipping` })
+        transitions++
+        continue
+      }
+
       for (let attempt = 0; attempt <= this.maxRetries; attempt++) {
         try {
           const result = await this._callWithTimeout(
@@ -75,12 +108,14 @@ export class FallbackProvider extends BaseProvider {
           if (!this._isValidResponse(operationName, result)) {
             throw new Error(`Invalid or empty ${operationName} response from ${providerName}`)
           }
+          this._recordSuccess(providerName)
           this.lastSuccessfulProviderName = providerName
           this.lastErrors = errors
           this.lastTransitions = transitions
           return result
         } catch (err) {
           lastError = err
+          this._recordFailure(providerName)
           errors.push({ provider: providerName, attempt: attempt + 1, error: err.message })
         }
       }

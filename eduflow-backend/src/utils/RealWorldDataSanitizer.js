@@ -261,6 +261,18 @@ export class RealWorldDataSanitizer {
    * @param {string[]} requiredFields
    * @returns {{ validRows: Array, quarantinedRows: Array, totalRows: number }}
    */
+  /**
+   * Neutralizes spreadsheet formula injection (=, +, -, @) while preserving valid negative numbers.
+   */
+  static sanitizeCSVCell(val) {
+    const str = String(val ?? '').trim()
+    if (!str) return ''
+    if (/^[=+\-@\t\r]/.test(str) && !/^-\d+(?:\.\d+)?$/.test(str)) {
+      return `'${str}`
+    }
+    return str
+  }
+
   static parseCSVWithQuarantine(csvText, requiredFields = []) {
     const rows = this.parseCSV(csvText)
     const validRows = []
@@ -284,7 +296,11 @@ export class RealWorldDataSanitizer {
         return
       }
 
-      validRows.push(row)
+      const sanitizedRow = {}
+      for (const [k, v] of Object.entries(row)) {
+        sanitizedRow[k] = this.sanitizeCSVCell(v)
+      }
+      validRows.push(sanitizedRow)
     })
 
     return {
