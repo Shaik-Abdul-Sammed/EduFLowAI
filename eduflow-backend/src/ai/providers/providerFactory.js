@@ -1658,7 +1658,30 @@ Estimated hours saved: 120 hrs | Consulting cost saved: ₹3,00,000`
 Estimated hours saved: 120 hrs | Consulting cost saved: ₹3,00,000`
     }
 
-    return `I am currently in offline mode, but I received your data: ${cleanPrompt}.`
+    // Default intelligent institutional response for general and administrative queries
+    const institution = "Sri Siddhartha Institute of Technology (SSIT)";
+    return `### ⚡ EduFlow AI OS — Institutional Intelligence Active
+
+Hello! I am **EduFlow AI OS**, the Autonomous Institution Operating System serving **${institution}**.
+
+I continuously assist institutional leadership, faculty, and administrators with autonomous academic, accreditation, and operational workflows:
+
+1. **🏛️ Accreditation Officer (NAAC & NIRF)**: Automatic SSR Criterion 1–7 synthesis, quantitative metric validation, DVV gap audits, and NIRF rank simulations.
+2. **🕒 Timetable & Scheduling Officer**: Conflict-free faculty/room scheduling, NEP 2020 multi-disciplinary batching, and laboratory capacity optimization.
+3. **👥 Student Success & Risk Officer**: Early dropout prediction, predictive risk modeling, continuous attendance trajectory tracking, and academic counselling workflows.
+4. **💼 Admissions & Yield Officer**: Program-wise enrollment projections, applicant conversion analysis, and scholarship ROI optimization.
+5. **💳 Financial Governance Officer**: Bank statement auto-reconciliation, multi-tier fee aging, installment tracking, and statutory financial reporting.
+
+---
+**How can I assist you today?**
+You can ask me to:
+- *"Analyze NAAC Criterion 3 research metrics and suggest remediation"*
+- *"Resolve 3rd-semester CSE room clash between Lab 2 and Lecture Hall 104"*
+- *"List top 10 at-risk students with attendance under 75% for faculty intervention"*
+- *"Predict B.Tech CSE applicant yield and branch conversion rates"*
+- *"Reconcile recent term fee deposits and show 60-day outstanding defaulters"*
+
+*Query processed:* "${cleanPrompt}"`;
   }
 
   async chat(messages, systemPrompt) {

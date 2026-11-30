@@ -88,10 +88,13 @@ export default function OfficerLayout({ config, topBarExtra = null, payloadBuild
   // ── State ──────────────────────────────────────────────────────────────────
   const [sidebarOpen, setSidebarOpen] = useState(() => {
     try {
+      if (typeof window !== 'undefined' && window.innerWidth < 992) {
+        return false;
+      }
       const saved = localStorage.getItem('officer_sidebar_open');
       return saved !== null ? saved === 'true' : true;
     } catch {
-      return true;
+      return false;
     }
   });
 
@@ -679,7 +682,7 @@ export default function OfficerLayout({ config, topBarExtra = null, payloadBuild
   );
 
   return (
-    <div style={{ height: '100vh', maxHeight: '100vh', background: '#0A0E27', color: 'white', fontFamily: '"Inter", sans-serif', display: 'flex', overflow: 'hidden' }}>
+    <div style={{ height: '100dvh', maxHeight: '100dvh', background: '#0A0E27', color: 'white', fontFamily: '"Inter", sans-serif', display: 'flex', overflow: 'hidden', position: 'relative' }}>
       <style>{`
         .markdown-content table {
           width: 100%;
@@ -693,12 +696,65 @@ export default function OfficerLayout({ config, topBarExtra = null, payloadBuild
           -webkit-overflow-scrolling: touch;
         }
         .officer-chat-bubble table {
-          min-width: 480px;
+          min-width: 320px;
+        }
+        @media (max-width: 991px) {
+          .officer-sidebar-panel {
+            position: fixed !important;
+            top: 0 !important;
+            left: 0 !important;
+            bottom: 0 !important;
+            height: 100dvh !important;
+            max-height: 100dvh !important;
+            width: min(85vw, 320px) !important;
+            max-width: 85vw !important;
+            min-width: 0 !important;
+            background: #0d1238 !important;
+            box-shadow: 4px 0 24px rgba(0,0,0,0.7) !important;
+            z-index: 1060 !important;
+            transform: ${sidebarOpen ? 'translateX(0)' : 'translateX(-100%)'} !important;
+            transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
+            visibility: ${sidebarOpen ? 'visible' : 'hidden'} !important;
+          }
+          .officer-header-wrap {
+            padding: 0.75rem 1rem !important;
+          }
+          .officer-body-wrap {
+            padding: 1rem 0.75rem !important;
+          }
+          .officer-input-wrap {
+            padding: 0.65rem 0.75rem 0.75rem 0.75rem !important;
+          }
+        }
+        @media (min-width: 992px) {
+          .officer-mobile-backdrop {
+            display: none !important;
+          }
         }
       `}</style>
 
+      {/* ── Mobile Backdrop ── */}
+      {sidebarOpen && (
+        <div
+          className="officer-mobile-backdrop"
+          onClick={toggleSidebar}
+          aria-label="Close sidebar backdrop"
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            background: 'rgba(0, 0, 0, 0.65)',
+            backdropFilter: 'blur(3px)',
+            zIndex: 1050,
+          }}
+        />
+      )}
+
       {/* ── Left panel ── */}
       <div
+        className="officer-sidebar-panel"
         style={{
           width: sidebarOpen ? '320px' : '0px',
           minWidth: sidebarOpen ? '320px' : '0px',
@@ -708,8 +764,8 @@ export default function OfficerLayout({ config, topBarExtra = null, payloadBuild
           background: 'rgba(255,255,255,0.02)',
           display: 'flex',
           flexDirection: 'column',
-          height: '100vh',
-          maxHeight: '100vh',
+          height: '100dvh',
+          maxHeight: '100dvh',
           overflowY: sidebarOpen ? 'auto' : 'hidden',
           overflowX: 'hidden',
           flexShrink: 0,
@@ -810,11 +866,11 @@ export default function OfficerLayout({ config, topBarExtra = null, payloadBuild
       </div>
 
       {/* ── Right panel ── */}
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', height: '100vh', maxHeight: '100vh', minWidth: 0, overflow: 'hidden' }}>
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', height: '100dvh', maxHeight: '100dvh', minWidth: 0, overflow: 'hidden' }}>
 
         {/* Header */}
-        <div style={{ padding: '0.9rem 1.75rem', borderBottom: '1px solid rgba(255,255,255,0.08)', background: 'rgba(10,14,39,0.85)', backdropFilter: 'blur(10px)', flexShrink: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.2rem' }}>
+        <div className="officer-header-wrap" style={{ padding: '0.9rem 1.75rem', borderBottom: '1px solid rgba(255,255,255,0.08)', background: 'rgba(10,14,39,0.85)', backdropFilter: 'blur(10px)', flexShrink: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.2rem', flexWrap: 'wrap', gap: '0.5rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
               <button
                 type="button"
@@ -1089,7 +1145,7 @@ export default function OfficerLayout({ config, topBarExtra = null, payloadBuild
             </p>
           </div>
         ) : (
-          <div style={{ flex: '1 1 0%', minHeight: 0, overflowY: 'auto', padding: '1.25rem 1.75rem' }}>
+          <div className="officer-body-wrap" style={{ flex: '1 1 0%', minHeight: 0, overflowY: 'auto', padding: '1.25rem 1.75rem' }}>
             {isTemporaryChat && (
               <div
                 style={{
@@ -1295,7 +1351,7 @@ export default function OfficerLayout({ config, topBarExtra = null, payloadBuild
         )}
 
         {/* ── Input bar ── */}
-        <div style={{ padding: '0.75rem 1.75rem 0.85rem 1.75rem', borderTop: '1px solid rgba(255,255,255,0.1)', background: '#0A0E27', flexShrink: 0, position: 'relative', zIndex: 10 }}>
+        <div className="officer-input-wrap" style={{ padding: '0.75rem 1.75rem 0.85rem 1.75rem', borderTop: '1px solid rgba(255,255,255,0.1)', background: '#0A0E27', flexShrink: 0, position: 'relative', zIndex: 10 }}>
           {/* File attachment preview */}
           {uploadedFile && (
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.45rem 0.75rem', background: 'rgba(255,255,255,0.06)', border: `1px solid ${accentBorder}`, borderRadius: '8px', marginBottom: '0.45rem', fontSize: '0.82rem' }}>

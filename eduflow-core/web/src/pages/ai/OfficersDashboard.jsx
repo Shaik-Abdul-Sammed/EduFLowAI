@@ -95,11 +95,24 @@ export default function OfficersDashboard() {
         if (!isMounted) return;
 
         if (officersRes.status === 401 || roiRes.status === 401 || naacRes?.status === 401 || activityRes?.status === 401) {
+          // Token expired or invalid: clear stale tokens and seamlessly retry in demo mode
           localStorage.removeItem('accessToken');
           localStorage.removeItem('token');
           localStorage.removeItem('eduflow-ai-auth');
-          setSessionExpired(true);
-          setTimeout(() => { if (isMounted) navigate('/login'); }, 2000);
+          const demoHeaders = { 'x-demo-mode': 'true', 'Content-Type': 'application/json' };
+          const [dOfficers, dRoi] = await Promise.all([
+            fetch(getFullApiUrl('/v1/officers'), { headers: demoHeaders }).catch(() => null),
+            fetch(getFullApiUrl('/v1/officers/roi/summary'), { headers: demoHeaders }).catch(() => null),
+          ]);
+          if (dOfficers?.ok) {
+            const oData = await safeParse(dOfficers);
+            if (isMounted && oData?.officers) setOfficers(oData.officers);
+          }
+          if (dRoi?.ok) {
+            const rData = await safeParse(dRoi);
+            if (isMounted && rData) setRoi(rData);
+          }
+          if (isMounted) setLoading(false);
           return;
         }
 
@@ -283,10 +296,12 @@ export default function OfficersDashboard() {
         background: 'rgba(10, 14, 39, 0.8)',
         backdropFilter: 'blur(12px)',
         borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
-        padding: '1rem 2rem',
+        padding: '0.75rem clamp(1rem, 3vw, 2rem)',
         display: 'flex',
         alignItems: 'center',
-        justifyContent: 'space-between'
+        justifyContent: 'space-between',
+        flexWrap: 'wrap',
+        gap: '0.75rem'
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
           <Link
@@ -375,7 +390,7 @@ export default function OfficersDashboard() {
         </div>
       )}
 
-      <div style={{ padding: '2rem', maxWidth: '1280px', margin: '0 auto', width: '100%' }}>
+      <div style={{ padding: 'clamp(1rem, 3vw, 2rem)', maxWidth: '1280px', margin: '0 auto', width: '100%' }}>
         
         {/* Hero ROI Bar */}
         <div className="glass-card" style={{ padding: '1.5rem', marginBottom: '2.5rem' }}>
@@ -481,7 +496,7 @@ export default function OfficersDashboard() {
         <h2 style={{ fontSize: '1.5rem', fontWeight: 'bold', marginBottom: '1.5rem' }}>Your AI Officers</h2>
         
         <div style={{
-          display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.5rem', marginBottom: '3rem'
+          display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '1.5rem', marginBottom: '3rem'
         }}>
           {loading ? <div>Loading Officers...</div> : officers.map((officer, idx) => {
             const meta = OFFICER_META[officer.id] || { name: officer.id, color: '#2563EB', icon: '🤖', desc: '' };

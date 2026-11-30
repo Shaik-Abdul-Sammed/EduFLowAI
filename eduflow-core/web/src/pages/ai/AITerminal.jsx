@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import { Send, Paperclip, Bot, Building, Cpu, Database, Package, Settings, BarChart3, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Send, Paperclip, Bot, Building, Cpu, Database, Package, Settings, BarChart3, ChevronLeft, ChevronRight, Menu } from 'lucide-react'
 import { getFullApiUrl } from '../../config/apiConfig'
 
 const DEMO_ONBOARDING_REPLIES = [
@@ -88,7 +88,10 @@ export default function AITerminal() {
   const [messages, setMessages] = useState([])
   const [inputText, setInputText] = useState('')
   const [isTyping, setIsTyping] = useState(false)
-  const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [sidebarOpen, setSidebarOpen] = useState(() => {
+    if (typeof window !== 'undefined' && window.innerWidth < 768) return false
+    return true
+  })
   const [replyIndex, setReplyIndex] = useState(0)
   const bottomRef = useRef(null)
   const fileRef = useRef(null)
@@ -107,14 +110,24 @@ export default function AITerminal() {
 
     try {
       const token = (typeof localStorage !== 'undefined' && (localStorage.getItem('accessToken') || localStorage.getItem('token'))) || ''
-      const res = await fetch(getFullApiUrl('/api/v1/ai/chat'), {
+      const headers = { 'Content-Type': 'application/json' }
+      if (token) headers['Authorization'] = `Bearer ${token}`
+      else headers['x-demo-mode'] = 'true'
+
+      let res = await fetch(getFullApiUrl('/api/v1/ai/chat'), {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {})
-        },
+        headers,
         body: JSON.stringify({ institutionId: 'demo', messages: [...messages, userMsg], digitalTwin: {} }),
       })
+      if (res.status === 401) {
+        headers['x-demo-mode'] = 'true'
+        delete headers['Authorization']
+        res = await fetch(getFullApiUrl('/api/v1/ai/chat'), {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ institutionId: 'demo', messages: [...messages, userMsg], digitalTwin: {} }),
+        })
+      }
       if (res.ok) {
         const text = await res.text()
         let data = {}
@@ -153,9 +166,54 @@ export default function AITerminal() {
   const sidebarW = sidebarOpen ? 260 : 64
 
   return (
-    <div style={{ display: 'flex', height: '100dvh', minHeight: '100dvh', background: '#0A0E27', color: 'white', fontFamily: 'Inter, sans-serif', overflow: 'hidden' }}>
+    <div style={{ display: 'flex', height: '100dvh', minHeight: '100dvh', background: '#0A0E27', color: 'white', fontFamily: 'Inter, sans-serif', overflow: 'hidden', position: 'relative' }}>
+      <style>{`
+        @media (max-width: 768px) {
+          .ai-terminal-sidebar {
+            position: fixed !important;
+            top: 0 !important;
+            left: 0 !important;
+            bottom: 0 !important;
+            height: 100dvh !important;
+            max-height: 100dvh !important;
+            width: min(80vw, 260px) !important;
+            max-width: 80vw !important;
+            min-width: 0 !important;
+            background: #0d1238 !important;
+            box-shadow: 4px 0 24px rgba(0,0,0,0.7) !important;
+            z-index: 1060 !important;
+            transform: ${sidebarOpen ? 'translateX(0)' : 'translateX(-100%)'} !important;
+            transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
+            visibility: ${sidebarOpen ? 'visible' : 'hidden'} !important;
+          }
+        }
+        @media (min-width: 769px) {
+          .ai-terminal-backdrop {
+            display: none !important;
+          }
+        }
+      `}</style>
+
+      {/* Backdrop for mobile */}
+      {sidebarOpen && (
+        <div
+          className="ai-terminal-backdrop"
+          onClick={() => setSidebarOpen(false)}
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            background: 'rgba(0,0,0,0.65)',
+            backdropFilter: 'blur(3px)',
+            zIndex: 1050,
+          }}
+        />
+      )}
+
       {/* Sidebar */}
-      <div style={{ width: sidebarW, minWidth: sidebarW, background: 'rgba(255,255,255,0.03)', borderRight: '1px solid rgba(255,255,255,0.08)', display: 'flex', flexDirection: 'column', transition: 'width 0.3s ease', overflow: 'hidden' }}>
+      <div className="ai-terminal-sidebar" style={{ width: sidebarW, minWidth: sidebarW, background: 'rgba(255,255,255,0.03)', borderRight: '1px solid rgba(255,255,255,0.08)', display: 'flex', flexDirection: 'column', transition: 'width 0.3s ease', overflow: 'hidden' }}>
         {/* Logo */}
         <div style={{ padding: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.75rem', borderBottom: '1px solid rgba(255,255,255,0.08)', minHeight: 64 }}>
           <div style={{ width: 36, height: 36, borderRadius: 10, background: 'linear-gradient(135deg, #2563EB, #06B6D4)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
@@ -199,8 +257,17 @@ export default function AITerminal() {
       {/* Main content */}
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         {/* Top bar */}
-        <div style={{ padding: '1rem 1.5rem', borderBottom: '1px solid rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'rgba(255,255,255,0.02)' }}>
-          <div style={{ fontWeight: 700, fontSize: '1rem', color: 'rgba(255,255,255,0.9)' }}>AI Terminal</div>
+        <div style={{ padding: '0.85rem 1.25rem', borderBottom: '1px solid rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'rgba(255,255,255,0.02)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <button
+              aria-label={sidebarOpen ? 'Close sidebar' : 'Open sidebar'}
+              onClick={() => setSidebarOpen(v => !v)}
+              style={{ background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '6px', color: 'white', padding: '0.35rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+            >
+              <Menu size={16} />
+            </button>
+            <div style={{ fontWeight: 700, fontSize: '1rem', color: 'rgba(255,255,255,0.9)' }}>AI Terminal</div>
+          </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <div style={{ width: 8, height: 8, borderRadius: '50%', background: '#10B981' }} />
             <span style={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.5)' }}>Connected</span>

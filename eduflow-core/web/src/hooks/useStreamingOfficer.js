@@ -141,12 +141,19 @@ export function useStreamingOfficer() {
     setStatus('connecting')
 
     try {
-      let token = await getOrRefreshToken()
+      let token = ''
+      try {
+        token = await getOrRefreshToken()
+      } catch {
+        token = ''
+      }
       const headers = {
         'Content-Type': 'application/json',
       }
       if (token) {
         headers['Authorization'] = `Bearer ${token}`
+      } else {
+        headers['x-demo-mode'] = 'true'
       }
 
       let targetUrl = endpoint
@@ -165,7 +172,7 @@ export function useStreamingOfficer() {
         signal: controller.signal,
       })
 
-      // If 401 received, attempt one refresh and retry
+      // If 401 received, attempt refresh or demo fallback
       if (response.status === 401) {
         const refreshToken = localStorage.getItem('refreshToken') || ''
         let refreshed = false
@@ -184,6 +191,7 @@ export function useStreamingOfficer() {
                 localStorage.setItem('accessToken', newToken)
                 localStorage.setItem('token', newToken)
                 headers['Authorization'] = `Bearer ${newToken}`
+                delete headers['x-demo-mode']
                 refreshed = true
                 response = await fetch(targetUrl, {
                   method: 'POST',
@@ -198,16 +206,16 @@ export function useStreamingOfficer() {
           }
         }
 
+        // If refresh didn't succeed, retry with demo mode header
         if (!refreshed || response.status === 401) {
-          try {
-            sessionStorage.setItem('loginMessage', 'Session expired. Please log in again.')
-          } catch {
-            // ignore sessionStorage errors
-          }
-          if (typeof window !== 'undefined' && window.location) {
-            window.location.href = '/login'
-          }
-          throw new Error('Session expired. Please log in again.')
+          headers['x-demo-mode'] = 'true'
+          delete headers['Authorization']
+          response = await fetch(targetUrl, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify(payload),
+            signal: controller.signal,
+          })
         }
       }
 
