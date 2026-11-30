@@ -92,8 +92,7 @@ export default function CommandPalette({ isOpen: propIsOpen, onClose: propOnClos
       role="dialog"
       aria-modal="true"
       aria-label="Command Palette"
-      className="fixed inset-0 z-50 flex items-start justify-center pt-16 px-4 bg-black/60 backdrop-blur-sm"
-      style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, zIndex: 9999, display: 'flex', justifyContent: 'center', alignItems: 'flex-start', paddingTop: '4rem', background: 'rgba(0,0,0,0.65)' }}
+      style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, zIndex: 9999, display: 'flex', justifyContent: 'center', alignItems: 'flex-start', paddingTop: 'min(4rem, 8vh)', paddingLeft: '1rem', paddingRight: '1rem', background: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(4px)' }}
       onClick={handleClose}
     >
       <div

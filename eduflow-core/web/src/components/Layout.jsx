@@ -89,6 +89,9 @@ export default function Layout({ routes }) {
           @media (max-width: 768px) {
             .main-content-area { padding: 0.75rem !important; }
           }
+          @media (max-width: 576px) {
+            .expert-systems-btn { width: 100%; justify-content: center; }
+          }
         `}</style>
         
         <NavBar routes={routes} onMenuClick={() => setSidebarOpen(true)} />
@@ -128,7 +131,7 @@ export default function Layout({ routes }) {
             <button
               type="button"
               onClick={() => setExpertModalOpen(true)}
-              className="btn btn-sm d-inline-flex align-items-center gap-1.5 shadow-sm ms-auto"
+              className="btn btn-sm d-inline-flex align-items-center gap-1.5 shadow-sm ms-auto expert-systems-btn"
               style={{
                 borderRadius: '8px',
                 padding: '0.35rem 0.85rem',
@@ -136,7 +139,7 @@ export default function Layout({ routes }) {
                 fontWeight: 600,
                 background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.15), rgba(139, 92, 246, 0.2))',
                 border: '1px solid rgba(139, 92, 246, 0.4)',
-                color: 'var(--app-text, #ffffff)',
+                color: 'var(--app-text, #1e293b)',
                 cursor: 'pointer',
               }}
               title="Open Institutional Expert Systems Knowledge & Inference Hub"
@@ -164,7 +167,7 @@ export default function Layout({ routes }) {
           background: 'transparent'
         }}>
           <div>© 2026 EduFlow Technologies Pvt Ltd • All Rights Reserved</div>
-          <div style={{ display: 'flex', gap: '1rem' }}>
+          <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
             <a href="/terms" style={{ color: 'inherit', textDecoration: 'none' }}>Terms of Service</a>
             <a href="/privacy" style={{ color: 'inherit', textDecoration: 'none' }}>Privacy Policy</a>
             <a href="/dpa" style={{ color: 'inherit', textDecoration: 'none' }}>Data Processing Agreement (DPA)</a>

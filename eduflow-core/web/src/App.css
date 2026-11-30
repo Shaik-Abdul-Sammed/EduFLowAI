@@ -139,6 +139,12 @@
   overflow: hidden;
 }
 
+@media (max-width: 576px) {
+  .welcome-banner {
+    padding: 1.25rem;
+  }
+}
+
 .welcome-banner::before {
   content: '';
   position: absolute;
@@ -202,6 +208,9 @@
   -webkit-text-fill-color: transparent;
   background-clip: text;
   line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .metric-card .metric-label {
@@ -452,8 +461,13 @@
   position: sticky;
   top: 0;
   z-index: 2;
-  background: var(--card-bg, #ffffff);
+  background: var(--card-bg, #ffffff) !important;
   backdrop-filter: blur(8px);
+}
+
+[data-theme='dark'] .table-sticky-header th,
+[data-bs-theme='dark'] .table-sticky-header th {
+  background: var(--card-bg, #0c121e) !important;
 }
 
 /* ── Accessible Focus Rings & Touch Targets ── */

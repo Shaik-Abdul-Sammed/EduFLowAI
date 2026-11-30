@@ -290,7 +290,7 @@ export default function AITerminal() {
                     onMouseLeave={e => { e.currentTarget.style.background = 'rgba(255,255,255,0.04)'; e.currentTarget.style.borderColor = 'rgba(255,255,255,0.1)' }}>
                     <div style={{ fontSize: '1.4rem', marginBottom: '0.4rem' }}>{s.icon}</div>
                     <div style={{ fontWeight: 700, fontSize: '0.88rem', marginBottom: '0.25rem' }}>{s.title}</div>
-                    <div style={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.45)' }}>{s.desc}</div>
+                    <div style={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.45)', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{s.desc}</div>
                   </button>
                 ))}
               </div>
@@ -311,7 +311,9 @@ export default function AITerminal() {
           <div style={{ maxWidth: 800, margin: '0 auto' }}>
             {/* Quick Suggestions Chips */}
             {messages.length > 0 && (
-              <div style={{ display: 'flex', gap: '0.5rem', overflowX: 'auto', paddingBottom: '0.5rem', marginBottom: '0.4rem', scrollbarWidth: 'none' }}>
+              <>
+                <style>{`.ai-terminal-chips::-webkit-scrollbar { display: none; }`}</style>
+                <div className="ai-terminal-chips" style={{ display: 'flex', gap: '0.5rem', overflowX: 'auto', paddingBottom: '0.5rem', marginBottom: '0.4rem', scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
                 {[
                   'Generate AY 2026-27 UGC Academic Calendar',
                   'Run WhatsApp attendance audit for shortages',
@@ -339,6 +341,7 @@ export default function AITerminal() {
                   </button>
                 ))}
               </div>
+              </>
             )}
             <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-end', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 16, padding: '0.6rem 0.75rem' }}>
               <button aria-label="Attach document or image" onClick={() => fileRef.current?.click()} style={{ background: 'transparent', border: 'none', color: 'rgba(255,255,255,0.4)', cursor: 'pointer', padding: '0.4rem', borderRadius: 8, display: 'flex', alignItems: 'center', flexShrink: 0, transition: 'color 0.2s' }}

@@ -53,6 +53,12 @@ export default function Sidebar({ isOpen, setOpen }) {
           @media (min-width: 992px) {
             .sidebar { transform: translateX(0) !important; }
           }
+          .sidebar-link > span:last-child {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            min-width: 0;
+          }
         `}</style>
         
         {/* Brand Area */}
@@ -74,7 +80,8 @@ export default function Sidebar({ isOpen, setOpen }) {
           <button 
             className="d-lg-none btn btn-sm" 
             onClick={() => setOpen(false)}
-            style={{ padding: 0, fontSize: '1.2rem', color: 'var(--sidebar-muted)' }}
+            aria-label="Close navigation menu"
+            style={{ padding: 0, fontSize: '1.2rem', color: 'var(--sidebar-muted, #64748b)' }}
           >✕</button>
         </div>
 
@@ -93,7 +100,7 @@ export default function Sidebar({ isOpen, setOpen }) {
               <div style={{ fontWeight: 700, fontSize: '0.85rem', color: 'var(--app-text, #1e293b)', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>
                 {user.firstName ? `${user.firstName} ${user.lastName || ''}` : user.name || user.email || 'User'}
               </div>
-              <div style={{ fontSize: '0.7rem', color: 'var(--app-text-muted, #64748b)', textTransform: 'uppercase', fontWeight: 600 }}>
+              <div style={{ fontSize: '0.7rem', color: 'var(--app-text-muted, #64748b)', textTransform: 'uppercase', fontWeight: 600, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>
                 {themeData.icon} {role} {user.department ? `• ${user.department}` : ''}
               </div>
             </div>

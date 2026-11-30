@@ -230,7 +230,7 @@ export default function NotificationCenter() {
             position: 'absolute',
             top: 'calc(100% + 12px)',
             right: 0,
-            width: '380px',
+            width: 'min(380px, calc(100vw - 24px))',
             maxWidth: 'calc(100vw - 24px)',
             zIndex: 2600,
             borderRadius: '1rem',

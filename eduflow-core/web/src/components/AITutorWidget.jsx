@@ -103,10 +103,11 @@ export default function AITutorWidget({ defaultCourse = 'CS301' }) {
         <div
           role="dialog"
           aria-label="AI Tutor Chat Window"
+          className="ai-tutor-window"
           style={{
             position: 'fixed',
             bottom: '24px',
-            right: '24px',
+            right: 'max(16px, env(safe-area-inset-right, 16px))',
             width: '90vw',
             maxWidth: '380px',
             maxHeight: '80vh',
@@ -120,6 +121,15 @@ export default function AITutorWidget({ defaultCourse = 'CS301' }) {
             overflow: 'hidden'
           }}
         >
+          <style>{`
+            @media (max-width: 576px) {
+              .ai-tutor-window {
+                bottom: 16px !important;
+                right: max(12px, env(safe-area-inset-right, 12px)) !important;
+                width: calc(100vw - 24px) !important;
+              }
+            }
+          `}</style>
           {/* Header */}
           <div
             className="p-3 px-4 d-flex justify-content-between align-items-center text-white"
@@ -151,7 +161,7 @@ export default function AITutorWidget({ defaultCourse = 'CS301' }) {
               display: 'flex',
               flexDirection: 'column',
               gap: '0.85rem',
-              background: '#f8fafc',
+              background: 'var(--surface-bg, #f8fafc)',
               maxHeight: 'calc(80vh - 130px)'
             }}
           >

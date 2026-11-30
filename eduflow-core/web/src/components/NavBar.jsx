@@ -119,9 +119,9 @@ export default function NavBar({ routes, onMenuClick }) {
             <Link to="/" className="d-lg-none" style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', textDecoration: 'none' }}>
               <img src="/logo.svg" alt="EduFlow AI Logo" style={{ width: 24, height: 24, borderRadius: 6, objectFit: 'cover' }} />
               <span style={{
-                fontSize: '1.05rem', fontWeight: 800,
+                fontSize: '1.05rem', fontWeight: 800, color: '#2563EB',
                 background: 'linear-gradient(135deg,#2563EB,#06B6D4)',
-                WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent',
+                backgroundClip: 'text', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent',
               }}>
                 {t('brand')}
               </span>
@@ -133,9 +133,9 @@ export default function NavBar({ routes, onMenuClick }) {
             <Link to="/entry" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', textDecoration: 'none' }}>
               <img src="/logo.svg" alt="EduFlow AI Logo" style={{ width: 28, height: 28, borderRadius: 6, objectFit: 'cover' }} />
               <span style={{
-                fontSize: '1.2rem', fontWeight: 800,
+                fontSize: '1.2rem', fontWeight: 800, color: '#2563EB',
                 background: 'linear-gradient(135deg,#2563EB,#06B6D4)',
-                WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent',
+                backgroundClip: 'text', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent',
               }}>
                 {t('brand')}
               </span>

@@ -19,9 +19,17 @@ export default function Breadcrumbs() {
           const to = originalIndex === null ? '#' : '/' + parts.slice(0, originalIndex + 1).join('/')
           const label = p === '…' ? '…' : p.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
           const isLast = idx === trail.length - 1
+          const truncateStyle = {
+            maxWidth: '160px',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+            display: 'inline-block',
+            verticalAlign: 'bottom',
+          }
           return (
             <li key={`${to}-${idx}`} className={`breadcrumb-item ${isLast ? 'active' : ''}`} aria-current={isLast ? 'page' : undefined}>
-              {p === '…' ? <span className="text-muted">…</span> : (isLast ? label : <Link to={to}>{label}</Link>)}
+              {p === '…' ? <span className="text-muted">…</span> : (isLast ? <span style={truncateStyle} title={label}>{label}</span> : <Link to={to} style={truncateStyle} title={label}>{label}</Link>)}
             </li>
           )
         })}
