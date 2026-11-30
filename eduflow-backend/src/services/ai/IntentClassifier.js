@@ -116,26 +116,7 @@ const ANCHOR_TERMS = [
   'backlog',
 ]
 
-function normalizeInstitutionalPrompt(text = '') {
-  const words = String(text || '').split(/\b/)
-  return words
-    .map(token => {
-      const lower = token.toLowerCase()
-      if (COMMON_TYPOS[lower]) {
-        return COMMON_TYPOS[lower]
-      }
-      if (lower.length >= 5) {
-        for (const anchor of ANCHOR_TERMS) {
-          const maxDist = anchor.length <= 5 ? 1 : 2
-          if (levenshteinDistance(lower, anchor) <= maxDist) {
-            return anchor
-          }
-        }
-      }
-      return token
-    })
-    .join('')
-}
+import { AutoCorrectService } from './AutoCorrectService.js'
 
 export class IntentClassifier {
   /**
@@ -147,7 +128,8 @@ export class IntentClassifier {
    */
   static classify(prompt = '', context = {}) {
     const raw = String(prompt || '').trim()
-    const lower = normalizeInstitutionalPrompt(raw).toLowerCase()
+    const autoCorrected = AutoCorrectService.correct(raw).correctedText
+    const lower = autoCorrected.toLowerCase()
 
     // 1. Intent Detection Keywords & Patterns
     const reportPatterns = [

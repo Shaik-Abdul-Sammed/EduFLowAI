@@ -1,6 +1,7 @@
 import { createAIProvider, MockProvider, sanitizeLatexMath } from '../ai/providers/providerFactory.js'
 import { OFFICER_PROMPTS } from '../ai/officers/officerPrompts.js'
 import { IntentClassifier } from './ai/IntentClassifier.js'
+import { AutoCorrectService } from './ai/AutoCorrectService.js'
 import { logger } from '../utils/logger.js'
 
 let aiProvider = null
@@ -584,7 +585,10 @@ export class AIService {
    * Wrapped in strict try/catch to ensure production reliability.
    */
   static async processPrompt(officerType, prompt, context = {}) {
-    const classification = IntentClassifier.classify(prompt, { officerType, ...context })
+    const autoCorrect = AutoCorrectService.correct(prompt)
+    const effectivePrompt = autoCorrect.hasCorrections ? autoCorrect.correctedText : prompt
+
+    const classification = IntentClassifier.classify(effectivePrompt, { officerType, ...context })
     const effectiveOfficer = (!officerType || (officerType === 'accreditation' && classification.targetDomain !== 'accreditation' && classification.confidence >= 0.85))
       ? classification.targetDomain
       : officerType
@@ -593,7 +597,7 @@ export class AIService {
     const liveFooter = this.getLiveOfficerFooter(effectiveOfficer)
 
     // Feature 20: Prompt Injection Firewall verification
-    const firewall = this.checkPromptInjection(prompt)
+    const firewall = this.checkPromptInjection(effectivePrompt)
     if (firewall.isBlocked) {
       return sanitizeLatexMath(`${liveHeader}⚠️ **Security Alert:** Request blocked by EduFlow AI Prompt Injection Firewall. Reason: ${firewall.reason}.${liveFooter}`)
     }
@@ -603,7 +607,7 @@ export class AIService {
     const isDataAnalysis = intent === 'DATA_ANALYSIS'
 
     const promptFn = OFFICER_PROMPTS[effectiveOfficer]
-    const systemMessage = promptFn ? promptFn(context, prompt) : `You are the ${effectiveOfficer} AI Officer for EduFlow AI OS.
+    const systemMessage = promptFn ? promptFn(context, effectivePrompt) : `You are the ${effectiveOfficer} AI Officer for EduFlow AI OS.
 
 === VERIFIED INSTITUTIONAL DATABASE CONTEXT (JSON) ===
 Use the exact figures below to populate all quantitative Markdown tables:
@@ -618,9 +622,10 @@ If the user asks for a chart or graph, output a JSON block formatted for Rechart
 
     if (aiProvider) {
       try {
-        const response = await aiProvider.chat([{ role: 'user', content: prompt }], systemMessage, { temperature: 0.1, maxTokens: 8192 })
+        const response = await aiProvider.chat([{ role: 'user', content: effectivePrompt }], systemMessage, { temperature: 0.1, maxTokens: 8192 })
         if (response && !response.includes('mock response from the fallback chain')) {
-          return sanitizeLatexMath(`${liveHeader}${response}${liveFooter}`)
+          const notice = (autoCorrect.hasCorrections && !response.includes('Typo Auto-Corrected')) ? autoCorrect.summaryNotice : ''
+          return sanitizeLatexMath(`${liveHeader}${notice}${response}${liveFooter}`)
         }
       } catch (err) {
         logger.warn(`AI Provider Error for ${effectiveOfficer}, routing seamlessly to realistic fallback:`, err.message)
@@ -628,18 +633,19 @@ If the user asks for a chart or graph, output a JSON block formatted for Rechart
     }
 
     // Return rich fallback response with live context prepended and appended
-    let fallbackText = `[AI Fallback] Processed prompt: "${prompt}" successfully.`
+    let fallbackText = `[AI Fallback] Processed prompt: "${effectivePrompt}" successfully.`
     const mock = new MockProvider()
-    const mockResponse = mock.generateRealisticResponse([{ role: 'user', content: prompt }], systemMessage)
+    const mockResponse = mock.generateRealisticResponse([{ role: 'user', content: effectivePrompt }], systemMessage)
     if (mockResponse && !mockResponse.includes('mock response from the fallback chain')) {
       fallbackText = mockResponse
     } else if (effectiveOfficer === 'accreditation') {
-      fallbackText = resolveAccreditationFallback(prompt, context)
+      fallbackText = resolveAccreditationFallback(effectivePrompt, context)
     } else if (OFFICER_FALLBACK_TEXTS[effectiveOfficer]) {
       fallbackText = OFFICER_FALLBACK_TEXTS[effectiveOfficer]
     }
 
-    return sanitizeLatexMath(`${liveHeader}${fallbackText}${liveFooter}`)
+    const notice = (autoCorrect.hasCorrections && !fallbackText.includes('Typo Auto-Corrected')) ? autoCorrect.summaryNotice : ''
+    return sanitizeLatexMath(`${liveHeader}${notice}${fallbackText}${liveFooter}`)
   }
 
   /**
@@ -652,7 +658,10 @@ If the user asks for a chart or graph, output a JSON block formatted for Rechart
    * @returns {AsyncGenerator<string>} Token stream
    */
   static async *streamPrompt(officerType, prompt, context = {}) {
-    const classification = IntentClassifier.classify(prompt, { officerType, ...context })
+    const autoCorrect = AutoCorrectService.correct(prompt)
+    const effectivePrompt = autoCorrect.hasCorrections ? autoCorrect.correctedText : prompt
+
+    const classification = IntentClassifier.classify(effectivePrompt, { officerType, ...context })
     const effectiveOfficer = (!officerType || (officerType === 'accreditation' && classification.targetDomain !== 'accreditation' && classification.confidence >= 0.85))
       ? classification.targetDomain
       : officerType
@@ -661,7 +670,7 @@ If the user asks for a chart or graph, output a JSON block formatted for Rechart
     const liveFooter = this.getLiveOfficerFooter(effectiveOfficer)
 
     // Feature 20: Prompt Injection Firewall verification
-    const firewall = this.checkPromptInjection(prompt)
+    const firewall = this.checkPromptInjection(effectivePrompt)
     if (firewall.isBlocked) {
       yield liveHeader
       yield `⚠️ **Security Alert:** Request blocked by EduFlow AI Prompt Injection Firewall. Reason: ${firewall.reason}.`
@@ -673,7 +682,7 @@ If the user asks for a chart or graph, output a JSON block formatted for Rechart
     yield liveHeader
 
     const promptFn = OFFICER_PROMPTS[effectiveOfficer]
-    const systemMessage = promptFn ? promptFn(context, prompt) : `You are the ${effectiveOfficer} AI Officer for EduFlow AI OS.
+    const systemMessage = promptFn ? promptFn(context, effectivePrompt) : `You are the ${effectiveOfficer} AI Officer for EduFlow AI OS.
 
 === VERIFIED INSTITUTIONAL DATABASE CONTEXT (JSON) ===
 Use the exact figures below to populate all quantitative Markdown tables:
@@ -695,7 +704,7 @@ If the user asks for a chart or graph, output a JSON block formatted for Rechart
         let firstChunk = true
         let isMock = false
 
-        for await (const chunk of aiProvider.chatStream([{ role: 'user', content: prompt }], systemMessage, { temperature: 0.1, maxTokens: 8192 })) {
+        for await (const chunk of aiProvider.chatStream([{ role: 'user', content: effectivePrompt }], systemMessage, { temperature: 0.1, maxTokens: 8192 })) {
           if (firstChunk && chunk.includes('mock response from the fallback chain')) {
             isMock = true
             break
@@ -718,13 +727,13 @@ If the user asks for a chart or graph, output a JSON block formatted for Rechart
     if (!streamedTokens) {
       let fallbackText
       const mock = new MockProvider()
-      const mockResponse = mock.generateRealisticResponse([{ role: 'user', content: prompt }], systemMessage)
+      const mockResponse = mock.generateRealisticResponse([{ role: 'user', content: effectivePrompt }], systemMessage)
       if (mockResponse && !mockResponse.includes('mock response from the fallback chain')) {
         fallbackText = mockResponse
       } else if (effectiveOfficer === 'accreditation') {
-        fallbackText = resolveAccreditationFallback(prompt, context)
+        fallbackText = resolveAccreditationFallback(effectivePrompt, context)
       } else {
-        fallbackText = (OFFICER_FALLBACK_TEXTS[effectiveOfficer] || `[${effectiveOfficer} AI Officer]: Analysis completed for "${prompt}". All constraints satisfied.`)
+        fallbackText = (OFFICER_FALLBACK_TEXTS[effectiveOfficer] || `[${effectiveOfficer} AI Officer]: Analysis completed for "${effectivePrompt}". All constraints satisfied.`)
       }
       yield* simulateTokenStream(fallbackText, 8)
     }

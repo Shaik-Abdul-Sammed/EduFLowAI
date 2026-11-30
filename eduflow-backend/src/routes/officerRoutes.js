@@ -13,6 +13,7 @@ import { UserRepository } from '../repositories/UserRepository.js'
 import { validateRequest, officerPromptSchema } from '../middleware/validateRequest.js'
 import { checkOfficerPermission } from '../middleware/staffPermissions.js'
 import { cacheService } from '../services/CacheService.js'
+import { AutoCorrectService } from '../services/ai/AutoCorrectService.js'
 
 const VALID_OFFICERS = ['accreditation', 'timetable', 'admissions', 'finance', 'student-success']
 
@@ -35,6 +36,16 @@ export function createOfficerRouter() {
 
   // Apply auth to all officer routes
   router.use(authMiddleware)
+
+  /**
+   * POST /api/v1/officers/autocorrect
+   * Automatically corrects all mistyped words in user query
+   */
+  router.post('/autocorrect', (req, res) => {
+    const text = req.body?.text || req.body?.prompt || ''
+    const result = AutoCorrectService.correct(text)
+    res.json(result)
+  })
 
   /**
    * POST /api/v1/officers/accreditation/generate
