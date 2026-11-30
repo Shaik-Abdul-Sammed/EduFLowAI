@@ -6,6 +6,7 @@
  */
 
 import { logger } from '../utils/logger.js'
+import { RealWorldDataSanitizer } from '../utils/RealWorldDataSanitizer.js'
 
 let applicationsStore = [
   {
@@ -75,9 +76,9 @@ export class AdmissionAIController {
    * Evaluates application metrics using institutional logic & AI rules.
    */
   static categorizeApplication({ gpa, entrance_score, income, category }) {
-    const numGpa = parseFloat(gpa) || 0
-    const numScore = parseFloat(entrance_score) || 0
-    const numIncome = parseFloat(income) || 0
+    const numGpa = RealWorldDataSanitizer.parseCGPA(gpa, 0)
+    const numScore = RealWorldDataSanitizer.parseNumeric(entrance_score, 0)
+    const numIncome = RealWorldDataSanitizer.parseNumeric(income, 0)
 
     // Rule 1: Merit-Scholarship (GPA > 8.5 and income < 5L)
     if (numGpa > 8.5 && numIncome > 0 && numIncome < 500000) {
@@ -150,9 +151,9 @@ export class AdmissionAIController {
         id: applicationsStore.length + 1,
         applicant_name,
         email,
-        gpa: parseFloat(gpa) || 7.0,
-        entrance_score: parseFloat(entrance_score) || 75,
-        income: parseFloat(income) || 400000,
+        gpa: RealWorldDataSanitizer.parseCGPA(gpa, 7.0),
+        entrance_score: RealWorldDataSanitizer.parseNumeric(entrance_score, 75),
+        income: RealWorldDataSanitizer.parseNumeric(income, 400000),
         category,
         department,
         aiCategory: analysis.category,

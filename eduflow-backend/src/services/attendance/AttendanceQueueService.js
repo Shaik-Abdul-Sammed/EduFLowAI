@@ -1,5 +1,6 @@
 import { pool } from '../../db/pool.js'
 import { logger } from '../../utils/logger.js'
+import { RealWorldDataSanitizer } from '../../utils/RealWorldDataSanitizer.js'
 
 export class AttendanceQueueService {
   static queue = []
@@ -42,7 +43,8 @@ export class AttendanceQueueService {
 
     const studentIdentifier = punch.student_id || punch.badge_id || punch.student_external_id || 'UNKNOWN'
     const terminalId = punch.terminal_id || 'DEFAULT_GATE'
-    const punchTime = punch.timestamp ? new Date(punch.timestamp).getTime() : Date.now()
+    const punchDate = RealWorldDataSanitizer.parseDate(punch.timestamp, new Date())
+    const punchTime = punchDate.getTime()
     const minuteWindow = Math.floor(punchTime / this.DEDUPE_WINDOW_MS)
     const dedupeKey = `${studentIdentifier}_${terminalId}_${minuteWindow}`
 
@@ -73,8 +75,8 @@ export class AttendanceQueueService {
       institution_id: punch.institution_id || 1,
       student_external_id: studentIdentifier,
       terminal_id: terminalId,
-      date: punch.date || new Date(punchTime).toISOString().slice(0, 10),
-      timestamp: new Date(punchTime).toISOString(),
+      date: punch.date || punchDate.toISOString().slice(0, 10),
+      timestamp: punchDate.toISOString(),
       status: (punch.status || 'PRESENT').toUpperCase(),
       course_code: punch.course_code || 'GEN-101',
       enqueued_at: now,

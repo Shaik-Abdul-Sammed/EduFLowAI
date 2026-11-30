@@ -1,3 +1,5 @@
+import { RealWorldDataSanitizer } from '../../utils/RealWorldDataSanitizer.js'
+
 /**
  * Data Normalizer for Verified Database Metrics.
  * Formats all numeric and statistical database values into strict, validated JSON objects
@@ -16,10 +18,15 @@ export class DataNormalizer {
    * @returns {object} Strict normalized metrics object
    */
   static normalizeAcademicMetrics(raw = {}) {
-    const totalFaculty = Number(raw.totalFaculty ?? raw.faculty_count ?? 85)
-    const nonTeachingStaff = Number(raw.nonTeachingStaff ?? raw.non_teaching_count ?? 45)
-    const totalStudents = Number(raw.totalStudents ?? raw.student_count ?? 1250)
+    const totalFaculty = RealWorldDataSanitizer.parseNumeric(raw.totalFaculty ?? raw.faculty_count, 85)
+    const nonTeachingStaff = RealWorldDataSanitizer.parseNumeric(raw.nonTeachingStaff ?? raw.non_teaching_count, 45)
+    const totalStudents = RealWorldDataSanitizer.parseNumeric(raw.totalStudents ?? raw.student_count, 1250)
     const totalStaff = totalFaculty + nonTeachingStaff
+
+    const phdCount = RealWorldDataSanitizer.parseNumeric(raw.phdFaculty ?? raw.phd_count, 40)
+    const phdPct = raw.phdRatio !== undefined
+      ? RealWorldDataSanitizer.parsePercentage(raw.phdRatio, totalFaculty > 0 ? (phdCount / totalFaculty * 100) : 0)
+      : Number((totalFaculty > 0 ? (phdCount / totalFaculty * 100) : 0).toFixed(1))
 
     return {
       institutional_data: {
@@ -36,15 +43,15 @@ export class DataNormalizer {
       total_faculty: totalFaculty,
       non_teaching_staff: nonTeachingStaff,
       total_staff: totalStaff,
-      phd_faculty_count: Number(raw.phdFaculty ?? raw.phd_count ?? 40),
-      phd_faculty_percentage: Number((Number(raw.phdRatio ?? (totalFaculty > 0 ? (40 / totalFaculty * 100) : 0))).toFixed(1)),
-      average_cgpa: Number((Number(raw.averageCgpa ?? raw.avg_cgpa ?? 7.8)).toFixed(2)),
-      average_attendance_percentage: Number((Number(raw.averageAttendance ?? raw.avg_attendance ?? 82.0)).toFixed(1)),
-      student_faculty_ratio: Number((Number(raw.sfr ?? (totalFaculty > 0 ? (totalStudents / totalFaculty) : 0))).toFixed(1)),
-      placement_percentage: Number((Number(raw.placementPercentage ?? 62.0)).toFixed(1)),
-      median_package_lpa: Number((Number(raw.medianPackageLpa ?? 5.5)).toFixed(2)),
-      total_research_publications: Number(raw.totalResearch ?? 450),
-      scopus_indexed_publications: Number(raw.scopusResearch ?? 270),
+      phd_faculty_count: phdCount,
+      phd_faculty_percentage: Number(phdPct.toFixed(1)),
+      average_cgpa: RealWorldDataSanitizer.parseCGPA(raw.averageCgpa ?? raw.avg_cgpa, 7.8),
+      average_attendance_percentage: RealWorldDataSanitizer.parsePercentage(raw.averageAttendance ?? raw.avg_attendance, 82.0),
+      student_faculty_ratio: RealWorldDataSanitizer.parseNumeric(raw.sfr ?? (totalFaculty > 0 ? Number((totalStudents / totalFaculty).toFixed(1)) : 0), 14.7),
+      placement_percentage: RealWorldDataSanitizer.parsePercentage(raw.placementPercentage, 62.0),
+      median_package_lpa: RealWorldDataSanitizer.parseNumeric(raw.medianPackageLpa, 5.5),
+      total_research_publications: RealWorldDataSanitizer.parseNumeric(raw.totalResearch, 450),
+      scopus_indexed_publications: RealWorldDataSanitizer.parseNumeric(raw.scopusResearch, 270),
     }
   }
 
@@ -73,9 +80,9 @@ export class DataNormalizer {
         roll_number: String(s.roll_number || s.rollNumber || ''),
         student_name: String(s.full_name || s.name || ''),
         department: String(s.department || '').toUpperCase(),
-        semester: Number(s.current_semester || s.semester || 4),
-        cgpa: Number(Number(s.cgpa || 0).toFixed(2)),
-        attendance_percentage: Number(Number(s.attendance_percentage || s.attendance || 0).toFixed(1)),
+        semester: RealWorldDataSanitizer.parseNumeric(s.current_semester || s.semester, 4),
+        cgpa: RealWorldDataSanitizer.parseCGPA(s.cgpa, 0),
+        attendance_percentage: RealWorldDataSanitizer.parsePercentage(s.attendance_percentage ?? s.attendance, 0),
       })),
     }
   }
@@ -85,12 +92,12 @@ export class DataNormalizer {
    */
   static normalizeAdmissionsFunnel(raw = {}) {
     return {
-      inquiries_total: Number(raw.inquiries ?? 450),
-      applications_verified: Number(raw.verified ?? 380),
-      seats_allotted: Number(raw.allotted ?? 290),
-      confirmed_admissions: Number(raw.confirmed ?? 275),
-      conversion_yield_percentage: Number((Number(raw.yield ?? 72.4)).toFixed(1)),
-      waitlisted_count: Number(raw.waitlisted ?? 65),
+      inquiries_total: RealWorldDataSanitizer.parseNumeric(raw.inquiries, 450),
+      applications_verified: RealWorldDataSanitizer.parseNumeric(raw.verified, 380),
+      seats_allotted: RealWorldDataSanitizer.parseNumeric(raw.allotted, 290),
+      confirmed_admissions: RealWorldDataSanitizer.parseNumeric(raw.confirmed, 275),
+      conversion_yield_percentage: RealWorldDataSanitizer.parsePercentage(raw.yield, 72.4),
+      waitlisted_count: RealWorldDataSanitizer.parseNumeric(raw.waitlisted, 65),
     }
   }
 
@@ -108,8 +115,8 @@ export class DataNormalizer {
 
     return {
       critical_overdue_threshold_days: 60,
-      total_overdue_greater_60_days_inr: Number(raw.overdueAmount ?? 180000),
-      total_defaulter_accounts: Number(raw.defaulterCount ?? 14),
+      total_overdue_greater_60_days_inr: RealWorldDataSanitizer.parseNumeric(raw.overdueAmount, 180000),
+      total_defaulter_accounts: RealWorldDataSanitizer.parseNumeric(raw.defaulterCount, 14),
       aging_buckets_inr: {
         bucket_1_to_30_days: 210000,
         bucket_31_to_60_days: 145000,
@@ -123,13 +130,15 @@ export class DataNormalizer {
    * Normalizes intake and seats.
    */
   static normalizeIntake(raw = {}) {
-    const sanctioned = Number(raw.totalSanctioned ?? 480)
-    const filled = Number(raw.totalFilled ?? 440)
+    const sanctioned = RealWorldDataSanitizer.parseNumeric(raw.totalSanctioned, 480)
+    const filled = RealWorldDataSanitizer.parseNumeric(raw.totalFilled, 440)
     return {
       total_sanctioned_seats: sanctioned,
       total_filled_seats: filled,
-      enrollment_ratio_percentage: Number((Number(raw.ratio ?? (sanctioned > 0 ? (filled / sanctioned * 100) : 0))).toFixed(2)),
-      total_active_students: Number(raw.totalStudents ?? 1250),
+      enrollment_ratio_percentage: raw.ratio !== undefined
+        ? RealWorldDataSanitizer.parsePercentage(raw.ratio, (sanctioned > 0 ? (filled / sanctioned * 100) : 0))
+        : Number((sanctioned > 0 ? (filled / sanctioned * 100) : 0).toFixed(2)),
+      total_active_students: RealWorldDataSanitizer.parseNumeric(raw.totalStudents, 1250),
     }
   }
 

@@ -1,4 +1,5 @@
 import { logger } from '../../utils/logger.js'
+import { RealWorldDataSanitizer } from '../../utils/RealWorldDataSanitizer.js'
 
 export class BankReconciliationService {
   static DISPUTE_BUFFER_HOURS = 48
@@ -13,14 +14,18 @@ export class BankReconciliationService {
   static reconcileStatement(statementContent, pendingInvoices = []) {
     let rows = []
     if (typeof statementContent === 'string') {
-      const lines = statementContent.trim().split('\n')
-      if (lines.length > 1) {
-        const header = lines[0].split(',').map(h => h.trim().toLowerCase())
-        for (let i = 1; i < lines.length; i++) {
-          const parts = lines[i].split(',').map(p => p.trim().replace(/^"|"$/g, ''))
-          const rowObj = {}
-          header.forEach((h, idx) => { rowObj[h] = parts[idx] })
-          rows.push(rowObj)
+      rows = RealWorldDataSanitizer.parseCSV(statementContent)
+      // Fallback if parseCSV returned empty but string has rows
+      if (rows.length === 0 && statementContent.trim().length > 0) {
+        const lines = statementContent.trim().split(/\r?\n/)
+        if (lines.length > 1) {
+          const header = lines[0].split(',').map(h => h.trim().toLowerCase())
+          for (let i = 1; i < lines.length; i++) {
+            const parts = lines[i].split(',').map(p => p.trim().replace(/^"|"$/g, ''))
+            const rowObj = {}
+            header.forEach((h, idx) => { rowObj[h] = parts[idx] })
+            rows.push(rowObj)
+          }
         }
       }
     } else if (Array.isArray(statementContent)) {
@@ -33,17 +38,18 @@ export class BankReconciliationService {
 
     for (const row of rows) {
       const utr = row.utr || row.utr_number || row.reference_no || row.ref || `UTR-${Date.now().toString().slice(-6)}`
-      const amount = Number(row.amount || row.credit || 0)
+      const amount = RealWorldDataSanitizer.parseNumeric(row.amount || row.credit || 0)
       const desc = String(row.description || row.narration || row.remarks || '').toUpperCase()
-      const rollNumber = (row.roll || row.student_roll || '').toUpperCase()
+      const rollNumber = String(row.roll || row.student_roll || row.roll_number || '').toUpperCase()
 
       // Find candidate in pending invoices
       const invoice = pendingInvoices.find(inv => {
         const invNum = String(inv.invoice_number || inv.id || '').toUpperCase()
-        const invRoll = String(inv.student_roll || inv.roll || '').toUpperCase()
+        const invRoll = String(inv.student_roll || inv.roll || inv.roll_number || '').toUpperCase()
         const invName = String(inv.contact_person || inv.student_name || '').toUpperCase()
+        const invAmount = RealWorldDataSanitizer.parseNumeric(inv.total_amount || 0)
 
-        const matchesAmount = Math.abs(Number(inv.total_amount) - amount) < 1.0 // Within 1 rupee
+        const matchesAmount = Math.abs(invAmount - amount) < 1.0 // Within 1 rupee
         const matchesRef = (invNum && desc.includes(invNum)) ||
                            (invRoll && (desc.includes(invRoll) || rollNumber === invRoll)) ||
                            (invName && desc.includes(invName.split(' ')[0]))
