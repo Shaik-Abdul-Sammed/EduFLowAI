@@ -19,7 +19,8 @@ export class AdvancedRagService {
   static sanitizeRetrievedChunk(text = '') {
     return String(text || '')
       .replace(/ignore\s+(?:all\s+)?(?:previous|prior|above)\s+instructions?/gi, '[REDACTED_DIRECTIVE]')
-      .replace(/<\/?(?:system|assistant|im_start|im_end)[^>]*>/gi, '')
+      .replace(/<\/?(?:system|assistant)[^>]*>/gi, '')
+      .replace(/<\|(?:im_start|im_end|system|assistant)\|>/gi, '')
       .trim()
   }
 

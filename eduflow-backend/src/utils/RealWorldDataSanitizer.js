@@ -273,6 +273,26 @@ export class RealWorldDataSanitizer {
     return str
   }
 
+  /**
+   * Strips unsafe HTML/script tags and event handlers from untrusted inputs.
+   */
+  static stripHtmlTags(val) {
+    return String(val ?? '')
+      .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '')
+      .replace(/<[^>]+>/g, '')
+      .replace(/on\w+\s*=/gi, '')
+      .trim()
+  }
+
+  /**
+   * Sanitizes uploaded filenames against path traversal and null-byte/control characters.
+   */
+  static sanitizeFilename(name) {
+    const base = String(name ?? 'upload.bin').replace(/^.*[\\/]/, '')
+    const cleaned = base.replace(/[^a-zA-Z0-9._-]/g, '_').replace(/\.{2,}/g, '.')
+    return cleaned || 'upload.bin'
+  }
+
   static parseCSVWithQuarantine(csvText, requiredFields = []) {
     const rows = this.parseCSV(csvText)
     const validRows = []

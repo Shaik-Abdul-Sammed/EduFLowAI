@@ -1,0 +1,6 @@
+mode,in_corpus_queries,corpus_size,recall_at_1_pct,recall_at_3_pct,recall_at_5_pct,mrr,ndcg_at_5,p95_ms
+bm25,400,300,72,100,100,0.857,0.895,2.318
+tfidf,400,300,51.2,100,100,0.751,0.816,3.055
+hash-cosine,400,300,90,100,100,0.95,0.963,12.535
+hybrid-no-auth,400,300,90,100,100,0.95,0.963,12.595
+version-aware-hybrid,400,300,100,100,100,1,1,15.758

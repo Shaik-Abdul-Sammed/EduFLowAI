@@ -1,0 +1,7 @@
+bucket,k,n,accuracy_pct,ci95_low,ci95_high,p95_ms
+english,120,120,100,96.9,100,4.795
+telugu_codemixed,120,120,100,96.9,100,4.43
+hindi_codemixed,120,120,100,96.9,100,5.299
+typos_adversarial,120,120,100,96.9,100,6.018
+ood_and_injection,120,120,100,96.9,100,10.416
+TOTAL,600,600,100,99.4,100,

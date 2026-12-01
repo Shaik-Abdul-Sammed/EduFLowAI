@@ -1,0 +1,12 @@
+{
+  "phase": 16,
+  "branch": "research/phase16-external-validation",
+  "dbMode": "memory",
+  "ragCorpusSize": 300,
+  "ragInCorpusQueries": 400,
+  "ragAbstentionQueries": 100,
+  "classifierTotalQueries": 600,
+  "scalabilityLevels": [1, 5, 10, 25, 50, 100, 250, 500],
+  "embeddingFallback": "lexical-hash-1536-v1",
+  "postgresStatus": "PENDING_CREDENTIALS_PORT_5434"
+}

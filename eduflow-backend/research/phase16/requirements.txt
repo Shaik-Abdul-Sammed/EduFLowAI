@@ -1,0 +1,4 @@
+# Node.js >= 20.x (native node:test runner)
+# Python >= 3.10 (optional PDF generation)
+reportlab>=4.0.0
+pg>=8.11.0

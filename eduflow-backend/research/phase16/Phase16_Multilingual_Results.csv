@@ -1,0 +1,6 @@
+language_group,k,n,accuracy_pct,ci95_low,ci95_high
+english,120,120,100,96.9,100
+telugu_codemixed,120,120,100,96.9,100
+hindi_codemixed,120,120,100,96.9,100
+typos_adversarial,120,120,100,96.9,100
+ood_and_injection,120,120,100,96.9,100

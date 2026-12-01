@@ -1,0 +1,16 @@
+mode,metric,mean,std,ci95_low,ci95_high
+bm25,recall_at_1,72,0,67.4,76.2
+bm25,mrr,0.857,0.229,,
+bm25,ndcg_at_5,0.895,0.17,,
+tfidf,recall_at_1,51.2,0,46.4,56.1
+tfidf,mrr,0.751,0.257,,
+tfidf,ndcg_at_5,0.816,0.19,,
+hash-cosine,recall_at_1,90,0,86.7,92.6
+hash-cosine,mrr,0.95,0.15,,
+hash-cosine,ndcg_at_5,0.963,0.111,,
+hybrid-no-auth,recall_at_1,90,0,86.7,92.6
+hybrid-no-auth,mrr,0.95,0.15,,
+hybrid-no-auth,ndcg_at_5,0.963,0.111,,
+version-aware-hybrid,recall_at_1,100,0,99,100
+version-aware-hybrid,mrr,1,0,,
+version-aware-hybrid,ndcg_at_5,1,0,,
