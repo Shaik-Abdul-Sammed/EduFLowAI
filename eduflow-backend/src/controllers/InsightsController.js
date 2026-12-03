@@ -66,7 +66,7 @@ export class InsightsController {
     try {
       const parsed = explainInsightSchema.safeParse(req.body)
       if (!parsed.success) {
-        return res.status(400).json({ error: 'Validation failed', details: parsed.error.errors })
+        return res.status(400).json({ error: 'Validation failed', details: parsed.error.issues || parsed.error.errors })
       }
 
       const institutionId = req.user?.institutionId || 1
@@ -106,7 +106,7 @@ export class InsightsController {
     try {
       const parsed = askInsightSchema.safeParse(req.body)
       if (!parsed.success) {
-        return res.status(400).json({ error: 'Validation failed', details: parsed.error.errors })
+        return res.status(400).json({ error: 'Validation failed', details: parsed.error.issues || parsed.error.errors })
       }
 
       const institutionId = req.user?.institutionId || 1
@@ -146,7 +146,7 @@ export class InsightsController {
     try {
       const parsed = predictInsightSchema.safeParse(req.body)
       if (!parsed.success) {
-        return res.status(400).json({ error: 'Validation failed', details: parsed.error.errors })
+        return res.status(400).json({ error: 'Validation failed', details: parsed.error.issues || parsed.error.errors })
       }
 
       const institutionId = parsed.data.institutionId || req.user?.institutionId || 1
@@ -184,7 +184,7 @@ export class InsightsController {
     try {
       const parsed = improveInsightSchema.safeParse(req.body)
       if (!parsed.success) {
-        return res.status(400).json({ error: 'Validation failed', details: parsed.error.errors })
+        return res.status(400).json({ error: 'Validation failed', details: parsed.error.issues || parsed.error.errors })
       }
 
       const institutionId = parsed.data.institutionId || req.user?.institutionId || 1

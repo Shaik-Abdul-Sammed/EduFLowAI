@@ -1,0 +1,28 @@
+{
+  "phase": 19,
+  "baseline_branch": "research/phase18-external-generalization",
+  "baseline_commit": "aa48d70",
+  "target_branch": "research/phase19-independent-generalization",
+  "protected_branches": {
+    "main": "246b0ff",
+    "research/phase14-rigor": "869acfb",
+    "research/phase15-validation": "2a3d18e",
+    "research/phase16-external-validation": "f0ece61",
+    "research/phase17-production-validation": "27dbfec"
+  },
+  "verified_phase18_paper_sha256": {
+    "tex": "237c5ebefba3c3e851ed209583c5e1048913a2c926b002867ef2933fcd46ca33",
+    "pdf": "fbc93e9658e1c78e183151f428165c5814573f74347580af2b7d1d968df8a7b8"
+  },
+  "reproduced_on_phase19_init": {
+    "phase18_stats_exact_match": true,
+    "phase18_distributed_security_unit_test": "1/1 PASS",
+    "npm_audit_prod_baseline": {
+      "critical": 2,
+      "high": 10,
+      "moderate": 8,
+      "total": 20,
+      "direct_vulnerable": ["archiver", "axios", "express", "passport-saml", "xlsx", "zod"]
+    }
+  }
+}

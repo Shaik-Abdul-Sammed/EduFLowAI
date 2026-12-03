@@ -5,7 +5,13 @@
  * and records immutable tamper-evident logs with user, institution, and network metadata.
  */
 
+import { redactPIIString } from '../utils/logger.js'
+
 export const memoryAuditLogs = []
+
+export function sanitizeAuditEndpoint(url = '') {
+  return redactPIIString(String(url || ''))
+}
 
 /**
  * Express middleware for SOC 2 immutable audit logging
@@ -24,7 +30,7 @@ export function auditLogger(pool) {
           const userId = req.user?.id || req.body?.user_id || req.headers?.['x-user-id'] || 'system'
           const institutionId = req.user?.institution_id || req.institutionId || Number(req.headers?.['x-institution-id']) || 1
           const actionType = `${req.method}_${req.baseUrl || ''}${req.path || ''}`
-          const endpoint = req.originalUrl || req.url
+          const endpoint = sanitizeAuditEndpoint(req.originalUrl || req.url)
           const ipAddress = (req.headers && req.headers['x-forwarded-for'])
             ? req.headers['x-forwarded-for'].split(',')[0].trim()
             : req.ip || req.socket?.remoteAddress || '127.0.0.1'

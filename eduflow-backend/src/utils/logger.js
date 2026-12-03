@@ -6,12 +6,23 @@ export const pinoInstance = pino({
   redact: {
     paths: [
       'password', 'token', 'accessToken', 'refreshToken', 'authorization', 'secret', 'apiKey',
+      'dob', 'dateOfBirth', 'phone', 'mobile', 'email', 'rollNumber', 'roll_number', 'guardianPhone', 'aadhaar', 'pan',
       '*.password', '*.token', '*.authorization', '*.secret', '*.apiKey',
-      'req.headers.authorization', 'req.headers.cookie', 'req.headers["x-admin-secret"]',
+      '*.dob', '*.dateOfBirth', '*.phone', '*.mobile', '*.email', '*.rollNumber', '*.roll_number', '*.guardianPhone', '*.aadhaar', '*.pan',
+      'req.headers.authorization', 'req.headers.cookie', 'req.headers["x-admin-secret"]', 'req.headers["x-api-key"]',
     ],
     censor: '[REDACTED]',
   },
 })
+
+export function redactPIIString(input = '') {
+  return String(input || '')
+    .replace(/Bearer\s+[A-Za-z0-9\-._~+/]+=*/gi, 'Bearer [REDACTED]')
+    .replace(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, '[REDACTED_EMAIL]')
+    .replace(/(?:\+?91[\s-]?|\b)[6-9]\d{9}\b/g, '[REDACTED_PHONE]')
+    .replace(/\b(?:19|20)\d{2}[-/](?:0[1-9]|1[0-2])[-/](?:0[1-9]|[12]\d|3[01])\b/g, '[REDACTED_DOB]')
+    .replace(/([?&](?:secret|token|password|apikey|api_key|email|phone|dob)=)[^&\s]+/gi, '$1[REDACTED]')
+}
 
 export const logger = pinoInstance
 

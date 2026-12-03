@@ -1,5 +1,6 @@
 import { pool } from '../../db/pool.js'
 import { logger } from '../../utils/logger.js'
+import { MultilingualIntentRouter } from './MultilingualIntentRouter.js'
 
 /**
  * Advanced RAG Service with pgvector / in-memory cosine similarity and re-ranking.
@@ -263,8 +264,9 @@ export class AdvancedRagService {
     const candidateLimit = options.candidateLimit || 20
     const userRole = options.userRole || 'anonymous'
     const embeddingProvider = options.embeddingProvider || null
+    const effectiveQuery = MultilingualIntentRouter.normalizeForRetrieval(query)
     const modelTag = embeddingProvider?.modelVersion || 'lexical-hash-1536-v1'
-    const normalizedCacheKey = `${institutionId}:${userRole}:${topK}:${modelTag}:${String(query).trim().toLowerCase()}`
+    const normalizedCacheKey = `${institutionId}:${userRole}:${topK}:${modelTag}:${String(effectiveQuery).trim().toLowerCase()}`
 
     if (!options.bypassCache && !options.embedding) {
       const cached = this.queryCache.get(normalizedCacheKey)
@@ -274,7 +276,7 @@ export class AdvancedRagService {
     }
 
     const queryVector = options.embedding
-      || (embeddingProvider ? await embeddingProvider.embed(query) : this.generateFastEmbedding(query))
+      || (embeddingProvider ? await embeddingProvider.embed(effectiveQuery) : this.generateFastEmbedding(effectiveQuery))
 
     let rawCandidates = []
 
@@ -386,7 +388,10 @@ export class AdvancedRagService {
     })
 
     // 4. Apply 2-stage Re-ranking + optional abstention threshold
-    const ranked = this.rerankChunks(authorizedCandidates, query, { topK })
+    const ranked = this.rerankChunks(authorizedCandidates, effectiveQuery, {
+      topK,
+      excludeSuperseded: options.excludeSuperseded,
+    })
     const minScore = options.minScore ?? 0
     const finalResults = minScore > 0 ? ranked.filter((r) => r.reRankScore >= minScore) : ranked
 

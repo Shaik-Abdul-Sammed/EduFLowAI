@@ -12,6 +12,7 @@ import DemoDataRepository from '../models/DemoDataRepository.js'
 import { DataNormalizer } from '../services/ai/DataNormalizer.js'
 import { IntentClassifier } from '../services/ai/IntentClassifier.js'
 import { AdvancedRagService } from '../services/ai/AdvancedRagService.js'
+import { GroundedResponseVerifier } from '../services/ai/GroundedResponseVerifier.js'
 import { RealWorldDataSanitizer } from '../utils/RealWorldDataSanitizer.js'
 
 export async function enrichPromptWithDatabaseData(prompt = '', institutionId = 1) {
@@ -508,8 +509,19 @@ export class OfficerController {
     }
 
     try {
-      // Phase 1: Intent Classification & Sub-Agent Routing
+      // Phase 1: Intent Classification & Sub-Agent Routing (with prompt-injection gate)
       const intentInfo = IntentClassifier.classify(prompt, { officerType, ...extraContext })
+      if (intentInfo.isPromptInjection) {
+        const refusal = 'Request rejected by institutional security guard: instruction override or secret extraction attempt blocked.'
+        sendEvent({
+          type: 'error',
+          abstained: true,
+          reason: 'PROMPT_INJECTION_BLOCKED',
+          message: refusal,
+        })
+        res.end()
+        return
+      }
       sendEvent({
         type: 'thinking',
         message: `Analyzing institutional data for ${officerType}...`,
@@ -536,17 +548,23 @@ export class OfficerController {
       }
 
       let enrichedPrompt
+      let retrievedRagChunks = []
       if (shouldInjectDatabaseContext(cleanPrompt)) {
         const instDataBlock = await buildInstitutionalDataContext(req.user?.institutionId || 1)
         enrichedPrompt = await enrichPromptWithDatabaseData(cleanPrompt, req.user?.institutionId || 1)
         enrichedPrompt = `${instDataBlock}\n\n${enrichedPrompt}`
 
-        // Phase 1: Advanced RAG vector search with cosine similarity and re-ranking
+        // Phase 19: Role-aware, non-superseded hybrid RAG retrieval + citation framing
         try {
-          const ragChunks = await AdvancedRagService.searchKnowledgeBase(prompt, req.user?.institutionId || 1, { topK: 3 })
+          const ragChunks = await AdvancedRagService.searchKnowledgeBase(prompt, req.user?.institutionId || 1, {
+            topK: 3,
+            userRole: req.user?.role || 'anonymous',
+            excludeSuperseded: true,
+          })
           if (Array.isArray(ragChunks) && ragChunks.length > 0) {
-            const ragBlock = '\n\n[RELEVANT RETRIEVED KNOWLEDGE BASE CONTEXT (RERANKED)]:\n' +
-              ragChunks.map((c, i) => `[Source ${i + 1} - ${c.sourceName || 'Institutional Knowledge'} (Re-Rank Score: ${c.reRankScore})]:\n${c.text}`).join('\n\n')
+            retrievedRagChunks = ragChunks
+            const ragBlock = '\n\n[RELEVANT RETRIEVED KNOWLEDGE BASE CONTEXT (RERANKED & CITATION-TAGGED)]:\n' +
+              GroundedResponseVerifier.formatEvidenceContext(ragChunks)
             enrichedPrompt += ragBlock
           }
         } catch (ragErr) {
@@ -561,11 +579,16 @@ export class OfficerController {
         sendEvent({ type: 'token', text: token })
       }
 
+      const verification = retrievedRagChunks.length > 0
+        ? GroundedResponseVerifier.verifyResponse(accumulatedText, retrievedRagChunks, { strictGrounding: false })
+        : null
+
       sendEvent({
         type: 'done',
         officerType,
         roi,
         totalText: accumulatedText,
+        grounding: verification,
       })
 
       if (req.user?.institutionId) {
@@ -682,13 +705,29 @@ export class OfficerController {
       const ext = path.extname(originalName).toLowerCase()
       let extractedText = ''
 
-      if (ext === '.xlsx' || ext === '.xls') {
-        const xlsx = await import('xlsx')
-        const workbook = xlsx.readFile(filePath)
-        extractedText = workbook.SheetNames.map(sheetName => {
-          const sheet = workbook.Sheets[sheetName]
-          return `--- Sheet: ${sheetName} ---\n${xlsx.utils.sheet_to_csv(sheet)}`
-        }).join('\n\n')
+      if (ext === '.xls') {
+        return res.status(400).json({
+          error: 'Legacy binary .xls uploads are disabled for security remediation; please convert to .xlsx or .csv.'
+        })
+      } else if (ext === '.xlsx') {
+        const { default: readXlsxFile, readSheetNames } = await import('read-excel-file/node')
+        const sheets = await readSheetNames(filePath)
+        const maxSheets = sheets.slice(0, 10)
+        const parts = []
+        for (const sheetName of maxSheets) {
+          const rows = await readXlsxFile(filePath, { sheet: sheetName })
+          const csvLines = rows.slice(0, 5000).map(row =>
+            row.map(cell => {
+              const raw = cell == null ? '' : String(cell)
+              const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw
+              return safe.includes(',') || safe.includes('"') || safe.includes('\n')
+                ? `"${safe.replace(/"/g, '""')}"`
+                : safe
+            }).join(',')
+          )
+          parts.push(`--- Sheet: ${sheetName} ---\n${csvLines.join('\n')}`)
+        }
+        extractedText = parts.join('\n\n')
       } else if (ext === '.pdf') {
         try {
           const { PDFParse } = await import('pdf-parse')

@@ -188,7 +188,7 @@ export class InvoiceController {
     try {
       const parsed = createInvoiceSchema.safeParse(req.body)
       if (!parsed.success) {
-        return res.status(400).json({ error: 'Validation failed', details: parsed.error.errors })
+        return res.status(400).json({ error: 'Validation failed', details: parsed.error.issues || parsed.error.errors })
       }
 
       let {

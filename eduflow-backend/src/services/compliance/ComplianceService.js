@@ -1,9 +1,6 @@
-import { createRequire } from 'module'
 import { PassThrough } from 'stream'
+import yazl from 'yazl'
 import { pool } from '../../db/pool.js'
-
-const require = createRequire(import.meta.url)
-const { ZipArchive } = require('archiver')
 
 // In-memory fallback stores for compliance testing and development
 const complianceEventsStore = [
@@ -208,7 +205,7 @@ export class ComplianceService {
     const dataInventory = this.generateDataInventory()
     const dpia = this.generateDPIAReport(institutionId)
 
-    const archive = new ZipArchive({ zlib: { level: 9 } })
+    const zipfile = new yazl.ZipFile()
     const stream = new PassThrough()
     const chunks = []
 
@@ -218,20 +215,21 @@ export class ComplianceService {
       stream.on('error', reject)
     })
 
-    archive.pipe(stream)
+    zipfile.outputStream.on('error', err => stream.destroy(err))
+    zipfile.outputStream.pipe(stream)
 
     // Add compliance documents
-    archive.append(JSON.stringify(accessReview, null, 2), { name: 'SOC2_Access_Review.json' })
-    archive.append(JSON.stringify(changeLog, null, 2), { name: 'SOC2_Change_Log.json' })
-    archive.append(JSON.stringify(incidentReport, null, 2), { name: 'SOC2_Security_Incidents.json' })
-    archive.append(JSON.stringify(dataInventory, null, 2), { name: 'DPDP_Data_Inventory.json' })
-    archive.append(JSON.stringify(dpia, null, 2), { name: 'DPDP_DPIA_Assessment.json' })
-    archive.append(
-      `# EduFlow AI OS — SOC 2 Type I & DPDP Act 2023 Audit Package\n\nGenerated: ${new Date().toISOString()}\nInstitution: ${institutionId}\nStatus: AUDIT_READY\nControls Validated:\n- CC6.1 (Logical Access Controls)\n- CC6.6 (Data Isolation & RLS)\n- CC7.1 (Vulnerability & Patch Management)\n- CC8.1 (Change Management Procedures)\n- DPDP 2023 Sec 5, 6, 8 (Notice, Purpose Limitation, Security Safeguards)\n`,
-      { name: 'README_AUDITOR_MANIFEST.md' }
+    zipfile.addBuffer(Buffer.from(JSON.stringify(accessReview, null, 2)), 'SOC2_Access_Review.json')
+    zipfile.addBuffer(Buffer.from(JSON.stringify(changeLog, null, 2)), 'SOC2_Change_Log.json')
+    zipfile.addBuffer(Buffer.from(JSON.stringify(incidentReport, null, 2)), 'SOC2_Security_Incidents.json')
+    zipfile.addBuffer(Buffer.from(JSON.stringify(dataInventory, null, 2)), 'DPDP_Data_Inventory.json')
+    zipfile.addBuffer(Buffer.from(JSON.stringify(dpia, null, 2)), 'DPDP_DPIA_Assessment.json')
+    zipfile.addBuffer(
+      Buffer.from(`# EduFlow AI OS — SOC 2 Type I & DPDP Act 2023 Audit Package\n\nGenerated: ${new Date().toISOString()}\nInstitution: ${institutionId}\nStatus: TECHNICAL_CONTROLS_READY\nControls Validated:\n- CC6.1 (Logical Access Controls)\n- CC6.6 (Data Isolation & RLS)\n- CC7.1 (Vulnerability & Patch Management)\n- CC8.1 (Change Management Procedures)\n- DPDP 2023 Sec 5, 6, 8 (Notice, Purpose Limitation, Security Safeguards)\n`),
+      'README_AUDITOR_MANIFEST.md'
     )
 
-    await archive.finalize()
+    zipfile.end()
     return await donePromise
   }
 }

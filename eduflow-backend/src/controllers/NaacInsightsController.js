@@ -54,7 +54,7 @@ export class NaacInsightsController {
     try {
       const parsed = explainSchema.safeParse(req.body)
       if (!parsed.success) {
-        return res.status(400).json({ error: 'Validation failed', details: parsed.error.errors })
+        return res.status(400).json({ error: 'Validation failed', details: parsed.error.issues || parsed.error.errors })
       }
 
       const { reportText, criterionNumber } = parsed.data
@@ -100,7 +100,7 @@ export class NaacInsightsController {
     try {
       const parsed = askSchema.safeParse(req.body)
       if (!parsed.success) {
-        return res.status(400).json({ error: 'Validation failed', details: parsed.error.errors })
+        return res.status(400).json({ error: 'Validation failed', details: parsed.error.issues || parsed.error.errors })
       }
 
       const { reportText, question } = parsed.data
@@ -143,7 +143,7 @@ export class NaacInsightsController {
     try {
       const parsed = compareIdealSchema.safeParse(req.body)
       if (!parsed.success) {
-        return res.status(400).json({ error: 'Validation failed', details: parsed.error.errors })
+        return res.status(400).json({ error: 'Validation failed', details: parsed.error.issues || parsed.error.errors })
       }
 
       const { reportText, criterionNumber } = parsed.data
@@ -187,7 +187,7 @@ export class NaacInsightsController {
     try {
       const parsed = predictVisitSchema.safeParse(req.body)
       if (!parsed.success) {
-        return res.status(400).json({ error: 'Validation failed', details: parsed.error.errors })
+        return res.status(400).json({ error: 'Validation failed', details: parsed.error.issues || parsed.error.errors })
       }
 
       const { institutionId } = parsed.data
@@ -250,7 +250,7 @@ export class NaacInsightsController {
     try {
       const parsed = improvementPlanSchema.safeParse(req.body)
       if (!parsed.success) {
-        return res.status(400).json({ error: 'Validation failed', details: parsed.error.errors })
+        return res.status(400).json({ error: 'Validation failed', details: parsed.error.issues || parsed.error.errors })
       }
 
       const { institutionId, targetGrade } = parsed.data

@@ -1,0 +1,9 @@
+component,phase18_status,phase18_metric_or_finding,phase19_reproducibility_check,phase19_action
+git_baseline,PASS,branch=research/phase18-external-generalization commit=aa48d70,verified on HEAD aa48d70,branched research/phase19-independent-generalization from aa48d70
+paper_sha256,PASS,tex=237c5ebef... pdf=fbc93e965...,verified identical in repo and Downloads,expand and synchronize canonical IEEEtran paper after Phase 19 experiments
+stats_repro,PASS,Phase18_Statistical_Tests.csv (20 comparisons),exact 0-diff match via eval_phase18_stats_and_ablations.py,extend statistical harness with OULAD/SciQ/MASSIVE/multi-agent Holm-Bonferroni tests
+distributed_security,PASS,tests/phase18DistributedSecurity.test.js 1/1 + 4 cluster checks,reproduced 1/1 PASS on unit test,add live multi-worker + PG14+Redis E2E + fault injection suite
+massive_multilingual,PARTIAL,en-US 85.88% MiniLM-384; te-IN/hi-IN collapsed to TF-IDF/MiniLM EN limits,verified raw CSV; public MASSIVE v1.1 downloaded to /tmp/phase19_raw,evaluate paraphrase-multilingual-MiniLM-L12-v2 + multilingual-e5-small + transliteration + MultilingualIntentRouter.js
+oulad_early_warning,PARTIAL,W4 HGB 0.8212 W8 0.8653 full-term 0.9817; gender AUC 0.836 F vs 0.888 M,verified raw CSV; anonymisedData.zip extracted,audit W2/4/6/8 leakage + separate full-term retrospective + sensitive-feature ablation + EO/DP fairness
+sciq_inst_rag,PARTIAL,SciQ R@1 91.86% Hybrid vs 82.81% Inst BM25; 100% ACL blocking,verified raw CSVs; SciQ CC-BY-NC-3.0 downloaded,add GroundedResponseVerifier.js + citation correctness + faithfulness + abstention + multi-agent ablation
+dependencies,GAP,npm audit prod: 20 advisories (2 critical 10 high 8 moderate),verified exact JSON graph at Phase 19 init,remove unused passport-saml; replace xlsx/archiver; unpin qs; update direct deps & verify tests

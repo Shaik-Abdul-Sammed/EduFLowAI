@@ -1,8 +1,5 @@
-import { createRequire } from 'module'
+import yazl from 'yazl'
 import { pool } from '../db/pool.js'
-
-const require = createRequire(import.meta.url)
-const archiver = require('archiver')
 
 let memorySettings = {
   branding: {
@@ -144,49 +141,51 @@ export class InstitutionController {
       res.setHeader('Content-Type', 'application/zip')
       res.setHeader('Content-Disposition', 'attachment; filename="institution-data-export.zip"')
 
-      const archive = archiver('zip', { zlib: { level: 9 } })
-      archive.on('error', (err) => {
-        throw err
+      const zipfile = new yazl.ZipFile()
+      zipfile.outputStream.on('error', (err) => {
+        if (!res.headersSent) {
+          res.status(500).json({ error: err.message })
+        }
       })
-      archive.pipe(res)
+      zipfile.outputStream.pipe(res)
 
       // CSV 1: students.csv
       const studentsCsv = `roll_number,full_name,email,department_code,current_semester,cgpa\n` +
         `STU202601,Aarav Patel,aarav@student.edu,CSE,5,8.45\n` +
         `STU202602,Diya Reddy,diya@student.edu,ECE,5,8.90\n` +
         `STU202603,Rohan Verma,rohan@student.edu,MECH,3,7.60`
-      archive.append(studentsCsv, { name: 'students.csv' })
+      zipfile.addBuffer(Buffer.from(studentsCsv), 'students.csv')
 
       // CSV 2: faculty.csv
       const facultyCsv = `employee_id,full_name,email,department_code,designation,qualification\n` +
         `EMP101,Dr. Ramesh Kumar,ramesh@college.edu,CSE,Professor,Ph.D\n` +
         `EMP102,Dr. Sunita Sharma,sunita@college.edu,ECE,Associate Professor,Ph.D`
-      archive.append(facultyCsv, { name: 'faculty.csv' })
+      zipfile.addBuffer(Buffer.from(facultyCsv), 'faculty.csv')
 
       // CSV 3: courses.csv
       const coursesCsv = `course_code,course_name,department,credits,semester\n` +
         `CS501,Database Management Systems,CSE,4,5\n` +
         `CS502,Design & Analysis of Algorithms,CSE,4,5\n` +
         `EC501,Digital Signal Processing,ECE,4,5`
-      archive.append(coursesCsv, { name: 'courses.csv' })
+      zipfile.addBuffer(Buffer.from(coursesCsv), 'courses.csv')
 
       // CSV 4: leads.csv
       const leadsCsv = `id,college_name,contact_name,email,status\n` +
         `1,RV College of Engineering,Dr. K. S. Murthy,principal@rvce.edu,WON\n` +
         `2,BMS College of Engineering,Dr. Suresh,dean@bmsce.edu,PILOT_OFFERED`
-      archive.append(leadsCsv, { name: 'leads.csv' })
+      zipfile.addBuffer(Buffer.from(leadsCsv), 'leads.csv')
 
       // CSV 5: invoices.csv
       const invoicesCsv = `invoice_number,institution_name,amount,status,currency\n` +
         `EDU-2026-0001,Sri Siddhartha Institute of Technology,59000,PAID,INR\n` +
         `EDU-2026-0002,Global Academy of Tech,47200,UNPAID,INR`
-      archive.append(invoicesCsv, { name: 'invoices.csv' })
+      zipfile.addBuffer(Buffer.from(invoicesCsv), 'invoices.csv')
 
       // CSV 6: audit_logs.csv
       const auditCsv = `timestamp,user_id,action,ip_address\n` +
         `2026-10-06T10:00:00Z,1,LOGIN_SUCCESS,127.0.0.1\n` +
         `2026-10-06T10:15:00Z,1,EXPORT_DATA_ZIP,127.0.0.1`
-      archive.append(auditCsv, { name: 'audit_logs.csv' })
+      zipfile.addBuffer(Buffer.from(auditCsv), 'audit_logs.csv')
 
       // JSON 7: calendar.json
       const calendarJson = JSON.stringify({
@@ -195,7 +194,7 @@ export class InstitutionController {
         evenSemester: { start: '2027-01-15', end: '2027-05-30' },
         holidays: ['2026-08-15', '2026-10-02', '2026-10-20', '2026-11-01', '2027-01-26']
       }, null, 2)
-      archive.append(calendarJson, { name: 'calendar.json' })
+      zipfile.addBuffer(Buffer.from(calendarJson), 'calendar.json')
 
       // File 8: README.txt
       const readme = `EduFlow AI OS — Official Institutional Data Archive
@@ -211,9 +210,9 @@ Contents:
 - audit_logs.csv: Security event access trace
 - calendar.json: Certified academic calendar term schedules
 `
-      archive.append(readme, { name: 'README.txt' })
+      zipfile.addBuffer(Buffer.from(readme), 'README.txt')
 
-      await archive.finalize()
+      zipfile.end()
     } catch (err) {
       console.error('Data export error:', err)
       if (!res.headersSent) {

@@ -25,7 +25,7 @@ if (!fs.existsSync(uploadDir)) {
     console.error('Failed to create uploadDir:', error)
   }
 }
-const ALLOWED_UPLOAD_EXTS = new Set(['.csv', '.xlsx', '.xls', '.pdf', '.txt', '.docx'])
+const ALLOWED_UPLOAD_EXTS = new Set(['.csv', '.xlsx', '.pdf', '.txt', '.docx'])
 const upload = multer({
   dest: uploadDir,
   limits: { fileSize: 25 * 1024 * 1024 },

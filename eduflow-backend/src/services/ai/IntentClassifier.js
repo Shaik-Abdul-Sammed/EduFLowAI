@@ -117,6 +117,7 @@ const ANCHOR_TERMS = [
 ]
 
 import { AutoCorrectService } from './AutoCorrectService.js'
+import { MultilingualIntentRouter } from './MultilingualIntentRouter.js'
 
 export class IntentClassifier {
   /**
@@ -151,7 +152,9 @@ export class IntentClassifier {
       }
     }
 
-    const autoCorrected = AutoCorrectService.correct(raw).correctedText
+    const mlNorm = MultilingualIntentRouter.normalizeQuery(raw)
+    const preNormalized = mlNorm.profile.isMultilingual ? mlNorm.normalized : raw
+    const autoCorrected = AutoCorrectService.correct(preNormalized).correctedText
     const lower = autoCorrected.toLowerCase()
 
     // 1. Intent Detection Keywords & Patterns
@@ -254,8 +257,33 @@ export class IntentClassifier {
     const hasGenericAcademic = genericAcademicWords.test(lower)
     const hasExplicitContext = Boolean(context.officerType || context.domain)
 
-    // Out-of-domain guard: no domain keywords, no generic academic terms, no data analysis, no explicit officer context
+    // Out-of-domain guard with MultilingualIntentRouter semantic/char-ngram rescue
     if (totalMatched === 0 && !hasGenericAcademic && !isDataAnalysis && !isGeneralStaffQuery && !hasExplicitContext) {
+      const mlRoute = MultilingualIntentRouter.classify(raw)
+      if (!mlRoute.isOutOfDomain && !mlRoute.abstained && mlRoute.confidence >= 0.42) {
+        const subAgentMapMl = {
+          accreditation: 'AccreditationOfficerSubAgent',
+          'student-success': 'StudentSuccessOfficerSubAgent',
+          timetable: 'TimetableOfficerSubAgent',
+          admissions: 'AdmissionOfficerSubAgent',
+          finance: 'FinanceOfficerSubAgent',
+          nirf: 'NirfOfficerSubAgent',
+        }
+        return {
+          intent,
+          targetDomain: mlRoute.targetDomain,
+          subAgent: subAgentMapMl[mlRoute.targetDomain] || 'GeneralOfficerSubAgent',
+          confidence: mlRoute.confidence,
+          isOutOfDomain: false,
+          isPromptInjection: false,
+          isAmbiguous: false,
+          abstained: false,
+          needsClarification: false,
+          scriptProfile: mlRoute.scriptProfile,
+          reasoning: `multilingual router matched (${mlRoute.scriptProfile.script})`,
+          extractedParams: {},
+        }
+      }
       return {
         intent: 'OUT_OF_DOMAIN',
         targetDomain: 'out-of-domain',
@@ -265,6 +293,7 @@ export class IntentClassifier {
         isPromptInjection: false,
         abstained: true,
         needsClarification: true,
+        scriptProfile: mlNorm.profile,
         reasoning: 'no institutional or statutory domain keywords matched',
         extractedParams: {},
       }

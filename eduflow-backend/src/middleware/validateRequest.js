@@ -10,7 +10,7 @@ export function validateRequest(schema) {
   return (req, res, next) => {
     const result = schema.safeParse(req.body)
     if (!result.success) {
-      const details = result.error.errors.map((err) => ({
+      const details = (result.error.issues || result.error.errors || []).map((err) => ({
         path: err.path.join('.'),
         message: err.message,
       }))

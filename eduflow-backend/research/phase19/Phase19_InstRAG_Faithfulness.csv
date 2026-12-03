@@ -1,0 +1,7 @@
+dataset,method,n_valid_queries,r1_pct,r5_pct,r10_pct,mrr,ndcg5,ndcg10,citation_correctness_pct,answer_faithfulness_pct,unsupported_claim_rate_pct,abstain_precision_pct,abstain_recall_pct,unauth_exposure_pct,p50_ms,p95_ms,p99_ms
+Institutional-ZeroOverlap(N=240),Lexical-Hash-1536(NoAuth),64,21.88,57.81,73.44,0.3257,0.3688,0.4203,29.69,41.41,58.59,0.0,0.0,100.0,0.341,0.462,0.515
+Institutional-ZeroOverlap(N=240),TF-IDF(1-2)+PreRBAC,64,87.5,100.0,100.0,0.9198,0.9398,0.9398,93.75,90.62,9.38,0.0,0.0,0.0,1.894,2.537,3.164
+Institutional-ZeroOverlap(N=240),BM25+PreRBAC,64,98.44,100.0,100.0,0.9922,0.9942,0.9942,99.22,98.83,1.17,0.0,0.0,0.0,0.325,0.435,0.598
+Institutional-ZeroOverlap(N=240),Dense-mMiniLM-L12+PreRBAC,64,93.75,98.44,98.44,0.9609,0.9671,0.9671,96.88,95.31,4.69,0.0,0.0,0.0,158.92,345.729,416.269
+Institutional-ZeroOverlap(N=240),Hybrid-BM25+mMiniLM+PreRBAC,64,100.0,100.0,100.0,1.0,1.0,1.0,100.0,100.0,0.0,0.0,0.0,0.0,140.94,548.616,621.958
+Institutional-ZeroOverlap(N=240),Full-Phase19(Rewrite+PreRBAC+Verifier),64,100.0,100.0,100.0,1.0,1.0,1.0,100.0,100.0,0.0,100.0,38.89,0.0,153.787,274.969,349.998

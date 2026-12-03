@@ -90,34 +90,51 @@ export class SSOService {
   }
 
   /**
-   * Validate SAML 2.0 assertion
+   * Validate SAML 2.0 assertion (XXE-hardened + signature-enforced in production)
    */
-  static async verifySAMLResponse(samlResponse, institutionId = 1) {
+  static async verifySAMLResponse(samlResponse, institutionId = 1, options = {}) {
     if (!samlResponse) {
       throw new Error('SAML response assertion is missing or empty')
     }
 
     let xmlText = ''
     try {
-      if (samlResponse.includes('<') && samlResponse.includes('>')) {
-        xmlText = samlResponse
-      } else {
-        xmlText = Buffer.from(samlResponse, 'base64').toString('utf-8')
+      const raw = String(samlResponse)
+      if (raw.length > 262144) {
+        throw new Error('SAML response exceeds maximum allowed payload size (256KB)')
       }
-    } catch {
-      xmlText = String(samlResponse)
+      if (raw.includes('<') && raw.includes('>')) {
+        xmlText = raw
+      } else {
+        xmlText = Buffer.from(raw, 'base64').toString('utf-8')
+      }
+    } catch (err) {
+      throw new Error(`Invalid SAML payload encoding: ${err.message}`)
+    }
+
+    // Security check: Reject DOCTYPE / external entity / XXE constructs unconditionally
+    if (/<!DOCTYPE|<!ENTITY|SYSTEM\s+["']/i.test(xmlText)) {
+      throw new Error('Rejected unsafe SAML XML containing DTD/ENTITY declaration (XXE blocked)')
+    }
+
+    const requireSig = options.requireSignature ?? (process.env.NODE_ENV === 'production' || process.env.SAML_REQUIRE_SIGNATURE === 'true')
+    if (requireSig && !/<(?:ds:)?Signature[\s>]/i.test(xmlText)) {
+      throw new Error('Unsigned SAML assertion rejected in hardened mode')
     }
 
     // Extract attributes from SAML assertion XML
     const emailMatch = xmlText.match(/<(?:saml2?:)?AttributeValue[^>]*>([^<@]+@[^<]+)<\/(?:saml2?:)?AttributeValue>/i) ||
                        xmlText.match(/Name="email"[^>]*>\s*<(?:saml2?:)?AttributeValue>([^<]+)/i) ||
-                       xmlText.match(/Name="urn:oid:0.9.2342.19200300.100.1.3"[^>]*>\s*<(?:saml2?:)?AttributeValue>([^<]+)/i)
+                       xmlText.match(/Name="urn:oid:0\.9\.2342\.19200300\.100\.1\.3"[^>]*>\s*<(?:saml2?:)?AttributeValue>([^<]+)/i)
 
     const nameMatch = xmlText.match(/Name="(?:displayName|cn|name)"[^>]*>\s*<(?:saml2?:)?AttributeValue>([^<]+)/i)
     const nameIdMatch = xmlText.match(/<(?:saml2?:)?NameID[^>]*>([^<]+)<\/(?:saml2?:)?NameID>/i)
     const groupMatches = [...xmlText.matchAll(/Name="(?:groups?|memberOf|role)"[^>]*>[\s\S]*?<(?:saml2?:)?AttributeValue>([^<]+)<\/(?:saml2?:)?AttributeValue>/gi)]
 
-    const email = emailMatch ? emailMatch[1].trim() : (nameIdMatch ? nameIdMatch[1].trim() : 'sso-user@university.edu')
+    const email = emailMatch ? emailMatch[1].trim() : (nameIdMatch ? nameIdMatch[1].trim() : '')
+    if (!email) {
+      throw new Error('SAML assertion missing validated NameID or email attribute')
+    }
     const externalId = nameIdMatch ? nameIdMatch[1].trim() : email
     const fullName = nameMatch ? nameMatch[1].trim() : 'Institutional User'
     const groups = groupMatches.map(m => m[1].trim())
@@ -128,22 +145,30 @@ export class SSOService {
       email,
       name: fullName,
       groups: groups.length > 0 ? groups : ['faculty'],
+      institutionId: Number(institutionId),
       rawAssertion: xmlText
     }
   }
 
   /**
-   * Validate OpenID Connect Token
+   * Validate OpenID Connect Token (signature-verified when secret/key set or in production)
    */
-  static async verifyOIDCToken(idToken, institutionId = 1) {
+  static async verifyOIDCToken(idToken, institutionId = 1, options = {}) {
     if (!idToken) {
       throw new Error('OIDC id_token is required')
     }
 
     try {
-      // Decode JWT token
-      const decoded = jwt.decode(idToken)
-      if (!decoded || !decoded.sub) {
+      const verifyKey = options.secretOrPublicKey || process.env.OIDC_JWT_SECRET || ''
+      let decoded
+      if (verifyKey) {
+        decoded = jwt.verify(idToken, verifyKey)
+      } else if (process.env.NODE_ENV === 'production' && options.allowUnverified !== true) {
+        throw new Error('OIDC signature verification key is required in production')
+      } else {
+        decoded = jwt.decode(idToken)
+      }
+      if (!decoded || typeof decoded !== 'object' || !decoded.sub) {
         throw new Error('Malformed or unsigned OIDC JWT token')
       }
 
@@ -153,6 +178,7 @@ export class SSOService {
         email: decoded.email || `${decoded.sub}@institution.edu`,
         name: decoded.name || decoded.preferred_username || 'OIDC Scholar',
         groups: decoded.groups || decoded.roles || ['student'],
+        institutionId: Number(institutionId),
         claims: decoded
       }
     } catch (err) {
