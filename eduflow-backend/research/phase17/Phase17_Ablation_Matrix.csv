@@ -1,0 +1,10 @@
+ablation_id,component,controlled_baseline,variant_result,delta,tradeoff_notes
+1,Lexical alone (BM25 / TF-IDF),N=120 corpus M=108 held-out,BM25 R@1=50.9% (MRR 0.672); TF-IDF R@1=46.3%,Baseline,-42.6% R@1 vs Version-Hybrid; misses paraphrased synonyms
+2,Dense alone (all-MiniLM-L6-v2 384-d),N=120 corpus M=108 held-out,R@1=67.6% (MRR 0.803); paraphrase 72.9% vs hash 12.5%,+42.6% vs hash-cosine,Conflates superseded 2017 circulars with current norms; +47ms embed
+3,Hybrid (Dense + Lexical w/o version),Dense-only 67.6% R@1,R@1=75.0% (MRR 0.857); typo 75.0% vs dense 58.3%,+7.4% vs dense-only,Still ranks high-overlap 2017 circulars above active rules
+4,Version + Authority (-0.35 / +0.10),Hybrid-no-auth 75.0% R@1,R@1=93.5% (MRR 0.965); nDCG@5=0.974,+18.5% (p_holm<1e-4),Solves stale circular collision while keeping ranking <1.2 ms p95
+5,Cross-Encoder Rerank (MiniLM-L-6-v2),Version-Hybrid 93.5% R@1,R@1=94.4% (MRR 0.969); paraphrase 93.8%,+0.9% (p=1.0 n.s.),869 ms p95 CPU cost vs 1.1 ms ranking -> poor latency ROI on CPU
+6,Pre-Retrieval RBAC & Tenant Filter,Unfiltered 18/18 leaks,Filtered: 0/18 unauthorized/cross-tenant/revoked leaks,-100% exposure,Zero ranking latency penalty; enforces tenant/role boundaries before scoring
+7,Classifier Abstention Guard (conf<0.70),Forced IntentClassifier 83.8%,Selective accuracy 93.0% (24.8% abstained),+9.2% precision,Routes ambiguous multi-domain queries to clarification instead of silent guess
+8,Multi-Agent Routing w/ IntentClassifier,Default single-agent (14.3%),IntentClassifier 83.8% forced (Macro-F1 84.0%),+69.5% (p_holm<1e-30),Sub-5ms p95 rule routing outperforms small-N ML (71.0%) & zero-shot MiniLM (70.5%)
+9,Prompt-Injection & Upload Guards,Unprotected chunk/bypass,10/10 poisoned docs redacted; OWASP A01-A09 suite 14/14 pass,Zero bypasses,Auth bypasses blocked unless explicit non-prod opt-in

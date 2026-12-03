@@ -1,0 +1,8 @@
+true\pred,accreditation,student-success,timetable,admissions,finance,nirf,out-of-domain
+accreditation,30,0,0,0,0,0,0
+student-success,1,27,0,1,1,0,0
+timetable,2,0,23,0,1,0,4
+admissions,0,1,0,23,1,1,4
+finance,3,1,0,0,22,0,4
+nirf,0,2,0,0,0,26,2
+out-of-domain,1,2,1,1,0,0,25

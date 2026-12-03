@@ -1,0 +1,11 @@
+domain,comparison,wins_A,wins_B,delta_pct,ci95_delta_pct,effect_cohens_h,p_mcnemar_raw,p_mcnemar_holm,delta_mrr,mrr_ci95,effect_cohens_d,p_wilcoxon_raw,p_wilcoxon_holm
+"RAG (N=108)","Hybrid+Version+Dense vs Lexical-Hash-1536",75,1,68.52,"[59.3, 77.8]",1.5796,2.038e-21,1.834e-20,0.5491,"[0.4763, 0.62]",1.4322,9.817e-15,6.872e-14
+"RAG (N=108)","Hybrid+Version+Dense vs BM25",47,1,42.59,"[33.3, 51.8]",1.0374,3.482e-13,2.437e-12,0.2925,"[0.228, 0.3612]",0.8159,6.148e-10,2.459e-09
+"RAG (N=108)","Hybrid+Version+Dense vs TF-IDF",52,1,47.22,"[37.0, 57.4]",1.1301,1.199e-14,9.592e-14,0.3259,"[0.259, 0.3938]",0.9043,6.027e-11,3.014e-10
+"RAG (N=108)","Hybrid+Version+Dense vs Dense-Only (MiniLM)",30,2,25.93,"[17.6, 35.2]",0.6964,2.463e-07,1.232e-06,0.1619,"[0.1116, 0.2137]",0.5905,7.980e-07,2.394e-06
+"RAG (N=108)","Version+Auth Awareness ON vs OFF",20,0,18.52,"[11.1, 25.9]",0.5324,1.907e-06,7.629e-06,0.1077,"[0.071, 0.1464]",0.5327,2.901e-06,5.802e-06
+"RAG (N=108)","Dense-Only (MiniLM) vs Lexical-Hash-1536",51,5,42.59,"[31.5, 53.7]",0.8831,1.170e-10,7.022e-10,0.3871,"[0.3024, 0.4675]",0.8921,1.775e-11,1.065e-10
+"RAG (N=108)","Cross-Encoder Rerank vs Hybrid+Version",1,0,0.93,"[0.0, 2.8]",0.039,1.000e+00,1.000e+00,0.0046,"[0.0, 0.0139]",0.0962,3.173e-01,3.173e-01
+"Classifier (N=210)","IntentClassifier (Rule) vs TFIDF+LogReg",44,17,12.86,"[5.7, 20.0]",0.3102,7.299e-04,2.190e-03,N/A,"N/A",N/A,N/A,N/A
+"Classifier (N=210)","IntentClassifier (Rule) vs MiniLM-Proto",48,20,13.33,"[6.2, 20.9]",0.3206,9.144e-04,2.190e-03,N/A,"N/A",N/A,N/A,N/A
+"Classifier (N=210)","IntentClassifier ON vs Naive Single-Agent Default",146,0,69.52,"[63.3, 75.7]",1.5382,2.242e-44,2.242e-43,N/A,"N/A",N/A,N/A,N/A

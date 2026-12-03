@@ -25,9 +25,19 @@ if (!fs.existsSync(uploadDir)) {
     console.error('Failed to create uploadDir:', error)
   }
 }
+const ALLOWED_UPLOAD_EXTS = new Set(['.csv', '.xlsx', '.xls', '.pdf', '.txt', '.docx'])
 const upload = multer({
   dest: uploadDir,
   limits: { fileSize: 25 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const ext = path.extname(String(file?.originalname || '')).toLowerCase()
+    if (!ALLOWED_UPLOAD_EXTS.has(ext)) {
+      const err = new Error(`Unsupported or unsafe file type: ${ext || 'unknown'}`)
+      err.status = 400
+      return cb(err, false)
+    }
+    return cb(null, true)
+  },
 })
 
 /** @returns {import('express').Router} */

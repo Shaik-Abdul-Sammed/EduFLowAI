@@ -6,11 +6,106 @@ import { logger } from '../../utils/logger.js'
  */
 export class AdvancedRagService {
   static queryCache = new Map()
+  static documentRegistry = new Map() // institutionId -> Map<docId, doc>
   static CACHE_TTL_MS = 5 * 60 * 1000 // 5 minutes
   static MAX_CACHE_ENTRIES = 500
 
   static clearCache() {
     this.queryCache.clear()
+  }
+
+  static clearRegistry() {
+    this.documentRegistry.clear()
+    this.queryCache.clear()
+  }
+
+  static invalidateInstitutionCache(institutionId) {
+    const prefix = `${String(institutionId)}:`
+    for (const key of this.queryCache.keys()) {
+      if (key.startsWith(prefix)) {
+        this.queryCache.delete(key)
+      }
+    }
+  }
+
+  /**
+   * Registers or updates a document for an institution and invalidates stale cached answers & embeddings.
+   */
+  static upsertDocument(doc = {}) {
+    const instId = String(doc.institutionId ?? 1)
+    const id = String(doc.id ?? `${instId}-${Date.now()}`)
+    if (!this.documentRegistry.has(instId)) {
+      this.documentRegistry.set(instId, new Map())
+    }
+    const existing = this.documentRegistry.get(instId).get(id)
+    const nextVersion = existing ? (existing.embeddingVersion || 1) + 1 : 1
+    const record = {
+      id,
+      institutionId: instId,
+      docType: doc.docType || 'text',
+      sourceName: doc.sourceName || 'Institutional Document',
+      text: String(doc.text || doc.extractedText || ''),
+      metadata: { ...(doc.metadata || {}) },
+      embedding: doc.embedding || null,
+      embeddingModel: doc.embeddingModel || null,
+      embeddingVersion: nextVersion,
+      updatedAt: Date.now(),
+    }
+    this.documentRegistry.get(instId).set(id, record)
+    this.invalidateInstitutionCache(instId)
+    return record
+  }
+
+  static revokeDocument(docId, institutionId = 1) {
+    const instMap = this.documentRegistry.get(String(institutionId))
+    if (!instMap || !instMap.has(String(docId))) return false
+    const doc = instMap.get(String(docId))
+    doc.metadata = { ...(doc.metadata || {}), revoked: true }
+    doc.embedding = null
+    doc.embeddingVersion = (doc.embeddingVersion || 1) + 1
+    this.invalidateInstitutionCache(institutionId)
+    return true
+  }
+
+  static deleteDocument(docId, institutionId = 1) {
+    const instMap = this.documentRegistry.get(String(institutionId))
+    if (!instMap) return false
+    const removed = instMap.delete(String(docId))
+    if (removed) this.invalidateInstitutionCache(institutionId)
+    return removed
+  }
+
+  /**
+   * Pre-retrieval authorization, tenant, revocation, and version filtering.
+   * Ensures unauthorized, revoked, or cross-tenant documents are excluded BEFORE ranking/exposure.
+   */
+  static filterAuthorizedCandidates(candidates = [], options = {}) {
+    const targetInst = options.institutionId !== undefined && options.institutionId !== null
+      ? String(options.institutionId)
+      : null
+    const userRole = options.userRole ? String(options.userRole).toLowerCase() : null
+    const includeSuperseded = options.includeSuperseded !== false
+
+    return (Array.isArray(candidates) ? candidates : []).filter((doc) => {
+      const meta = doc.metadata || doc.structured_knowledge || {}
+      const docInst = doc.institutionId ?? meta.institutionId
+      if (targetInst !== null && docInst !== undefined && docInst !== null && String(docInst) !== targetInst) {
+        return false
+      }
+      if (doc.revoked === true || meta.revoked === true) {
+        return false
+      }
+      if (!includeSuperseded && (doc.superseded === true || meta.superseded === true)) {
+        return false
+      }
+      if (Array.isArray(meta.allowedRoles) && meta.allowedRoles.length > 0) {
+        const normalizedAllowed = meta.allowedRoles.map((r) => String(r).toLowerCase())
+        if (!userRole || !normalizedAllowed.includes(userRole)) {
+          return false
+        }
+      }
+      return true
+    })
   }
 
   /**
@@ -36,7 +131,10 @@ export class AdvancedRagService {
     if (!Array.isArray(vecA) || !Array.isArray(vecB) || vecA.length === 0 || vecB.length === 0) {
       return 0
     }
-    const len = Math.min(vecA.length, vecB.length)
+    if (vecA.length !== vecB.length) {
+      return 0
+    }
+    const len = vecA.length
     let dotProduct = 0
     let normA = 0
     let normB = 0
@@ -163,7 +261,10 @@ export class AdvancedRagService {
   static async searchKnowledgeBase(query = '', institutionId = 1, options = {}) {
     const topK = options.topK || 5
     const candidateLimit = options.candidateLimit || 20
-    const normalizedCacheKey = `${institutionId}:${topK}:${String(query).trim().toLowerCase()}`
+    const userRole = options.userRole || 'anonymous'
+    const embeddingProvider = options.embeddingProvider || null
+    const modelTag = embeddingProvider?.modelVersion || 'lexical-hash-1536-v1'
+    const normalizedCacheKey = `${institutionId}:${userRole}:${topK}:${modelTag}:${String(query).trim().toLowerCase()}`
 
     if (!options.bypassCache && !options.embedding) {
       const cached = this.queryCache.get(normalizedCacheKey)
@@ -172,34 +273,61 @@ export class AdvancedRagService {
       }
     }
 
-    const queryVector = options.embedding || this.generateFastEmbedding(query)
+    const queryVector = options.embedding
+      || (embeddingProvider ? await embeddingProvider.embed(query) : this.generateFastEmbedding(query))
 
     let rawCandidates = []
 
-    try {
-      // 1. Attempt pgvector cosine distance search (`<=>` operator)
-      const vectorStr = `[${queryVector.slice(0, 1536).join(',')}]`
-      const pgQuery = `
-        SELECT id, doc_type, source_name, extracted_text, structured_knowledge,
-               1 - (embedding <=> $1::vector) AS similarity
-        FROM knowledge_documents
-        WHERE institution_id = $2 AND status = 'done' AND embedding IS NOT NULL
-        ORDER BY embedding <=> $1::vector ASC
-        LIMIT $3
-      `
-      const res = await pool.query(pgQuery, [vectorStr, institutionId, candidateLimit]).catch(() => null)
-      if (res && res.rows && res.rows.length > 0) {
-        rawCandidates = res.rows.map(r => ({
-          id: r.id,
-          docType: r.doc_type,
-          sourceName: r.source_name,
-          text: r.extracted_text,
-          metadata: r.structured_knowledge,
-          similarity: Number(r.similarity || 0),
-        }))
+    // 0. Inspect registered in-memory institutional documents (if populated for this tenant)
+    const regMap = this.documentRegistry.get(String(institutionId))
+    if (regMap && regMap.size > 0) {
+      const docs = Array.from(regMap.values())
+      const authorizedDocs = this.filterAuthorizedCandidates(docs, {
+        institutionId,
+        userRole: options.userRole,
+        includeSuperseded: options.includeSuperseded,
+      })
+      for (const d of authorizedDocs) {
+        let docVec = d.embedding
+        if (!docVec || (d.embeddingModel && d.embeddingModel !== modelTag) || docVec.length !== queryVector.length) {
+          docVec = embeddingProvider ? await embeddingProvider.embed(d.text) : this.generateFastEmbedding(d.text)
+          d.embedding = docVec
+          d.embeddingModel = modelTag
+        }
+        rawCandidates.push({
+          ...d,
+          similarity: this.cosineSimilarity(queryVector, docVec),
+        })
       }
-    } catch (err) {
-      logger.warn(`pgvector query fallback to text match/in-memory: ${err.message}`)
+    }
+
+    // 1. Attempt pgvector cosine distance search (`<=>` operator)
+    if (rawCandidates.length === 0) {
+      try {
+        const vectorStr = `[${queryVector.slice(0, 1536).join(',')}]`
+        const pgQuery = `
+          SELECT id, doc_type, source_name, extracted_text, structured_knowledge,
+                 1 - (embedding <=> $1::vector) AS similarity
+          FROM knowledge_documents
+          WHERE institution_id = $2 AND status = 'done' AND embedding IS NOT NULL
+          ORDER BY embedding <=> $1::vector ASC
+          LIMIT $3
+        `
+        const res = await pool.query(pgQuery, [vectorStr, institutionId, candidateLimit]).catch(() => null)
+        if (res && res.rows && res.rows.length > 0) {
+          rawCandidates = res.rows.map(r => ({
+            id: r.id,
+            institutionId,
+            docType: r.doc_type,
+            sourceName: r.source_name,
+            text: r.extracted_text,
+            metadata: r.structured_knowledge,
+            similarity: Number(r.similarity || 0),
+          }))
+        }
+      } catch (err) {
+        logger.warn(`pgvector query fallback to text match/in-memory: ${err.message}`)
+      }
     }
 
     // 2. If pgvector returns no rows or extension is unseeded, query standard knowledge_documents
@@ -213,18 +341,20 @@ export class AdvancedRagService {
         `
         const textRes = await pool.query(textQuery, [institutionId, candidateLimit]).catch(() => null)
         if (textRes && textRes.rows && textRes.rows.length > 0) {
-          rawCandidates = textRes.rows.map(r => {
-            const chunkVector = this.generateFastEmbedding(r.extracted_text || r.source_name)
+          rawCandidates = await Promise.all(textRes.rows.map(async (r) => {
+            const txt = r.extracted_text || r.source_name || ''
+            const chunkVector = embeddingProvider ? await embeddingProvider.embed(txt) : this.generateFastEmbedding(txt)
             const similarity = this.cosineSimilarity(queryVector, chunkVector)
             return {
               id: r.id,
+              institutionId,
               docType: r.doc_type,
               sourceName: r.source_name,
               text: r.extracted_text,
               metadata: r.structured_knowledge,
               similarity,
             }
-          })
+          }))
         }
       } catch (err) {
         logger.warn(`Fallback document query: ${err.message}`)
@@ -232,31 +362,43 @@ export class AdvancedRagService {
     }
 
     // 3. Fallback to curated regulatory mock chunks if repository is empty
-    if (rawCandidates.length === 0) {
+    if (rawCandidates.length === 0 && !options.disableDefaultChunks) {
       const defaultChunks = [
-        { id: 1, sourceName: 'NAAC RAF 2024 Manual', text: 'Criterion 2 covers Teaching-Learning & Evaluation including Student-Faculty Ratio norm of 15:1 and experiential learning methodologies.', similarity: 0.85 },
-        { id: 2, sourceName: 'Institutional Academic Calendar', text: 'First term commences August 1st with mandatory continuous internal evaluations every 4 weeks.', similarity: 0.78 },
-        { id: 3, sourceName: 'Fee Collection Policy', text: 'Tuition fees must be cleared within 30 days of semester onset before examination registration.', similarity: 0.72 },
-        { id: 4, sourceName: 'NIRF Metrics Handbook', text: 'Teaching, Learning & Resources (TLR) carries 30% weight in engineering rankings.', similarity: 0.80 },
+        { id: 1, institutionId, sourceName: 'NAAC RAF 2024 Manual', text: 'Criterion 2 covers Teaching-Learning & Evaluation including Student-Faculty Ratio norm of 15:1 and experiential learning methodologies.', similarity: 0.85 },
+        { id: 2, institutionId, sourceName: 'Institutional Academic Calendar', text: 'First term commences August 1st with mandatory continuous internal evaluations every 4 weeks.', similarity: 0.78 },
+        { id: 3, institutionId, sourceName: 'Fee Collection Policy', text: 'Tuition fees must be cleared within 30 days of semester onset before examination registration.', similarity: 0.72 },
+        { id: 4, institutionId, sourceName: 'NIRF Metrics Handbook', text: 'Teaching, Learning & Resources (TLR) carries 30% weight in engineering rankings.', similarity: 0.80 },
       ]
-      rawCandidates = defaultChunks.map(c => ({
-        ...c,
-        similarity: this.cosineSimilarity(queryVector, this.generateFastEmbedding(c.text)),
+      rawCandidates = await Promise.all(defaultChunks.map(async (c) => {
+        const cVec = embeddingProvider ? await embeddingProvider.embed(c.text) : this.generateFastEmbedding(c.text)
+        return {
+          ...c,
+          similarity: this.cosineSimilarity(queryVector, cVec),
+        }
       }))
     }
 
-    // 4. Apply 2-stage Re-ranking
-    const ranked = this.rerankChunks(rawCandidates, query, { topK })
+    // Pre-ranking authorization & lifecycle enforcement
+    const authorizedCandidates = this.filterAuthorizedCandidates(rawCandidates, {
+      institutionId,
+      userRole: options.userRole,
+      includeSuperseded: options.includeSuperseded,
+    })
+
+    // 4. Apply 2-stage Re-ranking + optional abstention threshold
+    const ranked = this.rerankChunks(authorizedCandidates, query, { topK })
+    const minScore = options.minScore ?? 0
+    const finalResults = minScore > 0 ? ranked.filter((r) => r.reRankScore >= minScore) : ranked
 
     if (!options.bypassCache && !options.embedding && normalizedCacheKey) {
       if (this.queryCache.size >= this.MAX_CACHE_ENTRIES) {
         const oldestKey = this.queryCache.keys().next().value
         this.queryCache.delete(oldestKey)
       }
-      this.queryCache.set(normalizedCacheKey, { results: ranked, cachedAt: Date.now() })
+      this.queryCache.set(normalizedCacheKey, { results: finalResults, cachedAt: Date.now() })
     }
 
-    return ranked
+    return finalResults
   }
 }
 

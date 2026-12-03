@@ -1,0 +1,9 @@
+check_name,status,measured_value,notes
+"pg_version_and_role","PASS","PostgreSQL 14.24 (Ubuntu 14.24-0ubuntu0.22.04.1) role=eduflow_app","DB_MODE=postgres"
+"least_privilege_ddl_blocked","PASS","true","eduflow_app denied CREATE TABLE on public"
+"rls_alter_blocked","PASS","true","Non-owner cannot disable RLS"
+"unavailable_db_graceful_reject","PASS","true","Throws ECONNREFUSED cleanly"
+"transaction_rollback_zero_persist","PASS","true","BEGIN -> INSERT -> ROLLBACK persisted 0 rows"
+"rls_cross_tenant_and_pool_reset","PASS","true","appPool=postgres"
+"app_pool_als_rls_isolation","PASS","true","Concurrent AsyncLocalStorage + post-RESET=0"
+"pool_saturation_graceful_timeout","PASS","ok=6,timeout=18","max=4 pool, 150ms connTimeout, 24x80ms bursts"

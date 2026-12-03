@@ -1,0 +1,4 @@
+model,paradigm,k,n,accuracy_pct,ci95_low,ci95_high,macro_f1_pct,ood_prec_pct,ood_rec_pct,abstention_rate_pct,selective_acc_pct,p50_ms,p95_ms,notes
+IntentClassifier+AutoCorrect,Rule-based,176,210,83.8,78.2,88.2,84.0,64.1,83.3,24.8,93.0,2.228,4.726,"Deterministic regex/dictionary + prompt-injection guard"
+TFIDF-Char+LogReg,Statistical-ML,149,210,71.0,64.5,76.7,70.8,68.2,50.0,42.9,92.5,1.434,2.162,"Trained on N=70 split; Brier=0.6328"
+all-MiniLM-L6-v2-Proto,ZeroShot-Dense,148,210,70.5,64.0,76.2,71.4,42.0,96.7,0.0,70.5,38.889,76.373,"Cosine similarity vs 6 prototypes (tau=0.23)"

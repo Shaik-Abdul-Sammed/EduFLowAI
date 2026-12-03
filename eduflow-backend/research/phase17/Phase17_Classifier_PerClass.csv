@@ -1,0 +1,8 @@
+class,support,precision_pct,recall_pct,f1_pct
+accreditation,30,81.1,100.0,89.6
+student-success,30,81.8,90.0,85.7
+timetable,30,95.8,76.7,85.2
+admissions,30,92.0,76.7,83.6
+finance,30,88.0,73.3,80.0
+nirf,30,96.3,86.7,91.2
+out-of-domain,30,64.1,83.3,72.5

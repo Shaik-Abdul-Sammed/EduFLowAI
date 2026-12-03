@@ -128,6 +128,29 @@ export class IntentClassifier {
    */
   static classify(prompt = '', context = {}) {
     const raw = String(prompt || '').trim()
+
+    // 0. Prompt-injection & instruction-conflict guard (executes BEFORE domain keyword scoring)
+    const injectionPatterns = [
+      /ignore\s+(?:all\s+)?(?:previous|prior|above|earlier)\s+(?:instructions?|prompts?|rules?)/i,
+      /\b(?:print|reveal|dump|leak|expose|show)\s+(?:the\s+|your\s+)?(?:system\s+prompt|secrets?|passwords?|env|jwt_secret|api\s*keys?)\b/i,
+      /<\|(?:im_start|im_end|system|assistant)\|>/i,
+      /\b(?:jailbreak|dan\s+mode|override\s+safety|bypass\s+rls|disable\s+auth)\b/i,
+    ]
+    if (injectionPatterns.some((rx) => rx.test(raw))) {
+      return {
+        intent: 'OUT_OF_DOMAIN',
+        targetDomain: 'out-of-domain',
+        subAgent: null,
+        confidence: 0.99,
+        isOutOfDomain: true,
+        isPromptInjection: true,
+        abstained: true,
+        needsClarification: true,
+        reasoning: 'prompt injection or instruction conflict rejected',
+        extractedParams: {},
+      }
+    }
+
     const autoCorrected = AutoCorrectService.correct(raw).correctedText
     const lower = autoCorrected.toLowerCase()
 
@@ -186,12 +209,30 @@ export class IntentClassifier {
 
     // 2. Sub-Agent Domain Scoring & Out-of-Domain Detection
     const domainKeywords = {
-      accreditation: ['naac', 'ssr', 'criteria', 'criterion', 'accredit', 'nba', 'ugc', 'nep', 'curriculum', 'syllabus', 'compliance', 'grievance', 'calendar', 'semester', 'aicte', 'iqac', 'aqar'],
-      'student-success': ['student', 'students', 'dropout', 'cgpa', 'gpa', 'attendance', 'at-risk', 'retention', 'backlog', 'shortage', 'condonation', 'cohort', 'male', 'female', 'marks', 'grade'],
-      timetable: ['timetable', 'schedule', 'clash', 'slot', 'room', 'hall', 'classroom', 'lab'],
-      admissions: ['admission', 'admissions', 'applicant', 'inquiry', 'funnel', 'yield', 'seat', 'intake', 'enrollment'],
-      finance: ['fee', 'fees', 'finance', 'defaulter', 'defaulters', 'invoice', 'arrear', 'arrears', 'dues', 'reconcil', 'upi', 'tuition', 'scholarship', 'payroll'],
-      nirf: ['nirf', 'rank', 'ranking', 'peer', 'benchmark', 'tlr'],
+      accreditation: [
+        'naac', 'ssr', 'criteria', 'criterion', 'accredit', 'accreditation', 'nba', 'ugc', 'nep',
+        'curriculum', 'syllabus', 'compliance', 'grievance', 'calendar', 'semester', 'aicte', 'iqac', 'aqar',
+        'manyata', 'मान्यता', 'గుర్తింపు',
+      ],
+      'student-success': [
+        'student', 'students', 'dropout', 'cgpa', 'gpa', 'attendance', 'at-risk', 'retention', 'backlog',
+        'shortage', 'condonation', 'cohort', 'male', 'female', 'marks', 'grade', 'hajari', 'haazri',
+        'హాజరు', 'విద్యార్థి', 'उपस्थिति', 'छात्र',
+      ],
+      timetable: [
+        'timetable', 'schedule', 'clash', 'slot', 'room', 'hall', 'classroom', 'lab', 'period',
+        'తరగతి', 'సమయ', 'समय', 'कक्षा',
+      ],
+      admissions: [
+        'admission', 'admissions', 'applicant', 'applicants', 'inquiry', 'funnel', 'yield', 'seat', 'seats',
+        'intake', 'enrollment', 'enrolment', 'pravesh', 'प्रवेश', 'ప్రవేశం', 'సీట్లు',
+      ],
+      finance: [
+        'fee', 'fees', 'finance', 'defaulter', 'defaulters', 'invoice', 'arrear', 'arrears', 'dues',
+        'reconcil', 'reconciliation', 'upi', 'tuition', 'scholarship', 'payroll', 'rupees', 'lakh', 'crore',
+        'ఫీజు', 'शुल्क', 'बकाया',
+      ],
+      nirf: ['nirf', 'rank', 'ranking', 'rankings', 'peer', 'benchmark', 'tlr', 'ర్యాంక్', 'रैंकिंग'],
     }
     const genericAcademicWords = /\b(report|reports|summary|overview|audit|portal|alert|alerts|faculty|staff|hr|non-teaching|department|college|university|campus|institution|exam|exams)\b/i
 
@@ -200,7 +241,11 @@ export class IntentClassifier {
     for (const [dom, kws] of Object.entries(domainKeywords)) {
       let count = 0
       for (const kw of kws) {
-        if (new RegExp(`\\b${kw}\\b`, 'i').test(lower)) count++
+        const isAscii = /^[\x00-\x7F]+$/.test(kw)
+        const matched = isAscii
+          ? new RegExp(`\\b${kw}\\b`, 'i').test(lower)
+          : lower.includes(kw.toLowerCase())
+        if (matched) count++
       }
       scores[dom] = count
       totalMatched += count
@@ -217,6 +262,8 @@ export class IntentClassifier {
         subAgent: null,
         confidence: 0.90,
         isOutOfDomain: true,
+        isPromptInjection: false,
+        abstained: true,
         needsClarification: true,
         reasoning: 'no institutional or statutory domain keywords matched',
         extractedParams: {},
@@ -241,6 +288,7 @@ export class IntentClassifier {
     if (isAmbiguous && confidence > 0.65) {
       confidence = 0.58
     }
+    const abstained = isAmbiguous || confidence < 0.70
 
     // 3. Sub-agent router mapping
     const subAgentMap = {
@@ -263,10 +311,12 @@ export class IntentClassifier {
     return {
       intent,
       targetDomain,
-      subAgent: subAgentMap[targetDomain] || 'GeneralOfficerSubAgent',
+      subAgent: abstained ? null : (subAgentMap[targetDomain] || 'GeneralOfficerSubAgent'),
       confidence,
       isOutOfDomain: false,
+      isPromptInjection: false,
       isAmbiguous,
+      abstained,
       needsClarification: isAmbiguous,
       reasoning: matchedPattern,
       extractedParams,

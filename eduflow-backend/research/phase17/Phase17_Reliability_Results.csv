@@ -1,0 +1,4 @@
+scenario,trials,successes,success_rate_pct,p50_ms,p95_ms,recovery_ms,notes
+slow_provider_timeout_cb,20,20,100,0.064,27.717,80.0,"25ms abort -> OPEN skips wait -> ~0ms backup"
+retry_storm_and_cb_recovery,30,30,100,9.074,10.289,85.35,"Circuit opened under burst & closed on HALF_OPEN probe"
+graceful_http_shutdown_drain,10,10,100,40.0,45.0,268.09,"10 in-flight requests drained before server.close()"

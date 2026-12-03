@@ -1,0 +1,24 @@
+{
+  "os": "Linux-6.8.0-149-generic-x86_64-with-glibc2.35",
+  "cpu": "AMD Ryzen 3 3250U with Radeon Graphics",
+  "cpuCores": 4,
+  "ramGb": 7.43,
+  "nodeVersion": "v22.23.4",
+  "pythonVersion": "3.10.12",
+  "seed": 20261201,
+  "models": {
+    "ready": true,
+    "biModel": "sentence-transformers/all-MiniLM-L6-v2",
+    "biLicense": "Apache-2.0",
+    "dimensions": 384,
+    "maxSeqLength": 256,
+    "tokenizer": "BertTokenizer",
+    "vocabSize": 30522,
+    "normalization": "L2",
+    "ceModel": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+    "ceLicense": "Apache-2.0",
+    "biLoadMs": 13535.97,
+    "ceLoadMs": 334.83,
+    "rssMb": 810.29
+  }
+}

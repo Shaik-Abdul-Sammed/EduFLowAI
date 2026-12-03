@@ -78,13 +78,52 @@ function securityHeadersMiddleware(req, res, next) {
   next()
 }
 
+const ALLOWED_CORS_ORIGINS = [
+  'https://eduflow-web.onrender.com',
+  'http://localhost:5173',
+  'http://localhost:3000',
+  'http://localhost:4173',
+  ...(process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',').map((s) => s.trim()) : []),
+]
+
+function isAllowedOrigin(origin) {
+  if (!origin) return false
+  try {
+    const parsed = new URL(origin)
+    return (
+      ALLOWED_CORS_ORIGINS.includes(origin) ||
+      /\.onrender\.com$/.test(parsed.hostname) ||
+      parsed.hostname === 'localhost' ||
+      parsed.hostname === '127.0.0.1'
+    )
+  } catch {
+    return ALLOWED_CORS_ORIGINS.includes(origin)
+  }
+}
+
+function stripPrototypeKeys(obj) {
+  if (!obj || typeof obj !== 'object') return obj
+  if (Array.isArray(obj)) {
+    for (const item of obj) stripPrototypeKeys(item)
+    return obj
+  }
+  for (const key of Object.keys(obj)) {
+    if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+      delete obj[key]
+    } else if (typeof obj[key] === 'object' && obj[key] !== null) {
+      stripPrototypeKeys(obj[key])
+    }
+  }
+  return obj
+}
+
 // Error handling middleware
 function errorHandler(err, req, res, next) {
   console.error('API Error:', err.message)
   const status = err.status || 500
-  const message = err.message || 'Internal Server Error'
+  const message = process.env.NODE_ENV === 'production' && status >= 500 ? 'Internal Server Error' : (err.message || 'Internal Server Error')
   const origin = req.headers.origin
-  if (origin) {
+  if (origin && isAllowedOrigin(origin)) {
     res.setHeader('Access-Control-Allow-Origin', origin)
     res.setHeader('Access-Control-Allow-Credentials', 'true')
   }
@@ -112,34 +151,11 @@ export function createApp({ db } = {}) {
   )
   const backupRouter = createBackupRouter(db)
 
-  const explicitOrigins = [
-    'https://eduflow-web.onrender.com',
-    'http://localhost:5173',
-    'http://localhost:3000',
-    'http://localhost:4173',
-    ...(process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',').map((s) => s.trim()) : []),
-  ]
-
   const corsOptions = {
     origin: (origin, callback) => {
       if (!origin) return callback(null, true)
-      try {
-        const parsed = new URL(origin)
-        if (
-          explicitOrigins.includes(origin) ||
-          /\.onrender\.com$/.test(parsed.hostname) ||
-          origin.includes('localhost') ||
-          origin.includes('127.0.0.1')
-        ) {
-          return callback(null, true)
-        }
-      } catch {
-        // Fallback for custom schemes or simple origin strings
-        if (explicitOrigins.includes(origin) || origin.includes('onrender.com')) {
-          return callback(null, true)
-        }
-      }
-      return callback(null, true)
+      if (isAllowedOrigin(origin)) return callback(null, true)
+      return callback(null, false)
     },
     credentials: true,
     methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
@@ -148,7 +164,12 @@ export function createApp({ db } = {}) {
 
   app.use(cors(corsOptions))
   app.options('*', cors(corsOptions))
-  app.use(express.json())
+  app.use(express.json({ limit: '1mb' }))
+  app.use((req, _res, next) => {
+    if (req.body && typeof req.body === 'object') stripPrototypeKeys(req.body)
+    if (req.query && typeof req.query === 'object') stripPrototypeKeys(req.query)
+    next()
+  })
   // API Gateway URL Normalizer: handles double slashes, accidental double /api/api, and rewrites /v1/* to /api/v1/*
   app.use((req, res, next) => {
     if (req.url.startsWith('//')) {

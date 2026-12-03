@@ -1,0 +1,270 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{url}
+
+\begin{document}
+
+\title{EduFlowAI: Production-Oriented Validation of Version- and Authorization-Aware Semantic RAG, Circuit-Broken Multi-Provider Fallback, and Multi-Tenant Security for Higher Education Compliance}
+
+\author{\IEEEauthorblockN{Shaik Abdul Sammed}
+\IEEEauthorblockA{\textit{Department of Computer Science and Engineering} \\
+\textit{Rajiv Gandhi University of Knowledge Technologies (RGUKT) -- RK Valley}\\
+Andhra Pradesh, India \\
+abdulswammed@gmail.com}}
+
+\maketitle
+
+\begin{abstract}
+Indian Higher Educational Institutions (HEIs) face recurring compliance demands under University Grants Commission (UGC) instructional regulations and National Assessment and Accreditation Council (NAAC) accreditation audits. Prior iterations of \textit{EduFlowAI} reported near-perfect in-memory metrics (100\% Retrieval-Augmented Generation (RAG) Recall@1, 600/600 routing accuracy, and 3,865 req/s in-process throughput) using lexical-hash embeddings and without live PostgreSQL validation. In this Phase 17 study, we conduct a forensic audit and production-oriented upgrade across five axes: (i) validating multi-tenant Row-Level Security (RLS), transaction rollbacks, least-privilege roles, and \texttt{EXPLAIN ANALYZE} query plans against a live PostgreSQL 14.24 instance; (ii) integrating an Apache-2.0 local dense bi-encoder (\texttt{all-MiniLM-L6-v2}, 384-d) and cross-encoder (\texttt{ms-marco-MiniLM-L-6-v2}) alongside pre-retrieval RBAC/tenant/revocation filtering on a zero-prefix-overlap held-out corpus ($N=120$ docs, $M=132$ queries); (iii) evaluating a strictly deduplicated ($N=280$, 70/210 train/test split) multilingual, code-mixed, typo, and injection routing benchmark comparing rule-based, TF-IDF+LogisticRegression, and zero-shot dense classifiers; (iv) auditing and remediating OWASP A01--A09 vulnerabilities including auth bypasses, privilege escalation, CORS reflection, connection-pool tenant leaks, and unbounded audit logs; and (v) measuring true HTTP Express scalability across memory and PostgreSQL 14.24 backends ($C=1\text{--}1000$) with paired Holm-Bonferroni statistics. On the hardened RAG benchmark, lexical hashing collapses to 25.0\% Recall@1, whereas our version- and authorization-aware hybrid pipeline reaches 93.5\% Recall@1 (95\% CI [87.2\%, 96.8\%], MRR 0.9645, $p_{\text{Holm}}=1.83\times 10^{-20}$) with zero unauthorized leaks (0/18 vs.\ 18/18 unfiltered). On held-out routing, rule-based routing with abstention reaches 83.8\% forced / 93.0\% selective accuracy (Macro-F1 84.0\%) versus 71.0\% for TF-IDF+LogReg. We transparently report PostgreSQL throughput bounds (88.6 req/s at $C=250$ vs.\ 159.9 req/s HTTP peak in memory), schema-migration incompatibilities, and remaining gaps prior to institutional deployment.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Higher Education Compliance, Version-Aware Hybrid RAG, Role-Based Retrieval Filtering, PostgreSQL Row-Level Security, Multi-Provider Circuit Breaker, OWASP Hardening, NAAC, UGC.
+\end{IEEEkeywords}
+
+\section{Introduction and Research Problem}
+Indian Higher Educational Institutions (HEIs) must continuously reconcile statutory attendance thresholds mandated by the University Grants Commission (UGC)~\cite{ugc2003} with internal examination schedules, financial ledgers, and National Assessment and Accreditation Council (NAAC) Self-Study Reports (SSRs)~\cite{naac2024}. Existing institutional Enterprise Resource Planning (ERP) platforms frequently export malformed files—such as UTF-8 Byte Order Mark (BOM) CSVs, Indian Lakh/Crore notations, mixed \texttt{DD/MM/YYYY} and epoch timestamps, and spreadsheet formula payloads—while administrative users pose queries spanning formal statutory English, transliterated Telugu/Hindi code-mixing, native Indic scripts, and typographical noise.
+
+Earlier prototypes of EduFlowAI introduced multi-provider LLM fallback, typo-resilient routing, and Indian data sanitization, but relied on \texttt{DB\_MODE=memory} adapters, 1536-dimensional lexical-hash vectors rather than semantic encoders, repeated evaluation templates, and permissive developer authentication hooks. Our Phase 17 forensic audit revealed why benchmark metrics from idealized prototypes must be interrogated:
+\begin{itemize}
+\item \textbf{Lexical-Hash Semantic Collapse:} When queries replace copied circular prefixes with genuine paraphrases and synonyms, lexical hashing drops from 100.0\% to 25.0\% Recall@1 ($12.5\%$ on pure paraphrases).
+\item \textbf{Superseded Circular Collisions:} Unpenalized semantic dense models (\texttt{all-MiniLM-L6-v2}) fail at rank 1 on 32.4\% of queries because obsolete 2016--2017 circulars share high semantic similarity with active 2024--2025 norms.
+\item \textbf{Multi-Tenant \& Security Faults:} Real PostgreSQL testing exposed a session-scoped connection-pool tenant leak (\texttt{app.current\_institution\_id} persisting across pooled reuse), an empty-string UUID cast crash under Row-Level Security (RLS), and unauthenticated HTTP demo/registration bypasses.
+\item \textbf{In-Process vs.\ HTTP Throughput Gap:} In-process benchmarks omit TLS/HTTP parsing, Express middleware, JWT verification, and database I/O, overstating real server capacity by more than an order of magnitude.
+\end{itemize}
+
+This paper contributes an honest, end-to-end systems-integration evaluation that replaces idealized assumptions with live PostgreSQL 14.24 validation, local open-source dense retrieval, deduplicated multi-paradigm routing evaluation, OWASP-guided remediation, and controlled paired statistical analysis.
+
+\section{Related Work}
+Retrieval-Augmented Generation (RAG) grounds model outputs in external corpora~\cite{lewis2020}, typically pairing sparse lexical scoring such as BM25~\cite{robertson2009} with dense bi-encoder representations~\cite{karpukhin2020,reimers2019} or Reciprocal Rank Fusion (RRF)~\cite{cormack2009}. Compact distilled transformers such as MiniLM~\cite{wang2020minilm} provide efficient CPU-feasible semantic embeddings under permissive licenses. Yet generic RAG benchmarks overlook statutory document lifecycles (superseded circulars and revoked policies) and pre-retrieval role-based access control (RBAC).
+
+On the orchestration axis, autonomous multi-step agents such as ReAct~\cite{yao2023} and AutoGen~\cite{wu2023} incur iterative latency and hallucination risk~\cite{ji2023}, whereas RouteLLM~\cite{ong2024} focuses on cost-quality switching between strong and weak LLMs without circuit-broken silent-failure recovery or institutional data sanitization. In Educational Data Mining (EDM)~\cite{romero2020} and educational LLMs~\cite{kasneci2023}, security threats mapped in OWASP Top 10~\cite{owasp2021} and OWASP Top 10 for LLM Applications~\cite{owaspllm2025}—including indirect prompt injection and cross-tenant data leakage—remain under-evaluated. EduFlowAI bridges these gaps in a unified, bounded-latency architecture.
+
+\section{System Architecture}
+Fig.~\ref{fig:arch} illustrates the Phase 17 three-tier architecture: (1) a React 18 / Vite client and ingestion surface paired with \texttt{RealWorldDataSanitizer} for BOM stripping, Lakh/Crore parsing, malformed-row quarantine, and CSV formula neutralization; (2) an Express.js security and orchestration gateway enforcing Helmet headers, strict CORS origin allowlisting, prototype-pollution key stripping, JWT revocation checks, and a 45~s request timeout; and (3) a dual-mode persistence tier backed by PostgreSQL 14.24 with \texttt{scram-sha-256} and RLS, alongside a deterministic \texttt{DB\_MODE=memory} test adapter.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{fig1_architecture.pdf}
+\caption{Phase 17 EduFlowAI system architecture integrating strict OWASP gateway controls, abstention-aware routing, circuit-broken 5-tier LLM fallback, dual-path semantic embeddings, version- and RBAC-aware RAG, and PostgreSQL 14.24 RLS persistence.}
+\label{fig:arch}
+\end{figure*}
+
+\section{Proposed Methodology}
+\subsection{Version- and Authorization-Aware RAG Design}
+To prevent unauthorized exposure prior to ranking, the RAG filter enforces three pre-retrieval predicates over candidate documents $d \in \mathcal{D}$ for caller $(\text{inst}_u, r_u)$:
+\begin{equation}
+\begin{aligned}
+\text{Auth}(d, \text{inst}_u, r_u) =\;& \mathbb{I}[\text{inst}_d = \text{inst}_u] \cdot \mathbb{I}[\neg \text{revoked}_d] \\
+&\cdot \mathbb{I}[r_u \in \mathcal{R}_d],
+\end{aligned}
+\end{equation}
+where $\mathcal{R}_d$ defaults to all institutional roles unless \texttt{metadata.allowedRoles} restricts access (e.g., payroll ledgers restricted to \texttt{admin} and \texttt{finance\_officer}). Whenever a document is upserted, revoked, or deleted, the institution- and role-scoped query cache (\texttt{institutionId:userRole:topK:model:query}, 500-entry LRU, 5~min TTL) and document embedding version are immediately invalidated.
+
+Authorized candidates are scored via a composite version-aware objective:
+\begin{equation}
+\begin{aligned}
+S(q, d_i) = \max\Big(0,\;& 0.40\,\cos(\mathbf{e}(q), \mathbf{e}(d_i)) + \text{Lex}(q, d_i) \\
+&+ A(d_i) - P_{\text{sup}}(d_i)\Big),
+\end{aligned}
+\end{equation}
+where $\mathbf{e}(\cdot) \in \mathbb{R}^{384}$ denotes L2-normalized dense embeddings from \texttt{sentence-transformers/all-MiniLM-L6-v2} (Apache-2.0, WordPiece vocab 30,522, max sequence 256) served by \texttt{LocalPythonDenseEmbeddingProvider} (degrading cleanly to 1536-d lexical hashing if unavailable); $\text{Lex}(q, d_i)$ sums token coverage ($0.35 \cdot |\mathcal{T}_q \cap \mathcal{T}_{d_i}| / |\mathcal{T}_q|$) and an exact-phrase match bonus ($+0.25$); $A(d_i) = 0.10$ rewards verified statutory metadata; and $P_{\text{sup}}(d_i) = 0.35$ penalizes circulars flagged \texttt{superseded=true}. We also evaluate an optional second-stage neural reranker over the top 10 candidates using locally cached \texttt{cross-encoder/ms-marco-MiniLM-L-6-v2} (Apache-2.0):
+\begin{equation}
+\begin{aligned}
+S_{\text{CE}}(q, d_i) = \max\Big(0,\;& 0.55\,\sigma(f_{\text{CE}}(q, d_i)) + 0.45\,S(q, d_i) \\
+&+ A(d_i) - P_{\text{sup}}(d_i)\Big).
+\end{aligned}
+\end{equation}
+Finally, \texttt{sanitizeRetrievedChunk()} strips indirect prompt-injection directives (\texttt{[REDACTED\_DIRECTIVE]}), XML role tags, and pipe-delimited chat control tokens (\texttt{<|im\_start|>}, \texttt{<|im\_end|>}, \texttt{<|system|>}, \texttt{<|assistant|>}).
+
+\subsection{Classifier, Abstention Guard, and Circuit-Broken Orchestration}
+Query routing is performed by \texttt{IntentClassifier}, an explicit rule- and dictionary-based classifier augmented with \texttt{AutoCorrectService} (Damerau-Levenshtein correction). We emphasize that \texttt{IntentClassifier} is deterministic and non-neural. In Phase 17, we added: (i) an early instruction-conflict and prompt-injection filter rejecting override attempts even when institutional keywords (e.g., ``attendance'') appear alongside the attack; (ii) bilingual Telugu/Hindi transliterated and native Unicode domain keywords; and (iii) an abstention threshold flagging ambiguous ties or confidence $< 0.70$ (\texttt{abstained=true, subAgent=null}) rather than forcing low-confidence routes.
+
+LLM execution in \texttt{FallbackProvider} cascades through Gemini 2.5 $\rightarrow$ GPT-4o $\rightarrow$ Claude 3.5 $\rightarrow$ Ollama $\rightarrow$ deterministic rule-based \texttt{MockProvider}, enforcing abortable per-provider timeouts, structural validation via \texttt{\_isValidResponse()}, and a per-provider circuit breaker transitioning across $\{\texttt{CLOSED}, \texttt{OPEN}, \texttt{HALF\_OPEN}\}$.
+
+\subsection{Security Architecture and Remediation}
+Guided by OWASP Top 10:2021~\cite{owasp2021} and OWASP LLM Top 10~\cite{owaspllm2025}, our forensic code audit uncovered and remediated seven concrete defects:
+\begin{enumerate}
+\item \textbf{Unauthenticated Demo/Admin Bypasses (\texttt{auth.js}):} Disabled \texttt{x-demo-mode: true}, \texttt{?demo=true}, and \texttt{?secret=eduflow2026} bypasses by default (and unconditionally in \texttt{NODE\_ENV=production}); removed fallback verification against the hardcoded default JWT key whenever \texttt{JWT\_SECRET} is configured.
+\item \textbf{Unauthenticated Role Escalation \& Password Exposure (\texttt{authRoutes.js}):} Blocked unauthenticated callers from registering privileged roles (\texttt{admin}, \texttt{registrar}, \texttt{hod}, \texttt{faculty}, \texttt{finance\_officer}) with HTTP 403, removed plaintext password transmission from WhatsApp onboarding alerts, and added SHA-256 access-token revocation on \texttt{/logout}.
+\item \textbf{Wildcard CORS Reflection \& Prototype Pollution (\texttt{app.js}):} Fixed \texttt{corsOptions} and \texttt{errorHandler} reflecting arbitrary origins with \texttt{credentials: true}; added recursive stripping of \texttt{\_\_proto\_\_}, \texttt{constructor}, and \texttt{prototype} keys and capped JSON bodies at 1~MB.
+\item \textbf{PostgreSQL Connection-Pool Tenant Leak (\texttt{pool.js}, \texttt{002\_rls.sql}):} Session-scoped \texttt{set\_config('app.current\_institution\_id', ..., false)} previously persisted across pooled client reuse, and \texttt{RESET} produced an empty string \texttt{''} that crashed \texttt{::UUID} RLS casts. Fixed \texttt{pool.js} to reset both GUCs on \texttt{finally} and \texttt{client.release()}, bound verified JWT \texttt{institutionId} via \texttt{AsyncLocalStorage.enterWith()}, and wrapped casts in \texttt{NULLIF(..., '')::UUID}.
+\item \textbf{Unrestricted File Uploads (\texttt{officerRoutes.js}, \texttt{OfficerController.js}):} Enforced an explicit Multer extension allowlist (\texttt{.csv, .xlsx, .xls, .pdf, .txt, .docx}), sanitized filenames against path traversal, and sanitized extracted text against XSS and chat-token injection.
+\item \textbf{Unbounded Audit Array (\texttt{auditLogger.js}):} Capped in-memory SOC~2 audit logs at 2,000 entries to prevent heap exhaustion under sustained POST load.
+\item \textbf{Schema Foreign-Key Type Drift (Documented Blocker):} Live PostgreSQL execution revealed that \texttt{sql/schema.sql} declares \texttt{institutions.id} as \texttt{UUID}, whereas legacy migrations \texttt{007--034} declare \texttt{institution\_id INTEGER REFERENCES institutions(id)}, causing foreign-key errors masked in \texttt{DB\_MODE=memory}.
+\end{enumerate}
+
+\section{Experimental Setup and Reproducibility}
+All experiments ran on Linux 6.8.0 (Ubuntu 22.04, GLIBC 2.35), AMD Ryzen 3 3250U (4 cores), 7.43~GB RAM, Node.js \texttt{v22.23.4}, and Python \texttt{3.10.12} (\texttt{torch 2.11.0}, \texttt{sentence-transformers 5.4.1}, \texttt{scikit-learn 1.7.2}, \texttt{scipy 1.15.3}), with fixed seed \texttt{20261201} and no paid APIs. Because system PostgreSQL 14.24 on port 5434 uses peer authentication requiring unavailable \texttt{sudo} credentials, we initialized an isolated, non-privileged user-space PostgreSQL \texttt{14.24} cluster on \texttt{127.0.0.1:55432} with \texttt{scram-sha-256} auth, \texttt{pg\_trgm}, \texttt{pgcrypto}, and least-privilege role \texttt{eduflow\_app} (\texttt{NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT}, \texttt{REVOKE CREATE ON SCHEMA public FROM PUBLIC}).
+
+\subsection{Datasets and Representativeness Limitations}
+\begin{itemize}
+\item \textbf{RAG Evaluation Corpus ($N=120$, $M=132$):} Synthetic statutory/academic corpus comprising 24 current rules, 24 superseded 2016--2017 circulars sharing overlapping vocabulary, 10 revoked guidelines, 10 role-restricted payroll docs (\texttt{allowedRoles}), 10 cross-tenant docs (\texttt{institutionId=2}), 10 prompt-injection poisoned notices, and 32 distractors. To eliminate prefix-copy leakage, 108 in-corpus queries consist strictly of zero-copy paraphrases (48), realistic typos (24), Telugu/Hindi code-mixed queries (24), and version-conflict checks (12), plus 24 security/OOD abstention probes.
+\item \textbf{Classifier Held-Out Set ($N=280 \rightarrow 70/210$):} Manually authored corpus of 280 \emph{strictly unique} queries (40 across each of 7 classes), verified free of duplicates and partitioned via stratified fixed-seed split into 70 training queries (used solely to fit the statistical TF-IDF+LogReg baseline) and 210 unseen held-out test queries spanning English paraphrases (82), Latin transliterated Telugu/Hindi (39), native Telugu/Devanagari scripts (22), typos/abbreviations (58), and OOD/prompt-injection attacks (9). Because datasets are synthetic rather than sampled from live institutional logs, results measure controlled prototype validity rather than real-world campus variance.
+\end{itemize}
+
+\section{Results, Ablations, and Statistical Analysis}
+\subsection{PostgreSQL 14.24 Validation and Backend Comparison}
+Against live PostgreSQL 14.24 (\texttt{DB\_MODE=postgres}, \texttt{ALLOW\_MEMORY\_FALLBACK=false}), all 8 validation checks passed: DDL/RLS-disable blocked for \texttt{eduflow\_app}; unavailable DB fails cleanly with \texttt{ECONNREFUSED}; multi-statement \texttt{ROLLBACK} persists 0 rows; concurrent \texttt{AsyncLocalStorage} RLS isolates 250 Tenant-A vs.\ 250 Tenant-B rows with 0 rows post-\texttt{RESET}; and pool exhaustion (\texttt{max=4}) triggers bounded timeouts cleanly. Query planning (\texttt{EXPLAIN ANALYZE}) confirmed indexed execution: \texttt{idx\_knowledge\_docs\_institution} B-tree lookup executed in \textbf{0.134~ms} (3 shared hits), whereas \texttt{pg\_trgm} GIN similarity search executed in \textbf{14.071~ms} warm (31.68~ms cold). Under direct pool queries ($C=1\text{--}250$), PostgreSQL 14.24 sustained 130.9--513.3 req/s (p95 23.4--474.2~ms, 0\% errors) compared to 6,889.5--30,636.6 req/s in \texttt{memoryPool}, illustrating why in-memory numbers cannot proxy disk-backed SQL latency.
+
+\subsection{Semantic RAG Evaluation and Security Filtering}
+Table~\ref{tab:rag} and Fig.~\ref{fig:rag} compare seven retrieval configurations on the identical $M=108$ held-out in-corpus queries. Pure lexical hashing collapses to 25.0\% Recall@1 (12.5\% on paraphrases). Local dense embeddings (\texttt{all-MiniLM-L6-v2}) raise Recall@1 to 67.6\% (72.9\% on paraphrases; cold batch indexing 5.16~s for 120 docs; single-query embed p50 47.4~ms, p95 212.8~ms). Combining dense similarity with lexical coverage and version/authority reranking achieves \textbf{93.5\%} Recall@1 (95\% CI [87.2\%, 96.8\%], 100.0\% Recall@5, MRR 0.9645, nDCG@5 0.9737) at 1.13~ms p95 ranking overhead. Adding the CPU cross-encoder (\texttt{ms-marco-MiniLM-L-6-v2}) yields only +0.9\% Recall@1 (94.4\%, non-significant $p_{\text{Holm}}=1.00$) while increasing ranking p95 latency $772\times$ to 869.0~ms. Crucially, without pre-retrieval filtering, 18/18 unauthorized, cross-tenant, and revoked documents leaked into top-5 results; with \texttt{filterAuthorizedCandidates()}, leakage dropped to \textbf{0/18} alongside 6/6 OOD abstentions, 10/10 injection redactions, and verified stale-cache invalidation on updates/revocations.
+
+\begin{table}[t]
+\centering
+\caption{Phase 17 Held-Out Semantic RAG Evaluation ($N=120$ Docs, $M=108$ Queries)}
+\label{tab:rag}
+\resizebox{\columnwidth}{!}{
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Method} & \textbf{R@1 [95\% CI]} & \textbf{R@5} & \textbf{MRR} & \textbf{nDCG@5} & \textbf{Rank p95} \\
+\midrule
+LexHash-1536 & 25.0\% [17.8, 33.9] & 62.0\% & 0.4155 & 0.4458 & 1.34 ms \\
+TF-IDF & 46.3\% [37.2, 55.7] & 86.1\% & 0.6386 & 0.6875 & 2.79 ms \\
+BM25 & 50.9\% [41.6, 60.2] & 87.0\% & 0.6720 & 0.7158 & 2.48 ms \\
+Dense MiniLM-384 & 67.6\% [58.3, 75.7] & 96.3\% & 0.8026 & 0.8413 & 0.78 ms \\
+Hybrid (No Auth/Ver) & 75.0\% [66.1, 82.2] & 98.1\% & 0.8568 & 0.8877 & 1.15 ms \\
+\textbf{Version-Aware Hybrid} & \textbf{93.5\% [87.2, 96.8]} & \textbf{100\%} & \textbf{0.9645} & \textbf{0.9737} & \textbf{1.13 ms} \\
+Version-Hyb + CrossEnc & 94.4\% [88.4, 97.4] & 100\% & 0.9691 & 0.9771 & 869.0 ms \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig2_rag_ablation.pdf}
+\caption{RAG Recall@1 with 95\% Wilson confidence intervals (a) overall ($N=108$) and (b) across paraphrase, typo, code-mixed, and version-conflict slices.}
+\label{fig:rag}
+\end{figure}
+
+\subsection{Held-Out Multilingual Classifier Comparison}
+Table~\ref{tab:cls} summarizes classification results on the strictly held-out $N=210$ test split. On unseen phrasing without repeated templates, deterministic rule-based \texttt{IntentClassifier} attains 83.8\% forced accuracy (Macro-F1 84.0\%, p95 4.73~ms), outperforming both statistical TF-IDF+LogReg trained on $N=70$ (71.0\%, Brier 0.6328) and zero-shot \texttt{all-MiniLM-L6-v2} prototypes (70.5\%, p95 76.37~ms). Across slices, rule accuracy was 97.4\% (38/39) on transliterated code-mixing, 90.9\% (20/22) on native Telugu/Devanagari scripts, 88.9\% (8/9) on OOD/injections, 79.3\% (46/58) on typos/SMS slang, and 78.0\% (64/82) on English paraphrases. Enabling the abstention guard (\texttt{conf < 0.70}) abstains on 24.8\% of ambiguous queries and raises selective accuracy on committed routes to \textbf{93.0\%}.
+
+\begin{table}[t]
+\centering
+\caption{Held-Out Classifier Comparison ($N=210$ Test, Seed \texttt{20261201})}
+\label{tab:cls}
+\resizebox{\columnwidth}{!}{
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Model (Paradigm)} & \textbf{Acc [95\% CI]} & \textbf{M-F1} & \textbf{OOD P/R} & \textbf{Abs / SelAcc} & \textbf{p95 ms} \\
+\midrule
+IntentClassifier (Rule) & 83.8\% [78.2, 88.2] & 84.0\% & 64.1 / 83.3 & 24.8\% / 93.0\% & 4.73 \\
+TF-IDF+LogReg (ML) & 71.0\% [64.5, 76.7] & 70.8\% & 68.2 / 50.0 & 42.9\% / 92.5\% & 2.16 \\
+MiniLM-Proto (Dense) & 70.5\% [64.0, 76.2] & 71.4\% & 42.0 / 96.7 & 0.0\% / 70.5\% & 76.37 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{HTTP Express Scalability, Reliability, and 9-Way Ablations}
+Fig.~\ref{fig:scale} and Table~\ref{tab:scale} contrast genuine end-to-end HTTP Express performance (with JWT, Helmet, CORS, prototype guard, and audit middleware) across \texttt{DB\_MODE=memory} and live PostgreSQL 14.24. Warm in-memory RAG peaks at 159.9 req/s ($C=50$, 0\% err) and sustains 106.6 req/s at $C=500$ (p95 3.65~s, 0\% err), but saturates at $C=1000$ with 33.0\% 5-s timeouts (90.4 req/s; RAG-off hit 93.5\% errors at $C=1000$ with 258~ms event-loop lag). Under real PostgreSQL 14.24 RLS queries, throughput ranges from 42.5 req/s ($C=1$, p95 45.2~ms) to 88.6 req/s ($C=250$, p95 2,570.5~ms, 0\% err, RSS 392.6~MB). A 3-s sustained burst at $C=50$ completed 265 HTTP requests (79.3 req/s, 0\% err). Reliability tests verified 20/20 slow-provider timeout fallbacks (p50 0.06~ms once circuit opens), 30/30 retry-storm circuit-breaker recoveries (85.35~ms), and 10/10 graceful HTTP shutdown drains (268.09~ms).
+
+Table~\ref{tab:stats} details our controlled paired statistical comparisons using exact McNemar's test, Wilcoxon signed-rank tests, 10,000-resample paired bootstrap 95\% CIs, Cohen's $h$/$d$ effect sizes, and Holm-Bonferroni correction. Every gain of \texttt{Version-Aware Hybrid} over lexical hashing, BM25, TF-IDF, dense-only MiniLM, and unpenalized hybrid is statistically significant ($p_{\text{Holm}} \le 7.63\times 10^{-6}$, $h \ge 0.53$), whereas CPU cross-encoder reranking is non-significant ($p_{\text{Holm}}=1.00$). Finally, Table~\ref{tab:ablation9} consolidates all nine controlled component ablations isolating retrieval, authorization, routing, abstention, and OWASP security trade-offs.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig3_scalability.pdf}
+\caption{End-to-end HTTP Express throughput (a) and p95 latency (b) comparing memory mode against live PostgreSQL 14.24 RLS ($C=1\text{--}1000$).}
+\label{fig:scale}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{HTTP Express Scalability: Memory vs.\ PostgreSQL 14.24}
+\label{tab:scale}
+\resizebox{\columnwidth}{!}{
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Profile} & \textbf{C} & \textbf{Done} & \textbf{Req/s} & \textbf{p50 / p95 (ms)} & \textbf{Err\%} & \textbf{RSS MB} \\
+\midrule
+HTTP Mem (RAG Warm) & 50 & 100 & 159.9 & 182.7 / 242.3 & 0.0 & 508.1 \\
+HTTP Mem (RAG Warm) & 500 & 500 & 106.6 & 2927.9 / 3648.3 & 0.0 & 510.6 \\
+HTTP Mem (RAG Warm) & 1000 & 670 & 90.4 & 4957.0 / 5993.1 & 33.0 & 545.9 \\
+HTTP Mem (RAG Cold) & 250 & 250 & 106.0 & 1445.7 / 1943.8 & 0.0 & 508.0 \\
+HTTP PG 14.24 (RLS) & 1 & 50 & 42.5 & 15.0 / 45.2 & 0.0 & 377.6 \\
+HTTP PG 14.24 (RLS) & 50 & 150 & 51.5 & 555.7 / 995.1 & 0.0 & 389.5 \\
+HTTP PG 14.24 (RLS) & 250 & 250 & 88.6 & 1399.4 / 2570.5 & 0.0 & 392.6 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Paired Statistical Comparisons with Holm-Bonferroni Correction}
+\label{tab:stats}
+\resizebox{\columnwidth}{!}{
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Paired Comparison} & \textbf{$\Delta$\% [95\% Boot CI]} & \textbf{Cohen's $h$} & \textbf{McNemar $p_{\text{Holm}}$} & \textbf{Wilcoxon $p_{\text{Holm}}$} \\
+\midrule
+VerHyb vs.\ LexHash-1536 & +68.5 [59.3, 77.8] & 1.58 & $1.83\times 10^{-20}$ & $6.87\times 10^{-14}$ \\
+VerHyb vs.\ BM25 & +42.6 [33.3, 51.8] & 1.04 & $2.44\times 10^{-12}$ & $2.46\times 10^{-9}$ \\
+VerHyb vs.\ Dense-MiniLM & +25.9 [17.6, 35.2] & 0.70 & $1.23\times 10^{-6}$ & $2.39\times 10^{-6}$ \\
+Version+Auth ON vs.\ OFF & +18.5 [11.1, 25.9] & 0.53 & $7.63\times 10^{-6}$ & $5.80\times 10^{-6}$ \\
+CrossEnc vs.\ VerHyb & +0.9 [0.0, 2.8] & 0.04 & $1.00$ (n.s.) & $0.32$ (n.s.) \\
+Rule Clf vs.\ TFIDF+LogReg & +12.9 [5.7, 20.0] & 0.31 & $2.19\times 10^{-3}$ & -- \\
+Rule Clf vs.\ MiniLM-Proto & +13.3 [6.2, 20.9] & 0.32 & $2.19\times 10^{-3}$ & -- \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Controlled 9-Way Component Ablation Summary}
+\label{tab:ablation9}
+\resizebox{\columnwidth}{!}{
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{\#} & \textbf{Isolated Component} & \textbf{Measured Effect} & \textbf{Trade-Off} \\
+\midrule
+1 & Lexical (BM25 / TF-IDF) & 50.9\% / 46.3\% R@1 & Misses synonyms \\
+2 & Dense (MiniLM-384 only) & 67.6\% R@1 (+42.6\% vs.\ hash) & 47 ms embed; stale hits \\
+3 & Hybrid w/o Version/Auth & 75.0\% R@1 (MRR 0.8568) & Ranks 2017 circulars high \\
+4 & Version+Auth (-0.35/+0.10) & 93.5\% R@1 (+18.5\%, $p<10^{-5}$) & 1.13 ms p95 rerank \\
+5 & Cross-Encoder Rerank & 94.4\% R@1 (+0.9\%, n.s.) & 869 ms p95 CPU cost \\
+6 & Pre-Retrieval RBAC/Tenant & 0/18 leaks vs.\ 18/18 & Zero latency penalty \\
+7 & Clf Abstention (conf$<$0.7) & 93.0\% sel.\ acc (24.8\% abs) & Requires clarification \\
+8 & IntentClassifier Routing & 83.8\% vs.\ 14.3\% default & Rule maintenance \\
+9 & OWASP + Chunk Guards & 10/10 inj red.; 14/14 OWASP & Single-node revocation \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\section{Limitations, Residual Risks, and Threats to Validity}
+\begin{enumerate}
+\item \textbf{PostgreSQL 14.24 vs.\ Production Infrastructure:} Local validation ran against an isolated user-space PostgreSQL 14.24 instance without \texttt{pgvector}; the system port-5434 cluster and external Render PostgreSQL remain excluded from benchmarks, and the legacy \texttt{UUID} vs.\ \texttt{INTEGER} FK mismatch across \texttt{007--034} migrations requires schema consolidation before production migration.
+\item \textbf{External LLM APIs \& Dense Worker:} Paid Gemini/GPT/Claude API calls were not exercised live; fallback validation used deterministic fault injectors and \texttt{MockProvider}, while local dense inference adds $\sim$810~MB Python RSS and 13.5~s cold load.
+\item \textbf{Synthetic Datasets \& Residual Risks:} Evaluation corpora are researcher-authored benchmarks, not real campus transcripts or institutional logs. Furthermore, in-memory token revocation and rate-limit stores are single-process only and require Redis backing for horizontal multi-worker deployment; OWASP test passage does not establish complete compliance without external penetration testing.
+\end{enumerate}
+
+\section{Conclusion and Future Work}
+Phase 17 advances EduFlowAI from an in-memory research prototype to a rigorously audited, reproducible platform. Replacing prefix-copy benchmarks with held-out paraphrases exposed lexical-hash collapse (25.0\% Recall@1) while demonstrating statistically significant gains for local dense + version- and authorization-aware RAG (93.5\% Recall@1, 0/18 unauthorized leaks), abstention-aware routing (93.0\% selective accuracy), OWASP hardening, and live PostgreSQL 14.24 RLS enforcement. Future work will unify SQL migration key types, deploy \texttt{pgvector} HNSW indexing with Redis-backed token revocation, benchmark external cloud LLMs, and conduct an IRB-approved campus pilot.
+
+\IEEEtriggeratref{8}
+\begin{thebibliography}{14}
+\bibitem{ugc2003} University Grants Commission (UGC), \textit{Minimum Standards of Instruction Regulations}, New Delhi, India, 2003.
+\bibitem{naac2024} National Assessment and Accreditation Council (NAAC), \textit{Revised Accreditation Framework (RAF): Self-Study Report Manual}, Bengaluru, India, 2024.
+\bibitem{lewis2020} P. Lewis et al., ``Retrieval-augmented generation for knowledge-intensive NLP tasks,'' in \textit{Adv. Neural Inf. Process. Syst. (NeurIPS)}, vol. 33, pp. 9459--9474, 2020.
+\bibitem{karpukhin2020} V. Karpukhin et al., ``Dense passage retrieval for open-domain question answering,'' in \textit{Proc. EMNLP}, pp. 6769--6781, 2020.
+\bibitem{reimers2019} N. Reimers and I. Gurevych, ``Sentence-BERT: Sentence embeddings using Siamese BERT-networks,'' in \textit{Proc. EMNLP-IJCNLP}, pp. 3982--3992, 2019.
+\bibitem{wang2020minilm} W. Wang et al., ``MiniLM: Deep self-attention distillation for task-agnostic compression of pre-trained transformers,'' in \textit{NeurIPS}, vol. 33, pp. 5776--5788, 2020.
+\bibitem{robertson2009} S. Robertson and H. Zaragoza, ``The probabilistic relevance framework: BM25 and beyond,'' \textit{Found. Trends Inf. Retr.}, vol. 3, no. 4, pp. 333--389, 2009.
+\bibitem{cormack2009} G. V. Cormack, C. L. A. Clarke, and S. Buettcher, ``Reciprocal rank fusion outperforms Condorcet and individual rank learning methods,'' in \textit{Proc. ACM SIGIR}, pp. 758--759, 2009.
+\bibitem{yao2023} S. Yao et al., ``ReAct: Synergizing reasoning and acting in language models,'' in \textit{Proc. ICLR}, 2023.
+\bibitem{wu2023} Q. Wu et al., ``AutoGen: Enabling next-gen LLM applications via multi-agent conversation,'' \textit{arXiv preprint arXiv:2308.08155}, 2023.
+\bibitem{ji2023} Z. Ji et al., ``Survey of hallucination in natural language generation,'' \textit{ACM Comput. Surv.}, vol. 55, no. 12, pp. 1--38, 2023.
+\bibitem{ong2024} I. Ong et al., ``RouteLLM: Learning to route LLMs with preference data,'' \textit{arXiv preprint arXiv:2406.18665}, 2024.
+\bibitem{owasp2021} OWASP Foundation, \textit{OWASP Top 10 Web Application Security Risks}, 2021. [Online]. Available: \url{https://owasp.org/Top10/}
+\bibitem{owaspllm2025} OWASP Foundation, \textit{OWASP Top 10 for Large Language Model Applications}, 2025. [Online]. Available: \url{https://genai.owasp.org/}
+\bibitem{kasneci2023} E. Kasneci et al., ``ChatGPT for good? On opportunities and challenges of large language models for education,'' \textit{Learn. Individ. Differ.}, vol. 103, 2023.
+\bibitem{romero2020} C. Romero and S. Ventura, ``Educational data mining and learning analytics: An updated survey,'' \textit{WIREs Data Min. Knowl. Discov.}, vol. 10, no. 3, 2020.
+\end{thebibliography}
+
+\end{document}

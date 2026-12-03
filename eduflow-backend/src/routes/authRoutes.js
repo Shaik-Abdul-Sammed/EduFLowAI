@@ -10,6 +10,7 @@ import { seedDeanAccount } from '../../scripts/seed-dean-account.js'
 import { resetDemoData } from '../../scripts/reset-demo-data.js'
 import { AuthController } from '../controllers/AuthController.js'
 import { WhatsAppAttendance } from '../services/attendance/WhatsAppAttendance.js'
+import { revokeAccessToken } from '../middleware/auth.js'
 
 export function createAuthRouter() {
   const router = Router()
@@ -63,7 +64,11 @@ export function createAuthRouter() {
    * Triggers database seeding for demo institution and dean account
    */
   router.get('/emergency-seed', async (req, res) => {
-    if (req.query.secret !== 'eduflow2026') {
+    if (process.env.NODE_ENV === 'production' && process.env.ALLOW_DEMO_AUTH_BYPASS !== 'true') {
+      return res.status(403).json({ error: 'Disabled in production' })
+    }
+    const expected = process.env.ADMIN_SEED_SECRET || 'eduflow2026'
+    if (req.query.secret !== expected) {
       return res.status(403).json({ error: 'Unauthorized' })
     }
     try {
@@ -80,8 +85,12 @@ export function createAuthRouter() {
    * Reset and re-seed all demo datasets to factory demo state.
    */
   const handleAuthReset = async (req, res) => {
+    if (process.env.NODE_ENV === 'production' && process.env.ALLOW_DEMO_AUTH_BYPASS !== 'true') {
+      return res.status(403).json({ error: 'Disabled in production' })
+    }
     const secret = req.query?.secret || req.body?.secret
-    if (secret !== 'eduflow2026') {
+    const expected = process.env.ADMIN_SEED_SECRET || 'eduflow2026'
+    if (secret !== expected) {
       return res.status(401).json({ error: 'Unauthorized: Invalid secret' })
     }
     try {
@@ -190,6 +199,10 @@ export function createAuthRouter() {
    */
   router.post('/logout', async (req, res) => {
     try {
+      const authHeader = req.headers.authorization || ''
+      if (authHeader.startsWith('Bearer ')) {
+        revokeAccessToken(authHeader.slice(7).trim())
+      }
       const { refreshToken } = req.body || {}
       if (refreshToken) {
         // Attempt decode to find user id without throwing if expired
@@ -215,11 +228,29 @@ export function createAuthRouter() {
 
   /**
    * POST /api/v1/auth/register
-   * Basic registration endpoint
+   * Basic registration endpoint (prevents unauthenticated privilege escalation & plaintext password leaks)
    */
-  router.post('/register', validateRequest(registerUserSchema), async (req, res) => {
+  router.post('/register', authLimiter, validateRequest(registerUserSchema), async (req, res) => {
     try {
       const { institutionId = 1, username, email, password, name, role } = req.body || {}
+      const requestedRole = String(role || 'student').toLowerCase()
+      const privilegedRoles = ['admin', 'superadmin', 'registrar', 'hod', 'faculty', 'staff', 'finance_officer', 'accounts_staff']
+
+      if (privilegedRoles.includes(requestedRole)) {
+        const authHeader = req.headers.authorization || ''
+        if (!authHeader.startsWith('Bearer ')) {
+          return res.status(403).json({ error: 'Forbidden: Privileged role registration requires admin authorization' })
+        }
+        try {
+          const decoded = jwt.verify(authHeader.slice(7).trim(), process.env.JWT_SECRET || JWT_SECRET)
+          if (!['admin', 'superadmin'].includes(String(decoded?.role || '').toLowerCase())) {
+            return res.status(403).json({ error: 'Forbidden: Insufficient privileges to assign role' })
+          }
+        } catch {
+          return res.status(401).json({ error: 'Invalid admin token for privileged registration' })
+        }
+      }
+
       const effectiveUsername = username || email
 
       // Check if user already exists
@@ -234,7 +265,7 @@ export function createAuthRouter() {
       // Create user
       const user = await UserRepository.createUser({
         institutionId,
-        role,
+        role: requestedRole,
         username: effectiveUsername,
         passwordHash,
         name
@@ -245,14 +276,10 @@ export function createAuthRouter() {
       const phone = req.body.phone || req.body.adminPhone
       if (phone) {
         try {
-          const message = `Welcome to EduFlow AI! Your institution EduFlow AI is ready.
-Login here: https://eduflow-web.onrender.com/login
-Email: ${effectiveUsername}
-Password: ${password}
-Please change your password after your first login.`
+          const message = `Welcome to EduFlow AI! Your institutional account (${effectiveUsername}) has been provisioned. Please sign in at https://eduflow-web.onrender.com/login using the credentials you set during onboarding.`
           await WhatsAppAttendance.sendMessage(phone, message)
         } catch (whatsappErr) {
-          console.warn('Failed to send WhatsApp registration credentials:', whatsappErr.message)
+          console.warn('Failed to send WhatsApp registration notification:', whatsappErr.message)
         }
       }
 

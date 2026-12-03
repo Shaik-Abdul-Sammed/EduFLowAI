@@ -139,11 +139,6 @@ function isConnectionFailure(error) {
 }
 
 export const pool = {
-  setSessionInstitution(instId, bypass = false) {
-    if (memoryPool?.setSessionInstitution) {
-      memoryPool.setSessionInstitution(instId, bypass)
-    }
-  },
   get isMemoryMode() {
     return useMemoryOnly || hasLoggedMemoryWarning || (pool.getDbStatus && pool.getDbStatus().mode === 'memory')
   },
@@ -203,12 +198,22 @@ export const pool = {
       const client = await realPool.connect()
       if (ctx?.institutionId) {
         try {
-          await client.query('SELECT set_current_institution($1)', [ctx.institutionId])
-          if (ctx.bypassRls) {
-            await client.query("SET app.bypass_rls = 'on'")
-          }
+          await client.query("SELECT set_config('app.current_institution_id', $1::TEXT, false)", [String(ctx.institutionId)])
+          await client.query("SELECT set_config('app.bypass_rls', $1, false)", [ctx.bypassRls ? 'on' : 'off'])
         } catch {
-          // If set_current_institution function is not yet created, proceed cleanly
+          // Proceed safely if session settings cannot be applied
+        }
+        const origRelease = client.release.bind(client)
+        let released = false
+        client.release = async (err) => {
+          if (released) return
+          released = true
+          try {
+            await client.query("RESET app.current_institution_id; RESET app.bypass_rls;")
+          } catch {
+            // Best-effort session GUC reset on connection return
+          }
+          return origRelease(err)
         }
       }
       return client
@@ -244,18 +249,14 @@ export const pool = {
       if (ctx?.institutionId) {
         const client = await realPool.connect()
         try {
-          await client.query('SELECT set_current_institution($1)', [ctx.institutionId])
-          if (ctx.bypassRls) {
-            await client.query("SET app.bypass_rls = 'on'")
-          } else {
-            await client.query("SET app.bypass_rls = 'off'")
-          }
+          await client.query("SELECT set_config('app.current_institution_id', $1::TEXT, false)", [String(ctx.institutionId)])
+          await client.query("SELECT set_config('app.bypass_rls', $1, false)", [ctx.bypassRls ? 'on' : 'off'])
           return await client.query(text, params)
         } finally {
           try {
-            await client.query("SET app.bypass_rls = 'off'")
+            await client.query("RESET app.current_institution_id; RESET app.bypass_rls;")
           } catch (error) {
-            console.error('Reset bypass_rls error:', error)
+            console.error('Reset RLS session config error:', error)
           }
           client.release()
         }

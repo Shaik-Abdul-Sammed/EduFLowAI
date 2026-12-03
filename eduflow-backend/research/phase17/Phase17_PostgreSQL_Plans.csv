@@ -1,0 +1,4 @@
+query_name,plan_tree,planning_ms,execution_ms,shared_hit_blocks,shared_read_blocks
+"rag_trgm_gin_cold","Limit -> Sort -> Index Scan","1.243","9.364","14","0"
+"rag_trgm_gin_warm","Limit -> Sort -> Index Scan","0.293","14.071","9","0"
+"rag_recent_docs_btree","Limit -> Index Scan","0.585","0.134","3","0"

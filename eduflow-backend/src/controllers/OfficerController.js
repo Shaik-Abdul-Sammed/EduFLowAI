@@ -12,6 +12,7 @@ import DemoDataRepository from '../models/DemoDataRepository.js'
 import { DataNormalizer } from '../services/ai/DataNormalizer.js'
 import { IntentClassifier } from '../services/ai/IntentClassifier.js'
 import { AdvancedRagService } from '../services/ai/AdvancedRagService.js'
+import { RealWorldDataSanitizer } from '../utils/RealWorldDataSanitizer.js'
 
 export async function enrichPromptWithDatabaseData(prompt = '', institutionId = 1) {
   let enriched = prompt
@@ -677,7 +678,7 @@ export class OfficerController {
       }
 
       const filePath = req.file.path
-      const originalName = req.file.originalname
+      const originalName = RealWorldDataSanitizer.sanitizeFilename(req.file.originalname)
       const ext = path.extname(originalName).toLowerCase()
       let extractedText = ''
 
@@ -722,21 +723,26 @@ export class OfficerController {
       const jobId = `job_${crypto.randomBytes(8).toString('hex')}`
 
       // Clean up temp file safely in background
-      setTimeout(() => {
+      const cleanupTimer = setTimeout(() => {
         try {
           if (fs.existsSync(filePath)) fs.unlinkSync(filePath)
         } catch (error) {
           logger.debug('Temp file cleanup error:', error?.message)
         }
       }, 5000)
+      cleanupTimer.unref?.()
+
+      const safeExtracted = AdvancedRagService.sanitizeRetrievedChunk(
+        RealWorldDataSanitizer.stripHtmlTags(extractedText || '')
+      ).slice(0, 15000)
 
       return res.status(200).json({
         success: true,
         jobId,
         filename: originalName,
         officerType: type,
-        extractedText: (extractedText || '').slice(0, 15000),
-        length: (extractedText || '').length,
+        extractedText: safeExtracted,
+        length: safeExtracted.length,
       })
     } catch (err) {
       logger.error('Error handling officer file upload:', err)

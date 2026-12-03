@@ -41,8 +41,11 @@ export function auditLogger(pool) {
             timestamp
           }
 
-          // In-memory ledger
+          // Bounded in-memory ledger (prevents unbounded heap growth under high POST throughput)
           memoryAuditLogs.unshift(auditRecord)
+          if (memoryAuditLogs.length > 2000) {
+            memoryAuditLogs.length = 2000
+          }
 
           // If a PostgreSQL pool is active, connected, and not running in synthetic test mock
           if (

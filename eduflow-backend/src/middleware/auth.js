@@ -1,13 +1,35 @@
 import jwt from 'jsonwebtoken'
+import crypto from 'node:crypto'
+import { institutionContext } from '../db/pool.js'
 
 export const JWT_SECRET = process.env.JWT_SECRET || 'eduflow-secure-secret-key-123'
+
+const revokedTokenHashes = new Set()
+
+function hashToken(token) {
+  return crypto.createHash('sha256').update(String(token || '')).digest('hex')
+}
+
+export function revokeAccessToken(token) {
+  if (!token) return
+  if (revokedTokenHashes.size >= 10000) revokedTokenHashes.clear()
+  revokedTokenHashes.add(hashToken(token))
+}
+
+export function isAccessTokenRevoked(token) {
+  return revokedTokenHashes.has(hashToken(token))
+}
+
+export function clearRevokedTokens() {
+  revokedTokenHashes.clear()
+}
 
 /**
  * Continuous Zero-Trust Authentication Evaluator.
  * Inspects continuous session state, IP bounding, and fingerprint consistency.
  */
 export function verifyZeroTrustContext(req, decoded) {
-  const clientIp = req.ip || req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '127.0.0.1'
+  const clientIp = req.ip || req.socket?.remoteAddress || '127.0.0.1'
   const clientFingerprint = req.headers['x-client-fingerprint']
   const isSuspicious = req.headers['x-suspicious-client'] === 'true' || 
                        req.headers['x-zero-trust-anomaly'] === 'true' ||
@@ -34,15 +56,22 @@ export function verifyZeroTrustContext(req, decoded) {
 }
 
 export function authMiddleware(req, res, next) {
-  // Demo lockdown emergency secret bypass: allows admin tools & reset with ?secret=eduflow2026
-  if (req.query?.secret === 'eduflow2026' || req.body?.secret === 'eduflow2026' || req.headers['x-admin-secret'] === 'eduflow2026') {
+  const isProduction = process.env.NODE_ENV === 'production'
+  const allowDemoBypass = !isProduction && process.env.ALLOW_DEMO_AUTH_BYPASS === 'true'
+  const allowTestSecretBypass = !isProduction && (process.env.NODE_ENV === 'test' || process.env.ALLOW_DEMO_AUTH_BYPASS === 'true')
+
+  // Emergency test-only reset bypass (disabled in production unless explicit ADMIN_SEED_SECRET matches non-default env)
+  const providedSecret = req.query?.secret || req.body?.secret || req.headers['x-admin-secret']
+  if (allowTestSecretBypass && providedSecret === 'eduflow2026') {
     req.user = { id: 1, role: 'admin', username: 'admin', institutionId: 1, email: 'admin@demo.edu' }
+    institutionContext.enterWith({ institutionId: 1, bypassRls: false })
     return next()
   }
 
-  // Seamless Demo Mode evaluator access: allows reviewer/demo inspection without hard session drops
-  if (req.headers['x-demo-mode'] === 'true' || req.query?.demo === 'true') {
+  // Demo Mode access strictly requires opt-in ALLOW_DEMO_AUTH_BYPASS=true (never enabled by default or in production)
+  if (allowDemoBypass && (req.headers['x-demo-mode'] === 'true' || req.query?.demo === 'true')) {
     req.user = { id: 1, role: 'admin', username: 'admin', institutionId: 1, email: 'admin@demo.edu', isDemo: true }
+    institutionContext.enterWith({ institutionId: 1, bypassRls: false })
     return next()
   }
 
@@ -51,27 +80,21 @@ export function authMiddleware(req, res, next) {
     return res.status(401).json({ error: 'Missing or invalid authorization header' })
   }
 
-  const token = authHeader.slice(7)
-  
-  const currentSecret = process.env.JWT_SECRET || JWT_SECRET || 'eduflow-secure-secret-key-123'
+  const token = authHeader.slice(7).trim()
+  if (!token || isAccessTokenRevoked(token)) {
+    return res.status(401).json({ error: 'Token revoked or invalid', code: 'TOKEN_REVOKED' })
+  }
+
+  const currentSecret = process.env.JWT_SECRET || JWT_SECRET
   let decoded
   try {
     decoded = jwt.verify(token, currentSecret)
   } catch (error) {
-    if (currentSecret !== 'eduflow-secure-secret-key-123') {
-      try {
-        decoded = jwt.verify(token, 'eduflow-secure-secret-key-123')
-      } catch {
-        // Preserve primary error
-      }
+    console.log('[AuthMiddleware] JWT Verification Error:', error.name, error.message)
+    if (error.name === 'TokenExpiredError') {
+      return res.status(401).json({ error: 'Token expired', code: 'TOKEN_EXPIRED' })
     }
-    if (!decoded) {
-      console.log('[AuthMiddleware] JWT Verification Error:', error.name, error.message)
-      if (error.name === 'TokenExpiredError') {
-        return res.status(401).json({ error: 'Token expired', code: 'TOKEN_EXPIRED' })
-      }
-      return res.status(401).json({ error: 'Invalid token' })
-    }
+    return res.status(401).json({ error: 'Invalid token' })
   }
 
   // Continuous Zero-Trust Security Check
@@ -83,6 +106,12 @@ export function authMiddleware(req, res, next) {
   }
 
   req.user = decoded
+  const isSuperadminAll = decoded.role === 'superadmin' &&
+    (String(decoded.institutionId || decoded.institution_id).toUpperCase() === 'ALL')
+  const verifiedInst = isSuperadminAll
+    ? 'ALL'
+    : (decoded.institutionId || decoded.institution_id || 1)
+  institutionContext.enterWith({ institutionId: verifiedInst, bypassRls: Boolean(isSuperadminAll) })
   next()
 }
 

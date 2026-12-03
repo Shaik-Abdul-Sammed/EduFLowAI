@@ -3,6 +3,14 @@ import pino from 'pino'
 export const pinoInstance = pino({
   level: process.env.LOG_LEVEL || (process.env.NODE_ENV === 'test' ? 'silent' : 'info'),
   timestamp: pino.stdTimeFunctions.isoTime,
+  redact: {
+    paths: [
+      'password', 'token', 'accessToken', 'refreshToken', 'authorization', 'secret', 'apiKey',
+      '*.password', '*.token', '*.authorization', '*.secret', '*.apiKey',
+      'req.headers.authorization', 'req.headers.cookie', 'req.headers["x-admin-secret"]',
+    ],
+    censor: '[REDACTED]',
+  },
 })
 
 export const logger = pinoInstance
