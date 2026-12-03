@@ -1,6 +1,6 @@
 CREATE TABLE IF NOT EXISTS onboarding_progress (
   id SERIAL PRIMARY KEY,
-  institution_id INTEGER REFERENCES institutions(id) UNIQUE,
+  institution_id UUID REFERENCES institutions(id) UNIQUE,
   current_step INTEGER DEFAULT 1,
   profile_data JSONB DEFAULT '{}'::jsonb,
   departments_data JSONB DEFAULT '[]'::jsonb,
@@ -15,8 +15,8 @@ CREATE TABLE IF NOT EXISTS onboarding_progress (
 
 CREATE TABLE IF NOT EXISTS legal_acceptances (
   id SERIAL PRIMARY KEY,
-  user_id INTEGER REFERENCES users(id),
-  institution_id INTEGER REFERENCES institutions(id),
+  user_id UUID REFERENCES users(id),
+  institution_id UUID REFERENCES institutions(id),
   document_type VARCHAR(50) NOT NULL,
   version VARCHAR(20) DEFAULT '1.0',
   ip_address VARCHAR(50),

@@ -3,7 +3,7 @@
 
 CREATE TABLE IF NOT EXISTS nirf_scores (
   id SERIAL PRIMARY KEY,
-  institution_id INTEGER REFERENCES institutions(id),
+  institution_id UUID REFERENCES institutions(id),
   nirf_category VARCHAR(50) DEFAULT 'Engineering',
   academic_year VARCHAR(20) DEFAULT '2024-25',
   tlr_score NUMERIC(5,2) NOT NULL DEFAULT 0.00,
@@ -45,8 +45,8 @@ CREATE INDEX IF NOT EXISTS idx_nirf_peers_type ON nirf_peer_institutions(institu
 
 CREATE TABLE IF NOT EXISTS nirf_benchmark_reports (
   id SERIAL PRIMARY KEY,
-  institution_id INTEGER REFERENCES institutions(id),
-  user_id INTEGER REFERENCES users(id),
+  institution_id UUID REFERENCES institutions(id),
+  user_id UUID REFERENCES users(id),
   category VARCHAR(50) DEFAULT 'Engineering',
   report_data JSONB NOT NULL DEFAULT '{}'::jsonb,
   peer_comparison JSONB NOT NULL DEFAULT '{}'::jsonb,
@@ -59,8 +59,8 @@ CREATE INDEX IF NOT EXISTS idx_nirf_benchmark_inst ON nirf_benchmark_reports(ins
 
 CREATE TABLE IF NOT EXISTS nirf_improvement_plans (
   id SERIAL PRIMARY KEY,
-  institution_id INTEGER REFERENCES institutions(id),
-  user_id INTEGER REFERENCES users(id),
+  institution_id UUID REFERENCES institutions(id),
+  user_id UUID REFERENCES users(id),
   current_score NUMERIC(5,2) NOT NULL,
   target_score NUMERIC(5,2) NOT NULL,
   target_rank INTEGER NOT NULL,

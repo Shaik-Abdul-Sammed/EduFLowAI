@@ -1,0 +1,47 @@
+{
+  "phase": 18,
+  "baseline_branch": "research/phase17-production-validation",
+  "baseline_commit": "27dbfec",
+  "target_branch": "research/phase18-external-generalization",
+  "verified_paper_sha256_match": "7e2fec98d30111defbde31167daa9d0d57387822ae5bb883d142256569311e98",
+  "host_runtime": {
+    "node": "v22.23.4",
+    "python": "3.10.12",
+    "postgresql_installed": "14.24 (PostgreSQL 16 not available in Ubuntu Jammy repos; pgvector not available in Ubuntu Jammy repos)",
+    "redis_userspace": "Redis server 6.0.16 + redis-cli 6.0.16 (extracted in /tmp/redis_root)",
+    "tectonic": "0.15.0"
+  },
+  "phase17_verified_metrics": {
+    "security_audit_test": "1/1 test suite PASS (phase17SecurityAudit.test.js)",
+    "pg14_validation_checks": "8/8 checks PASS against PostgreSQL 14.24 on 127.0.0.1:55432",
+    "rag_synthetic_corpus_size": 120,
+    "rag_synthetic_in_corpus_queries": 108,
+    "rag_recall_at_1": {
+      "tfidf": 46.3,
+      "bm25": 50.9,
+      "lexical_hash_1536": 25.0,
+      "dense_minilm_384": 67.6,
+      "hybrid_dense_lex_no_auth": 75.0,
+      "version_aware_hybrid": 93.5,
+      "version_aware_hybrid_plus_cross_encoder": 94.4
+    },
+    "classifier_synthetic_n": 210,
+    "classifier_accuracy": {
+      "intent_classifier_plus_autocorrect": 83.8,
+      "tfidf_char_logreg": 71.0,
+      "minilm_proto_zeroshot": 70.5
+    },
+    "scalability_memory_rag_off_c250_rps": 100.6,
+    "scalability_memory_rag_warm_c50_rps": 159.9,
+    "scalability_memory_rag_warm_c1000_err_pct": 33.0,
+    "scalability_pg14_c250_rps": 88.6
+  },
+  "phase17_forensic_limitations": [
+    "All Phase 17 RAG, classifier, and analytics evaluations used 100% synthetic corpora rather than external public benchmarks.",
+    "Phase 17 classifier evaluation lacked an explicit Validation split and used a single random seed (20261201); 1 cross-class near-duplicate (similarity 0.729) detected between student-success and finance Telugu queries.",
+    "eduflow-backend/src/db/migrations/007..034 use INTEGER institutions.id whereas sql/schema.sql uses UUID institutions.id, causing forward migrations to fail if run unguarded; scripts/migrate-and-seed.sh masks failures with '|| echo'.",
+    "scripts/pg_benchmark.mjs uses CREATE TEMP TABLE across a pg Pool, risking session-mismatch errors across pooled connections.",
+    "Access token revocation (src/middleware/auth.js) and express-rate-limit (src/middleware/productionHardening.js) are single-process in-memory stores with no Redis cluster synchronization.",
+    "PostgreSQL 16 and pgvector are absent from host Ubuntu Jammy apt repositories; Phase 18 runs verified against PostgreSQL 14.24 with pg_trgm + pgcrypto."
+  ]
+}

@@ -19,7 +19,7 @@ CREATE INDEX IF NOT EXISTS holidays_date_idx ON holidays(date);
 
 CREATE TABLE IF NOT EXISTS academic_calendars (
   id SERIAL PRIMARY KEY,
-  institution_id INTEGER REFERENCES institutions(id),
+  institution_id UUID REFERENCES institutions(id),
   academic_year VARCHAR(50) NOT NULL, -- e.g. '2026-2027'
   semester_type VARCHAR(20) NOT NULL, -- 'ODD', 'EVEN', 'FULL_YEAR'
   start_date DATE NOT NULL,
@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS academic_calendars (
   total_working_days INTEGER DEFAULT 90,
   total_holidays INTEGER DEFAULT 15,
   status VARCHAR(30) DEFAULT 'DRAFT', -- 'DRAFT', 'APPROVED', 'PUBLISHED', 'ARCHIVED'
-  approved_by INTEGER REFERENCES users(id),
+  approved_by UUID REFERENCES users(id),
   approved_at TIMESTAMP,
   created_at TIMESTAMP DEFAULT NOW(),
   updated_at TIMESTAMP DEFAULT NOW()
@@ -36,7 +36,7 @@ CREATE TABLE IF NOT EXISTS academic_calendars (
 CREATE TABLE IF NOT EXISTS calendar_events (
   id SERIAL PRIMARY KEY,
   calendar_id INTEGER REFERENCES academic_calendars(id) ON DELETE CASCADE,
-  institution_id INTEGER REFERENCES institutions(id),
+  institution_id UUID REFERENCES institutions(id),
   event_type VARCHAR(50) NOT NULL, -- 'SEMESTER_START', 'MID_EXAM', 'LAB_EXAM', 'END_EXAM', 'VACATION', 'SPORTS', 'FEST'
   name VARCHAR(255) NOT NULL,
   start_date DATE NOT NULL,
@@ -55,7 +55,7 @@ CREATE TABLE IF NOT EXISTS calendar_adjustments (
   new_start_date DATE,
   new_end_date DATE,
   reason TEXT NOT NULL,
-  adjusted_by INTEGER REFERENCES users(id),
+  adjusted_by UUID REFERENCES users(id),
   adjusted_at TIMESTAMP DEFAULT NOW(),
   created_at TIMESTAMP DEFAULT NOW()
 );

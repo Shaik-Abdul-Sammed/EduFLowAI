@@ -1,7 +1,7 @@
 -- 025_sso_configs.sql: Single Sign-On and Institutional LDAP Configuration
 CREATE TABLE IF NOT EXISTS sso_configs (
   id SERIAL PRIMARY KEY,
-  institution_id INTEGER NOT NULL REFERENCES institutions(id) ON DELETE CASCADE,
+  institution_id UUID NOT NULL REFERENCES institutions(id) ON DELETE CASCADE,
   provider_type VARCHAR(20) NOT NULL CHECK (provider_type IN ('SAML', 'OIDC', 'LDAP')),
   display_name VARCHAR(100) NOT NULL,
   config JSONB NOT NULL DEFAULT '{}'::jsonb,
@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS sso_configs (
 
 CREATE TABLE IF NOT EXISTS sso_login_logs (
   id SERIAL PRIMARY KEY,
-  institution_id INTEGER NOT NULL,
+  institution_id UUID NOT NULL,
   user_id INTEGER,
   provider_type VARCHAR(20) NOT NULL,
   external_id VARCHAR(255),

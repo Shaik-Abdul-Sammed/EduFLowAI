@@ -3,7 +3,7 @@
 
 CREATE TABLE IF NOT EXISTS demo_students (
   id SERIAL PRIMARY KEY,
-  institution_id INTEGER REFERENCES institutions(id),
+  institution_id UUID REFERENCES institutions(id),
   roll_number VARCHAR(30) UNIQUE NOT NULL,
   full_name VARCHAR(200) NOT NULL,
   email VARCHAR(200),
@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS demo_students (
 
 CREATE TABLE IF NOT EXISTS demo_faculty (
   id SERIAL PRIMARY KEY,
-  institution_id INTEGER REFERENCES institutions(id),
+  institution_id UUID REFERENCES institutions(id),
   employee_id VARCHAR(30) UNIQUE NOT NULL,
   full_name VARCHAR(200) NOT NULL,
   designation VARCHAR(100),
@@ -43,7 +43,7 @@ CREATE TABLE IF NOT EXISTS demo_faculty (
 
 CREATE TABLE IF NOT EXISTS demo_courses (
   id SERIAL PRIMARY KEY,
-  institution_id INTEGER REFERENCES institutions(id),
+  institution_id UUID REFERENCES institutions(id),
   program_name VARCHAR(150) NOT NULL,
   program_level VARCHAR(20),
   department VARCHAR(100),
@@ -58,7 +58,7 @@ CREATE TABLE IF NOT EXISTS demo_courses (
 
 CREATE TABLE IF NOT EXISTS demo_placements (
   id SERIAL PRIMARY KEY,
-  institution_id INTEGER REFERENCES institutions(id),
+  institution_id UUID REFERENCES institutions(id),
   student_id INTEGER REFERENCES demo_students(id),
   company_name VARCHAR(200),
   package_lpa DECIMAL(6,2),
@@ -69,7 +69,7 @@ CREATE TABLE IF NOT EXISTS demo_placements (
 
 CREATE TABLE IF NOT EXISTS demo_research (
   id SERIAL PRIMARY KEY,
-  institution_id INTEGER REFERENCES institutions(id),
+  institution_id UUID REFERENCES institutions(id),
   faculty_id INTEGER REFERENCES demo_faculty(id),
   title VARCHAR(500),
   journal_name VARCHAR(300),
@@ -84,7 +84,7 @@ CREATE TABLE IF NOT EXISTS demo_research (
 
 CREATE TABLE IF NOT EXISTS demo_infrastructure (
   id SERIAL PRIMARY KEY,
-  institution_id INTEGER REFERENCES institutions(id),
+  institution_id UUID REFERENCES institutions(id),
   name VARCHAR(200) NOT NULL,
   type VARCHAR(50),
   count INTEGER,

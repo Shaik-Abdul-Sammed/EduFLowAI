@@ -1,0 +1,6 @@
+check,status,measured_value,notes
+"path_a_empty_db","PASS","37 migrations / 101 tables","Strict psql -v ON_ERROR_STOP=1 from empty PostgreSQL 14.24"
+"path_b_phase16_upgrade","PASS","37 migrations recorded","Forward upgrade from Phase 16 state with zero masked errors"
+"path_c_phase17_idempotent","PASS","37 migrations idempotent","Forward upgrade from Phase 17 + second re-run pass"
+"eduflow_app_rollback_rls","PASS","persisted_after_rollback=0","Transaction ROLLBACK under least-privilege eduflow_app + RLS"
+"pg_benchmark_pooled_20","PASS","500 inserts @ 463.3/s; 100 reads @ 350.5/s","Fixed CREATE TEMP TABLE across pg Pool with UNLOGGED table"

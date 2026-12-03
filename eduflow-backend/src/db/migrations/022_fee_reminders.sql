@@ -1,7 +1,7 @@
 -- Migration 022: Automated Fee Reminders and Collections System
 CREATE TABLE IF NOT EXISTS fee_reminder_log (
     id SERIAL PRIMARY KEY,
-    institution_id INTEGER DEFAULT 1,
+    institution_id UUID DEFAULT '00000000-0000-4000-8000-000000000001'::uuid,
     invoice_id INTEGER NOT NULL,
     student_name VARCHAR(255),
     student_email VARCHAR(255),
@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS fee_reminder_log (
 
 CREATE TABLE IF NOT EXISTS fee_reminder_settings (
     id SERIAL PRIMARY KEY,
-    institution_id INTEGER UNIQUE DEFAULT 1,
+    institution_id UUID UNIQUE DEFAULT '00000000-0000-4000-8000-000000000001'::uuid,
     cadence_days JSONB DEFAULT '[1, 7, 15, 30, 45, 60]',
     channels JSONB DEFAULT '{"email": true, "whatsapp": true, "sms": false}',
     custom_templates JSONB,

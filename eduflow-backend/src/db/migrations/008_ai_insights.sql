@@ -3,12 +3,12 @@
 
 CREATE TABLE IF NOT EXISTS naac_report_analyses (
   id SERIAL PRIMARY KEY,
-  institution_id INTEGER REFERENCES institutions(id),
+  institution_id UUID REFERENCES institutions(id),
   report_id INTEGER,
   report_type VARCHAR(50),
   criterion_number INTEGER,
   analysis_type VARCHAR(50),
-  user_id INTEGER REFERENCES users(id),
+  user_id UUID REFERENCES users(id),
   input_summary TEXT,
   analysis_output JSONB,
   model_used VARCHAR(50),
@@ -22,8 +22,8 @@ CREATE INDEX IF NOT EXISTS naac_report_analyses_type_idx ON naac_report_analyses
 
 CREATE TABLE IF NOT EXISTS naac_visit_predictions (
   id SERIAL PRIMARY KEY,
-  institution_id INTEGER REFERENCES institutions(id),
-  user_id INTEGER REFERENCES users(id),
+  institution_id UUID REFERENCES institutions(id),
+  user_id UUID REFERENCES users(id),
   predicted_visit_score DECIMAL(4,2),
   predicted_grade VARCHAR(10),
   predicted_cgpa DECIMAL(4,2),
@@ -40,8 +40,8 @@ CREATE INDEX IF NOT EXISTS naac_visit_predictions_inst_idx ON naac_visit_predict
 
 CREATE TABLE IF NOT EXISTS naac_improvement_plans (
   id SERIAL PRIMARY KEY,
-  institution_id INTEGER REFERENCES institutions(id),
-  user_id INTEGER REFERENCES users(id),
+  institution_id UUID REFERENCES institutions(id),
+  user_id UUID REFERENCES users(id),
   current_grade VARCHAR(10),
   current_cgpa DECIMAL(4,2),
   target_grade VARCHAR(10),

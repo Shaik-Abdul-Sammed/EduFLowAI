@@ -1,0 +1,72 @@
+{
+  "phase": 18,
+  "title": "EduFlowAI Phase 18 Reproducibility Manifest",
+  "git_branch": "research/phase18-external-generalization",
+  "baseline_commit": "27dbfec",
+  "hardware_and_software": {
+    "os": "Linux Ubuntu 22.04 (Jammy)",
+    "cpu_device": "CPU-only execution (torch.cuda.is_available() == False, 2 PyTorch threads)",
+    "node": "v22.23.4",
+    "python": "3.10.12",
+    "postgresql": "14.24 (PostgreSQL 16 and pgvector unavailable in Ubuntu Jammy repositories)",
+    "redis": "Redis server v=6.0.16 (userspace extraction in /tmp/redis_root with lua-cjson)",
+    "latex": "tectonic 0.15.0"
+  },
+  "experiments": [
+    {
+      "id": "exp_oulad",
+      "script": "research/phase18/eval_phase18_oulad.py",
+      "dataset": "OULAD (DOI: 10.6084/m9.figshare.5081998, CC BY 4.0)",
+      "split": "Chronological 2013B/J train (13,529) -> 2014B/J test (17,102); 1,801 overlapping student_ids removed",
+      "outputs": ["Phase18_OULAD_Results.csv", "Phase18_OULAD_SubgroupAudit.csv"]
+    },
+    {
+      "id": "exp_sciq_rag",
+      "script": "research/phase18/eval_phase18_sciq_rag.py",
+      "dataset": "allenai/sciq (CC-BY-NC-3.0)",
+      "split": "Official validation (300 subset for alpha=0.65 tuning) -> Official test non-empty support (884 docs / 884 queries)",
+      "outputs": ["Phase18_SciQ_RAG_Results.csv", "Phase18_SciQ_PerQuery.json"]
+    },
+    {
+      "id": "exp_massive_clf",
+      "script": "research/phase18/eval_phase18_massive_clf.py",
+      "dataset": "AmazonScience/massive v1.1 (CC BY 4.0)",
+      "split": "Official train/dev/test across en-US (2,953 test), te-IN (2,887 test), hi-IN (2,841 test), 60 intents, exact train-test dups removed",
+      "outputs": ["Phase18_MASSIVE_Results.csv", "Phase18_MASSIVE_PerQuery.json"]
+    },
+    {
+      "id": "exp_inst_rag",
+      "script": "research/phase18/eval_phase18_institutional_rag.py",
+      "dataset": "Synthetic Institutional Policy Corpus (seed 20261203)",
+      "split": "200 docs (canonical active, superseded 2021, revoked 2022, poisoned, distractors); 128 in-corpus test + 24 RBAC/tenant + 20 OOD",
+      "outputs": ["Phase18_InstRAG_Results.csv", "Phase18_InstRAG_PerQuery.json"]
+    },
+    {
+      "id": "exp_inst_clf",
+      "script": "research/phase18/eval_phase18_institutional_clf.py",
+      "dataset": "Synthetic Unseen-Paraphrase Multilingual Institutional Corpus (seeds 20261201, 20261202, 20261203)",
+      "split": "Disjoint phrase templates: 176 train / 72 val / 120 test across 6 classes",
+      "outputs": ["Phase18_InstCLF_PerSeed.csv", "Phase18_InstCLF_Summary.csv", "Phase18_InstCLF_PerClass.csv", "Phase18_InstCLF_PerQuery.json"]
+    },
+    {
+      "id": "exp_pg14_migrations",
+      "script": "research/phase18/verify_pg14_migrations.sh",
+      "outputs": ["Phase18_PG14_Migration_Audit.csv"]
+    },
+    {
+      "id": "exp_redis_security_cluster",
+      "script": "research/phase18/test_phase18_distributed_security.mjs",
+      "outputs": ["Phase18_Distributed_Security_Results.csv"]
+    },
+    {
+      "id": "exp_scalability",
+      "script": "research/phase18/eval_phase18_scalability.mjs",
+      "outputs": ["Phase18_Scalability_Results.csv"]
+    },
+    {
+      "id": "exp_statistics",
+      "script": "research/phase18/eval_phase18_stats_and_ablations.py",
+      "outputs": ["Phase18_Statistical_Tests.csv"]
+    }
+  ]
+}

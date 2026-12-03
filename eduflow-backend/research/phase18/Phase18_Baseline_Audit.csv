@@ -1,0 +1,9 @@
+component,phase17_status,phase17_metric_or_finding,reproducibility_check,phase18_remediation_plan
+git_baseline,PASS,branch=research/phase17-production-validation commit=27dbfec,verified,branched research/phase18-external-generalization from 27dbfec
+paper_sha256,PASS,7e2fec98d30111defbde31167daa9d0d57387822ae5bb883d142256569311e98,verified,expand 6p paper to 7-9p synchronized canonical IEEEtran manuscript
+pg14_rls_isolation,PASS,8/8 checks pass on PostgreSQL 14.24,reproduced on 127.0.0.1:55432,fix schema UUID/INTEGER drift + migrate-and-seed fail-fast + pg_benchmark pooling bug
+rag_benchmark,PARTIAL,version-aware-hybrid 93.5% R@1 (N=108 synthetic),verified Wilson CIs from Phase17_RAG_PerQuery.json,evaluate on public allenai/sciq test + expanded multi-seed institutional corpus
+classifier_benchmark,PARTIAL,IntentClassifier 83.8% vs ML 71.0% (N=210 single seed),verified 0 exact dups & 1 near-dup 0.729,add public AmazonScience/massive en-US/te-IN/hi-IN + Train/Val/Test + Brier/ECE
+student_risk_analytics,GAP,0 public student datasets evaluated in Phase 17,identified gap,evaluate chronological presentation split on OULAD (32593 students)
+distributed_security,GAP,in-memory token revocation + rate-limiter only,verified in auth.js and productionHardening.js,implement Redis 6.0.16 RedisSecurityStore + fail-closed + multi-process HTTP cluster tests
+scalability_c1000,PARTIAL,33% error rate at C=1000 (memory warm) / 93.5% (rag off),verified in Phase17_Scalability_Results.csv,profile bottleneck & optimize caching/backpressure across C=1..1000

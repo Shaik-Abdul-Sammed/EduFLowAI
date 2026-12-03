@@ -3,8 +3,8 @@
 
 CREATE TABLE IF NOT EXISTS ai_insight_runs (
   id SERIAL PRIMARY KEY,
-  institution_id INTEGER REFERENCES institutions(id),
-  user_id INTEGER REFERENCES users(id),
+  institution_id UUID REFERENCES institutions(id),
+  user_id UUID REFERENCES users(id),
   officer_domain VARCHAR(50) NOT NULL,
   insight_type VARCHAR(50) NOT NULL,
   input_text TEXT,
@@ -23,7 +23,7 @@ CREATE INDEX IF NOT EXISTS idx_ai_insight_runs_type ON ai_insight_runs(insight_t
 
 CREATE TABLE IF NOT EXISTS ai_prediction_snapshots (
   id SERIAL PRIMARY KEY,
-  institution_id INTEGER REFERENCES institutions(id),
+  institution_id UUID REFERENCES institutions(id),
   officer_domain VARCHAR(50) NOT NULL,
   current_score NUMERIC(5,2),
   predicted_score NUMERIC(5,2),

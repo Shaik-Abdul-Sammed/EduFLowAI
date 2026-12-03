@@ -1,7 +1,7 @@
 -- Migration 021: WhatsApp-Based Faculty Attendance Tables
 CREATE TABLE IF NOT EXISTS whatsapp_staged_attendance (
     id SERIAL PRIMARY KEY,
-    institution_id INTEGER DEFAULT 1,
+    institution_id UUID DEFAULT '00000000-0000-4000-8000-000000000001'::uuid,
     faculty_id INTEGER,
     faculty_phone VARCHAR(50),
     course_code VARCHAR(50) NOT NULL,
@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS whatsapp_staged_attendance (
 
 CREATE TABLE IF NOT EXISTS whatsapp_message_log (
     id SERIAL PRIMARY KEY,
-    institution_id INTEGER DEFAULT 1,
+    institution_id UUID DEFAULT '00000000-0000-4000-8000-000000000001'::uuid,
     direction VARCHAR(20) NOT NULL, -- INBOUND, OUTBOUND
     from_number VARCHAR(50) NOT NULL,
     to_number VARCHAR(50) NOT NULL,

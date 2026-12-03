@@ -4,7 +4,7 @@
 
 CREATE TABLE IF NOT EXISTS network_zones (
     id SERIAL PRIMARY KEY,
-    institution_id INT DEFAULT 1,
+    institution_id UUID DEFAULT '00000000-0000-4000-8000-000000000001'::uuid,
     ap_bssid VARCHAR(64) NOT NULL UNIQUE,
     ip_subnet VARCHAR(64),
     zone_type VARCHAR(32) NOT NULL CHECK (zone_type IN ('CLASSROOM', 'DORM', 'LIBRARY', 'CAFETERIA')),
@@ -69,11 +69,11 @@ CREATE INDEX IF NOT EXISTS idx_presence_disputes_status ON presence_disputes(sta
 -- Seed initial campus Wi-Fi AP zones for demonstration & production testing
 INSERT INTO network_zones (institution_id, ap_bssid, ip_subnet, zone_type, room_name, building_name)
 VALUES
-    (1, '00:1A:2B:3C:4D:01', '10.20.101.0/24', 'CLASSROOM', 'Room 101', 'Academic Block A'),
-    (1, '00:1A:2B:3C:4D:02', '10.20.102.0/24', 'CLASSROOM', 'Room 102', 'Academic Block A'),
-    (1, '00:1A:2B:3C:4D:03', '10.20.103.0/24', 'CLASSROOM', 'CSE Lab 3', 'Turing Science Center'),
-    (1, '00:1A:2B:3C:4D:10', '10.30.201.0/24', 'DORM', 'Block D - Dorm 204', 'Aryabhata Boys Hostel'),
-    (1, '00:1A:2B:3C:4D:11', '10.30.202.0/24', 'DORM', 'Block G - Dorm 108', 'Gargi Girls Hostel'),
-    (1, '00:1A:2B:3C:4D:20', '10.40.101.0/24', 'LIBRARY', 'Central Reading Hall', 'Dr. Radhakrishnan Library'),
-    (1, '00:1A:2B:3C:4D:30', '10.50.101.0/24', 'CAFETERIA', 'Main Campus Diner', 'Student Amenities Hub')
+    ('00000000-0000-4000-8000-000000000001'::uuid, '00:1A:2B:3C:4D:01', '10.20.101.0/24', 'CLASSROOM', 'Room 101', 'Academic Block A'),
+    ('00000000-0000-4000-8000-000000000001'::uuid, '00:1A:2B:3C:4D:02', '10.20.102.0/24', 'CLASSROOM', 'Room 102', 'Academic Block A'),
+    ('00000000-0000-4000-8000-000000000001'::uuid, '00:1A:2B:3C:4D:03', '10.20.103.0/24', 'CLASSROOM', 'CSE Lab 3', 'Turing Science Center'),
+    ('00000000-0000-4000-8000-000000000001'::uuid, '00:1A:2B:3C:4D:10', '10.30.201.0/24', 'DORM', 'Block D - Dorm 204', 'Aryabhata Boys Hostel'),
+    ('00000000-0000-4000-8000-000000000001'::uuid, '00:1A:2B:3C:4D:11', '10.30.202.0/24', 'DORM', 'Block G - Dorm 108', 'Gargi Girls Hostel'),
+    ('00000000-0000-4000-8000-000000000001'::uuid, '00:1A:2B:3C:4D:20', '10.40.101.0/24', 'LIBRARY', 'Central Reading Hall', 'Dr. Radhakrishnan Library'),
+    ('00000000-0000-4000-8000-000000000001'::uuid, '00:1A:2B:3C:4D:30', '10.50.101.0/24', 'CAFETERIA', 'Main Campus Diner', 'Student Amenities Hub')
 ON CONFLICT (ap_bssid) DO NOTHING;

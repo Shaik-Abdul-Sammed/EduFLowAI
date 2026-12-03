@@ -2,14 +2,14 @@
 
 CREATE TABLE IF NOT EXISTS staff_activity_log (
   id SERIAL PRIMARY KEY,
-  institution_id INTEGER REFERENCES institutions(id),
-  staff_user_id INTEGER REFERENCES users(id),
+  institution_id UUID REFERENCES institutions(id),
+  staff_user_id UUID REFERENCES users(id),
   officer_key VARCHAR(50),
   action_type VARCHAR(50),
   prompt_text TEXT,
   output_summary TEXT,
   approval_status VARCHAR(20) DEFAULT 'PENDING' CHECK (approval_status IN ('PENDING', 'APPROVED', 'REJECTED', 'NOT_REQUIRED')),
-  approved_by INTEGER REFERENCES users(id),
+  approved_by UUID REFERENCES users(id),
   approved_at TIMESTAMP,
   rejection_reason TEXT,
   session_id UUID,

@@ -4,8 +4,8 @@
 -- 1. Grievance Redressal
 CREATE TABLE IF NOT EXISTS grievances (
     id SERIAL PRIMARY KEY,
-    institution_id INTEGER REFERENCES institutions(id) ON DELETE CASCADE,
-    student_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    institution_id UUID REFERENCES institutions(id) ON DELETE CASCADE,
+    student_id UUID REFERENCES users(id) ON DELETE SET NULL,
     student_name VARCHAR(150) NOT NULL,
     student_roll VARCHAR(50) NOT NULL,
     category VARCHAR(100) NOT NULL, -- Academic, Hostel, Mess, Infrastructure, Fee, Other
@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS grievances (
 -- 2. Library Management
 CREATE TABLE IF NOT EXISTS library_books (
     id SERIAL PRIMARY KEY,
-    institution_id INTEGER REFERENCES institutions(id) ON DELETE CASCADE,
+    institution_id UUID REFERENCES institutions(id) ON DELETE CASCADE,
     isbn VARCHAR(50) UNIQUE,
     title VARCHAR(255) NOT NULL,
     author VARCHAR(255) NOT NULL,
@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS library_books (
 
 CREATE TABLE IF NOT EXISTS book_issues (
     id SERIAL PRIMARY KEY,
-    institution_id INTEGER REFERENCES institutions(id) ON DELETE CASCADE,
+    institution_id UUID REFERENCES institutions(id) ON DELETE CASCADE,
     book_id INTEGER REFERENCES library_books(id) ON DELETE CASCADE,
     book_title VARCHAR(255) NOT NULL,
     student_roll VARCHAR(50) NOT NULL,
@@ -51,7 +51,7 @@ CREATE TABLE IF NOT EXISTS book_issues (
 -- 3. Hostel Allocations & Gate Logs
 CREATE TABLE IF NOT EXISTS hostel_allocations (
     id SERIAL PRIMARY KEY,
-    institution_id INTEGER REFERENCES institutions(id) ON DELETE CASCADE,
+    institution_id UUID REFERENCES institutions(id) ON DELETE CASCADE,
     hostel_name VARCHAR(100) NOT NULL,
     room_number VARCHAR(20) NOT NULL,
     student_roll VARCHAR(50) NOT NULL,
@@ -65,7 +65,7 @@ CREATE TABLE IF NOT EXISTS hostel_allocations (
 
 CREATE TABLE IF NOT EXISTS hostel_gate_logs (
     id SERIAL PRIMARY KEY,
-    institution_id INTEGER REFERENCES institutions(id) ON DELETE CASCADE,
+    institution_id UUID REFERENCES institutions(id) ON DELETE CASCADE,
     student_roll VARCHAR(50) NOT NULL,
     student_name VARCHAR(150) NOT NULL,
     direction VARCHAR(10) NOT NULL, -- IN, OUT
@@ -77,8 +77,8 @@ CREATE TABLE IF NOT EXISTS hostel_gate_logs (
 -- 4. Student Leave Requests
 CREATE TABLE IF NOT EXISTS leave_requests (
     id SERIAL PRIMARY KEY,
-    institution_id INTEGER REFERENCES institutions(id) ON DELETE CASCADE,
-    student_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    institution_id UUID REFERENCES institutions(id) ON DELETE CASCADE,
+    student_id UUID REFERENCES users(id) ON DELETE SET NULL,
     student_roll VARCHAR(50) NOT NULL,
     student_name VARCHAR(150) NOT NULL,
     department VARCHAR(100) NOT NULL,
@@ -96,7 +96,7 @@ CREATE TABLE IF NOT EXISTS leave_requests (
 -- 5. Budget Tracking & Expenses
 CREATE TABLE IF NOT EXISTS department_budgets (
     id SERIAL PRIMARY KEY,
-    institution_id INTEGER REFERENCES institutions(id) ON DELETE CASCADE,
+    institution_id UUID REFERENCES institutions(id) ON DELETE CASCADE,
     department VARCHAR(100) NOT NULL,
     category VARCHAR(100) NOT NULL, -- Lab Equipment, Maintenance, Research, Library, IT Infrastructure
     fiscal_year VARCHAR(20) NOT NULL,
@@ -122,8 +122,8 @@ CREATE TABLE IF NOT EXISTS budget_expenses (
 -- 6. Scholarship Management
 CREATE TABLE IF NOT EXISTS scholarship_applications (
     id SERIAL PRIMARY KEY,
-    institution_id INTEGER REFERENCES institutions(id) ON DELETE CASCADE,
-    student_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    institution_id UUID REFERENCES institutions(id) ON DELETE CASCADE,
+    student_id UUID REFERENCES users(id) ON DELETE SET NULL,
     student_roll VARCHAR(50) NOT NULL,
     student_name VARCHAR(150) NOT NULL,
     scholarship_name VARCHAR(255) NOT NULL,
@@ -160,7 +160,7 @@ CREATE TABLE IF NOT EXISTS admission_applications (
 -- 8. Placement Readiness & Drives
 CREATE TABLE IF NOT EXISTS placement_drives (
     id SERIAL PRIMARY KEY,
-    institution_id INTEGER REFERENCES institutions(id) ON DELETE CASCADE,
+    institution_id UUID REFERENCES institutions(id) ON DELETE CASCADE,
     company_name VARCHAR(255) NOT NULL,
     role_title VARCHAR(255) NOT NULL,
     ctc_lpa NUMERIC(5, 2) NOT NULL,
@@ -212,8 +212,8 @@ CREATE TABLE IF NOT EXISTS mock_test_submissions (
 -- 10. Faculty Appraisal
 CREATE TABLE IF NOT EXISTS faculty_appraisals (
     id SERIAL PRIMARY KEY,
-    institution_id INTEGER REFERENCES institutions(id) ON DELETE CASCADE,
-    faculty_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+    institution_id UUID REFERENCES institutions(id) ON DELETE CASCADE,
+    faculty_id UUID REFERENCES users(id) ON DELETE CASCADE,
     faculty_name VARCHAR(150) NOT NULL,
     department VARCHAR(100) NOT NULL,
     academic_year VARCHAR(20) NOT NULL,
@@ -230,8 +230,8 @@ CREATE TABLE IF NOT EXISTS faculty_appraisals (
 -- 11. Payroll & Payslips
 CREATE TABLE IF NOT EXISTS payslips (
     id SERIAL PRIMARY KEY,
-    institution_id INTEGER REFERENCES institutions(id) ON DELETE CASCADE,
-    faculty_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    institution_id UUID REFERENCES institutions(id) ON DELETE CASCADE,
+    faculty_id UUID REFERENCES users(id) ON DELETE SET NULL,
     faculty_name VARCHAR(150) NOT NULL,
     designation VARCHAR(100) NOT NULL,
     month VARCHAR(20) NOT NULL,
@@ -251,7 +251,7 @@ CREATE TABLE IF NOT EXISTS payslips (
 -- 12. Online Exam & Proctoring
 CREATE TABLE IF NOT EXISTS online_exams (
     id SERIAL PRIMARY KEY,
-    institution_id INTEGER REFERENCES institutions(id) ON DELETE CASCADE,
+    institution_id UUID REFERENCES institutions(id) ON DELETE CASCADE,
     title VARCHAR(255) NOT NULL,
     course_code VARCHAR(50) NOT NULL,
     duration_mins INTEGER DEFAULT 45,

@@ -1,0 +1,48 @@
+{
+  "generated_at": "2026-12-03T10:10:00+05:30",
+  "policy": "Zero fabricated datasets; all external benchmarks use open-source/publicly licensed academic datasets with explicit split hygiene and leakage checks.",
+  "datasets": [
+    {
+      "name": "OULAD (Open University Learning Analytics Dataset)",
+      "source_url": "https://analyse.kmi.open.ac.uk/open_dataset (archive: https://ndownloader.figshare.com/files/8606371, DOI: 10.6084/m9.figshare.5081998)",
+      "license": "CC BY 4.0",
+      "task": "Early Student At-Risk Prediction (Withdrawn/Fail vs Pass/Distinction) & Institutional Demographic Calibration Audit",
+      "raw_records": {
+        "studentInfo_enrollments": 32593,
+        "unique_students": 28785,
+        "studentVle_clicks": 10655280,
+        "studentAssessment_submissions": 173912
+      },
+      "split_rule": "Strict chronological presentation split: Train/Val = 2013B + 2013J cohorts; Test = 2014B + 2014J cohorts with ALL students whose id_student appeared in 2013 excluded from 2014 Test set (zero student-identity leakage).",
+      "preprocessing_and_leakage_notes": "All clickstream (studentVle) and assignment score/submission features (studentAssessment joined with assessments.date) are truncated strictly at observation cutoff day t <= {28, 56, full-term}. Demographic features (gender, region, highest_education, imd_band, age_band, disability) are audited separately rather than baked into unverified proxies; post-outcome columns (date_unregistration, final_result) are strictly excluded from features."
+    },
+    {
+      "name": "allenai/sciq",
+      "source_url": "https://huggingface.co/datasets/allenai/sciq",
+      "license": "CC-BY-NC-3.0",
+      "task": "External Domain Question-to-Supporting-Passage Retrieval Benchmark",
+      "raw_records": {
+        "train": 11679,
+        "validation": 1000,
+        "test": 1000,
+        "test_with_nonempty_support": 884
+      },
+      "split_rule": "Official HuggingFace dataset splits used untouched; retrieval benchmark evaluates the official held-out test queries with non-empty support passages (N=884) against deduplicated support passages corpus (and scaled distractor pool).",
+      "preprocessing_and_leakage_notes": "Exact-duplicate passages collapsed cleanly with stable doc_id tracking; zero training on test questions; near-duplicate overlap between validation/test questions verified via character/word Jaccard."
+    },
+    {
+      "name": "AmazonScience/massive (v1.1)",
+      "source_url": "https://huggingface.co/datasets/AmazonScience/massive (tarball: https://amazon-massive-nlu-dataset.s3.amazonaws.com/amazon-massive-dataset-1.1.tar.gz)",
+      "license": "CC BY 4.0",
+      "task": "Large-Scale Multilingual & Non-Latin Script Intent Classification (English en-US, Telugu te-IN, Hindi hi-IN across 60 intents)",
+      "raw_records": {
+        "train_per_lang": 11514,
+        "dev_per_lang": 2033,
+        "test_per_lang": 2974,
+        "classes": 60
+      },
+      "split_rule": "Official MASSIVE v1.1 train / dev (validation) / test partitions used verbatim per language and merged multilingual evaluation.",
+      "preprocessing_and_leakage_notes": "Evaluated per-language (en-US, te-IN, hi-IN) and joint multilingual without any manual keyword hardcoding on test utterances; cross-split exact duplicates audited and removed before fitting models."
+    }
+  ]
+}

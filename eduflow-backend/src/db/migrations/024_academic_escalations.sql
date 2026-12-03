@@ -2,15 +2,15 @@
 
 CREATE TABLE IF NOT EXISTS academic_escalations (
   id SERIAL PRIMARY KEY,
-  institution_id INTEGER REFERENCES institutions(id),
+  institution_id UUID REFERENCES institutions(id),
   invoice_id INTEGER REFERENCES invoices(id),
   student_id INTEGER,
-  raised_by INTEGER REFERENCES users(id),
+  raised_by UUID REFERENCES users(id),
   raised_at TIMESTAMP DEFAULT NOW(),
   action_requested VARCHAR(50),
   reason TEXT,
   status VARCHAR(20) DEFAULT 'PENDING',
-  approved_by INTEGER REFERENCES users(id),
+  approved_by UUID REFERENCES users(id),
   approved_at TIMESTAMP,
   rejection_reason TEXT,
   effective_from DATE,

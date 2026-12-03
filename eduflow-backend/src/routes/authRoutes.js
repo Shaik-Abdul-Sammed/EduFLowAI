@@ -201,7 +201,7 @@ export function createAuthRouter() {
     try {
       const authHeader = req.headers.authorization || ''
       if (authHeader.startsWith('Bearer ')) {
-        revokeAccessToken(authHeader.slice(7).trim())
+        await revokeAccessToken(authHeader.slice(7).trim())
       }
       const { refreshToken } = req.body || {}
       if (refreshToken) {

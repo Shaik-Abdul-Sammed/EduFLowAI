@@ -5,8 +5,8 @@ CREATE TABLE IF NOT EXISTS monitoring_events (
   message TEXT NOT NULL,
   stack TEXT,
   context JSONB DEFAULT '{}'::jsonb,
-  user_id INTEGER REFERENCES users(id),
-  institution_id INTEGER REFERENCES institutions(id),
+  user_id UUID REFERENCES users(id),
+  institution_id UUID REFERENCES institutions(id),
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 

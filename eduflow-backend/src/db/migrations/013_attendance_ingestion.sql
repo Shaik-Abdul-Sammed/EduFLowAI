@@ -2,7 +2,7 @@
 
 CREATE TABLE IF NOT EXISTS attendance_sources (
   id SERIAL PRIMARY KEY,
-  institution_id INTEGER REFERENCES institutions(id),
+  institution_id UUID REFERENCES institutions(id),
   source_type VARCHAR(50) NOT NULL, -- 'CSV', 'BIOMETRIC', 'MYSQL', 'POSTGRES', 'ORACLE', 'FEDENA', 'CAMPUS365', 'CLASSPRO', 'GOOGLE_SHEET'
   name VARCHAR(200) NOT NULL,
   connection_config JSONB DEFAULT '{}'::jsonb,
@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS attendance_sources (
 
 CREATE TABLE IF NOT EXISTS attendance_records (
   id SERIAL PRIMARY KEY,
-  institution_id INTEGER REFERENCES institutions(id),
+  institution_id UUID REFERENCES institutions(id),
   source_id INTEGER REFERENCES attendance_sources(id) ON DELETE SET NULL,
   student_id INTEGER,
   student_external_id VARCHAR(100),
@@ -34,7 +34,7 @@ CREATE INDEX IF NOT EXISTS attendance_records_student_idx ON attendance_records(
 
 CREATE TABLE IF NOT EXISTS attendance_sync_logs (
   id SERIAL PRIMARY KEY,
-  institution_id INTEGER REFERENCES institutions(id),
+  institution_id UUID REFERENCES institutions(id),
   source_id INTEGER REFERENCES attendance_sources(id) ON DELETE CASCADE,
   records_imported INTEGER DEFAULT 0,
   records_failed INTEGER DEFAULT 0,
@@ -45,7 +45,7 @@ CREATE TABLE IF NOT EXISTS attendance_sync_logs (
 
 CREATE TABLE IF NOT EXISTS attendance_alerts (
   id SERIAL PRIMARY KEY,
-  institution_id INTEGER REFERENCES institutions(id),
+  institution_id UUID REFERENCES institutions(id),
   student_id INTEGER,
   student_name VARCHAR(200),
   department_name VARCHAR(100),

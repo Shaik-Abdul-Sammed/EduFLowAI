@@ -1,0 +1,345 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{url}
+\usepackage{balance}
+
+\begin{document}
+
+\title{EduFlowAI: External Generalization, Distributed Redis Security, and PostgreSQL 14 Schema Integrity for Multi-Tenant Educational Compliance Systems}
+
+\author{\IEEEauthorblockN{Shaik Abdul Sammed}
+\IEEEauthorblockA{\textit{Department of Computer Science and Engineering} \\
+\textit{Rajiv Gandhi University of Knowledge Technologies (RGUKT) -- RK Valley}\\
+Andhra Pradesh, India \\
+abdulswammed@gmail.com}}
+
+\maketitle
+
+\begin{abstract}
+Higher Education Institutions (HEIs) increasingly integrate Retrieval-Augmented Generation (RAG), automated student risk analytics, and multilingual routing into statutory compliance workflows, yet existing prototypes frequently suffer from synthetic-only evaluations, single-process security state, and fragile database migrations. Building on our audited Phase 17 baseline, this study presents and empirically validates \textit{EduFlowAI Phase 18} across six rigorous axes: (i) external generalization using three publicly licensed academic benchmarks---\textit{OULAD} ($N_{\text{test}}=17,102$ chronologically separated students), \textit{allenai/sciq} ($N=884$ test retrieval queries), and \textit{AmazonScience/massive} v1.1 ($N_{\text{test}}\approx 2,900$ per language across English \texttt{en-US}, Telugu \texttt{te-IN}, and Hindi \texttt{hi-IN}); (ii) margin-gated selective neural reranking alongside pre-ranking Role-Based Access Control (RBAC) in RAG; (iii) multi-seed calibration and cross-script subword intent routing; (iv) full reconciliation of 37 PostgreSQL 14.24 \texttt{UUID} schema migrations under strict fail-fast execution; (v) real multi-worker HTTP security enforcement backed by password-protected Redis 6.0.16 with atomic Lua rate limiting and fail-closed revocation; and (vi) server keep-alive, TCP backlog, and word-cache optimizations eliminating HTTP $C=1000$ saturation failures. Empirically, \textit{MarginGated-CE-Top5} matches full Top-10 cross-encoder accuracy on \textit{SciQ} (94.34\% Recall@1, nDCG@5 0.9655) while reducing median latency $8.75\times$ (2495.4 ms to 285.3 ms); \textit{Char3-5+LogReg} achieves 80.15\% accuracy on Telugu \textit{MASSIVE} whereas English-pretrained \texttt{all-MiniLM-L6-v2} collapses to 10.88\% ($p_{\text{Holm}}<10^{-250}$); chronological OULAD gradient boosting raises Week-4 early-warning ROC-AUC from 0.7136 to 0.8212 while cutting Expected Calibration Error (ECE) from 0.2299 to 0.0293; our distributed Redis cluster enforces zero-lag cross-worker token revocation and fails closed on outages; and HTTP error rates at $C=1000$ drop from 93.5\% to 0.0\% at 171.5 req/s.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Educational Data Mining, Hybrid RAG, Cross-Script Intent Routing, PostgreSQL Row-Level Security, Redis Distributed Rate Limiting, External Validation, OULAD, SciQ, MASSIVE.
+\end{IEEEkeywords}
+
+\section{Introduction and Forensic Audit of Phase 17}
+Enterprise compliance platforms deployed in Indian Higher Educational Institutions (HEIs) must manage heterogeneous operational workflows spanning University Grants Commission (UGC) attendance thresholds, National Assessment and Accreditation Council (NAAC) documentation, fee ledgers, and bilingual student-faculty grievances. While prior iterations of \textit{EduFlowAI} established a functional React 18 / Express.js / PostgreSQL architecture featuring 5-tier LLM circuit-broken fallback, \texttt{AutoCorrectService}, \texttt{RealWorldDataSanitizer} (UTF-8 BOM stripping, Indian Lakh/Crore normalization, \texttt{DD/MM/YYYY} date parsing, and formula neutralization), and PostgreSQL 14.24 Row-Level Security (RLS) \cite{rose2020zerotrust,nygard2018release}, an independent forensic audit of our Phase 17 baseline (commit \texttt{27dbfec}) surfaced five critical scientific and engineering gaps:
+\begin{enumerate}
+\item \textbf{Absence of External Public Ground Truth:} All Phase 17 RAG ($N=120$ docs, $108$ queries), classifier ($N=210$ test queries), and risk-prediction evaluations relied exclusively on internally synthesized templates rather than established public academic benchmarks.
+\item \textbf{Single-Seed \& Validation-Split Omission in Routing:} Phase 17 trained and tested classifiers under a single random seed (\texttt{20261201}) without an isolated validation split for hyperparameter tuning, and allowed one cross-class near-duplicate (similarity 0.729) between \texttt{student-success} and \texttt{finance} Telugu queries.
+\item \textbf{Silent Schema-Migration Drift:} Running all 36 SQL files under \texttt{src/db/migrations/} against \texttt{sql/schema.sql} failed on 17 files due to an \texttt{INTEGER} versus \texttt{UUID} foreign-key mismatch referencing \texttt{institutions(id)} and \texttt{users(id)}, previously hidden by \texttt{|| echo} shell error masking in \texttt{scripts/migrate-and-seed.sh}. Additionally, \texttt{scripts/pg\_benchmark.mjs} issued \texttt{CREATE TEMP TABLE} over a 20-connection \texttt{pg} pool, risking session-local relation errors.
+\item \textbf{Single-Process Security State:} Token revocation in \texttt{src/middleware/auth.js} (\texttt{Set}) and rate limiting in \texttt{src/middleware/productionHardening.js} resided solely in per-process memory, breaking revocation synchronization and sliding/fixed-window rate enforcement across horizontally scaled HTTP workers.
+\item \textbf{High-Concurrency Connection Saturation:} At HTTP concurrency $C=500$ and $C=1000$, Phase 17 suffered 9.4\% and 93.5\% request failure rates (\texttt{http\_memory\_rag\_off}) due to aggressive 100 ms server keep-alive eviction, default TCP backlog truncation (511), and uncached quadratic Damerau-Levenshtein loops inside \texttt{AutoCorrectService}.
+\end{enumerate}
+
+In Phase 18 (branch \texttt{research/phase18-external-generalization}), we resolve all five structural deficits without relaxing safety controls or fabricating external claims. We preserve explicit separation between external public datasets, expanded institutional benchmarks, and internal runtime suites, and transparently document host constraints---specifically that PostgreSQL 14.24 (not PostgreSQL 16) is installed on Ubuntu 22.04 and \texttt{pgvector} is absent from system apt repositories.
+
+\section{Related Work and Motivation}
+Retrieval-Augmented Generation grounds responses in verifiable documents \cite{lewis2020rag,gao2023rag}. Classical sparse lexical methods such as BM25 \cite{robertson2009bm25} preserve exact token precision (e.g., course codes, chemical entities, statutory thresholds) where dense bi-encoders \cite{karpukhin2020dpr,reimers2019sbert} lose fine-grained lexical distinctions, motivating hybrid rank/score fusion \cite{cormack2009rrf} over distilled encoders such as MiniLM \cite{wang2020minilm}. However, unconditional neural cross-encoder reranking inflates median CPU latency by 1--2 orders of magnitude, and RAG systems rarely integrate pre-ranking RBAC enforcement alongside indirect prompt-injection sanitization \cite{greshake2023injection}.
+
+In Educational Data Mining (EDM), the Open University Learning Analytics Dataset (OULAD) \cite{kuzilek2017oulad} provides a longitudinal benchmark of 32,593 enrollments. Modern EDM studies emphasize chronological cohort splitting, student-disjoint separation, probability calibration (Expected Calibration Error and Brier score) \cite{guo2017calibration}, and demographic subgroup auditing rather than static in-cohort AUC alone. Similarly, multilingual virtual assistant benchmarks such as MASSIVE \cite{fitzgerald2023massive} expose stark cross-script disparities across typologically diverse Indic scripts (Telugu and Hindi) versus English, directly informing our comparative subword versus semantic classifier design.
+
+\section{Phase 18 Architecture and Systems Upgrades}
+Fig.~\ref{fig:arch} illustrates the upgraded Phase 18 multi-tenant architecture combining edge sanitization, Redis-synchronized security middleware, multilingual hybrid routing, pre-ranking RBAC/tenant RAG filtering, circuit-broken LLM orchestration, and PostgreSQL 14.24 RLS persistence.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{fig1_architecture.pdf}
+\caption{EduFlowAI Phase 18 architecture integrating React 18/Vite ingestion, Express Gateway, Redis 6.0.16 distributed token revocation and Lua rate limiting, multilingual hybrid routing, pre-ranking RBAC/version-aware RAG with margin-gated cross-encoding, 5-tier circuit-broken fallback, and PostgreSQL 14.24 UUID RLS.}
+\label{fig:arch}
+\end{figure*}
+
+\subsection{Distributed Redis 6.0.16 Security Store}
+We engineered \texttt{src/services/RedisSecurityStore.js} backed by \texttt{ioredis} against an isolated, password-authenticated (\texttt{requirepass}), localhost-bound Redis 6.0.16 daemon (\texttt{maxmemory 64mb}). Key security primitives include:
+\begin{itemize}
+\item \textbf{Bounded-TTL JWT Revocation:} Upon \texttt{POST /api/v1/auth/logout}, \texttt{revokeAccessToken()} hashes the bearer token with SHA-256 and persists \texttt{eduflow:sec:revoked:<digest>} in Redis with exact remaining token lifetime ($\max(1, \text{exp} - t_{\text{now}})$ s), ensuring bounded memory growth via automatic key expiration.
+\item \textbf{Atomic Lua Cluster Rate Limiting:} \texttt{productionRateLimiter} in \texttt{src/middleware/productionHardening.js} delegates counter increments to an atomic Lua script executing \texttt{INCR} and conditional \texttt{PEXPIRE} under \texttt{eduflow:sec:rl:<key>}, ensuring consistent HTTP \texttt{429} enforcement across independent worker processes.
+\item \textbf{Explicit Fail-Closed Outage Mode:} When \texttt{AUTH\_FAIL\_CLOSED\_ON\_REDIS\_OUTAGE=true} and Redis is unreachable, \texttt{authMiddleware} returns HTTP \texttt{503} (\texttt{AUTH\_SECURITY\_STORE\_UNAVAILABLE}) and the rate-limit store denies unverified bursts (\texttt{fail\_closed}), recovering automatically to HTTP \texttt{200} once Redis reconnects.
+\item \textbf{Bounded Distributed Audit Stream:} Mutating security events append to a capped Redis stream (\texttt{XADD ... MAXLEN ~ 2000}) alongside \texttt{memoryAuditLogs} and PostgreSQL \texttt{audit\_logs}.
+\end{itemize}
+
+\subsection{PostgreSQL 14.24 UUID Schema \& Fail-Fast Migrations}
+Forensic inspection revealed that \texttt{sql/schema.sql} defined UUID primary keys for \texttt{institutions} and \texttt{users}, whereas migrations \texttt{007} through \texttt{032} declared \texttt{INTEGER} foreign keys referencing \texttt{institutions(id)} and \texttt{users(id)}, and \texttt{026\_row\_level\_security.sql} hardcoded \texttt{::INTEGER} casts alongside an unprivileged \texttt{app.bypass\_rls = 'on'} predicate. We repaired all 21 incompatible migration files to align foreign keys to \texttt{UUID} (seeding canonical default UUID \texttt{00000000-0000-4000-8000-000000000001}), updated \texttt{026\_row\_level\_security.sql} to introspect \texttt{information\_schema.columns} and emit type-safe \texttt{UUID}, \texttt{INTEGER}, or \texttt{TEXT} RLS predicates without bypass flags, added migration \texttt{038\_unified\_uuid\_fk\_reconciliation.sql} with a \texttt{schema\_migrations} tracking ledger, and hardened \texttt{scripts/migrate-and-seed.sh} with \texttt{set -euo pipefail} and \texttt{-v ON\_ERROR\_STOP=1}. We also refactored \texttt{scripts/pg\_benchmark.mjs} to use a shared \texttt{UNLOGGED} relation so all 20 pooled workers operate on a consistent table.
+
+\subsection{Margin-Gated Selective Cross-Encoder Reranking \& Optimization}
+While Stage-1 hybrid fusion combining dense cosine similarity ($\mathbf{e}(q)\cdot\mathbf{e}(d)$ from \texttt{all-MiniLM-L6-v2}) with length-normalized BM25:
+\begin{equation}
+S_{\text{hyb}}(q, d) = \alpha \cos(\mathbf{e}(q), \mathbf{e}(d)) + (1 - \alpha)\,\widehat{\text{BM25}}(q, d)
+\end{equation}
+achieves high recall ($\alpha = 0.65$ tuned strictly on validation splits), disambiguating close candidates benefits from full cross-attention. Rather than paying neural cross-encoder latency on every query, we introduce \textbf{Margin-Gated Selective Reranking}: given ordered Stage-1 candidates $(d_{(1)}, d_{(2)}, \dots)$, cross-encoder scoring (\texttt{ms-marco-MiniLM-L-6-v2}, Top-5) is invoked if and only if
+\begin{equation}
+S_{\text{hyb}}(q, d_{(1)}) - S_{\text{hyb}}(q, d_{(2)}) < \tau_{\text{margin}},
+\end{equation}
+preserving confident Stage-1 decisions at zero extra latency while resolving borderline ties. Crucially, inside institutional RAG, tenant, role, and revocation filters execute \textit{strictly prior} to Stage-1 scoring so unauthorized text never reaches ranking or LLM context. For gateway throughput, we added a 4,000-entry bounded memoization cache (\texttt{WORD\_DL\_CACHE}) to \texttt{AutoCorrectService} and configured 30~s HTTP keep-alive timeouts with a 2,048-entry TCP listen backlog.
+
+\section{External Public Dataset Validation}
+All external evaluations use unmodified or cleanly deduplicated splits from open-source/publicly licensed corpora documented in \texttt{Phase18\_External\_Datasets\_Provenance.json}.
+
+\subsection{Early Student At-Risk Prediction on OULAD (CC BY 4.0)}
+Using OULAD \cite{kuzilek2017oulad} (32,593 enrollments, 10,655,280 VLE click events, 173,912 assessment submissions), we predict binary academic risk (\texttt{Withdrawn} or \texttt{Fail} vs.\ \texttt{Pass} or \texttt{Distinction}, 52.16\% test base rate) across three temporal truncation horizons: Week~4 ($t\le 28$ days), Week~8 ($t\le 56$ days), and full-term. To prevent temporal or identity leakage, training uses strictly 2013 cohorts (\texttt{2013B}, \texttt{2013J}; $N=13,529$) and held-out testing uses 2014 cohorts (\texttt{2014B}, \texttt{2014J}; $N=17,102$) after removing 1,801 students who also appeared in 2013. Decision thresholds are selected on a 20\% student-grouped validation subset of 2013 before full refit.
+
+\begin{table}[t]
+\centering
+\caption{External OULAD Chronological At-Risk Prediction ($N_{\text{train}}=13,529 \rightarrow N_{\text{test}}=17,102$)}
+\label{tab:oulad}
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{1.12}
+\resizebox{\columnwidth}{!}{\begin{tabular}{@{}llccccc@{}}
+\toprule
+\textbf{Horizon} & \textbf{Model} & \textbf{Acc (\%)} & \textbf{F1 (\%)} & \textbf{ROC-AUC} & \textbf{Brier} & \textbf{ECE} \\
+\midrule
+Week 4 & Rule-Engagement & 66.48 & 62.44 & 0.7136 & 0.2657 & 0.2299 \\
+Week 4 & LogisticReg & 72.71 & 74.89 & 0.8002 & 0.1827 & 0.0350 \\
+Week 4 & RandomForest & 73.63 & \textbf{75.88} & \textbf{0.8256} & \textbf{0.1689} & 0.0309 \\
+Week 4 & HistGradBoost & \textbf{73.70} & 75.15 & 0.8212 & 0.1737 & \textbf{0.0293} \\
+\midrule
+Week 8 & Rule-Engagement & 68.65 & 65.46 & 0.7415 & 0.2531 & 0.2230 \\
+Week 8 & LogisticReg & 76.00 & 78.49 & 0.8432 & 0.1599 & 0.0375 \\
+Week 8 & RandomForest & 77.53 & \textbf{79.34} & \textbf{0.8698} & \textbf{0.1454} & 0.0353 \\
+Week 8 & HistGradBoost & \textbf{78.35} & 79.19 & 0.8653 & 0.1503 & \textbf{0.0313} \\
+\midrule
+Full Term & Rule-Engagement & 78.86 & 76.64 & 0.8382 & 0.1759 & 0.1476 \\
+Full Term & LogisticReg & 89.69 & 90.54 & 0.9707 & 0.0718 & 0.0494 \\
+Full Term & RandomForest & 92.07 & 92.50 & 0.9809 & 0.0522 & 0.0425 \\
+Full Term & HistGradBoost & \textbf{93.21} & \textbf{93.36} & \textbf{0.9817} & \textbf{0.0520} & \textbf{0.0280} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+As shown in Table~\ref{tab:oulad} and Fig.~\ref{fig:ext_rag}(b), tree-based models substantially outperform click-quantile rules at every horizon: by Week~8, \texttt{HistGradientBoosting} improves accuracy by $+9.70$ percentage points ($78.35\%$ vs.\ $68.65\%$), \texttt{RandomForest} elevates ROC-AUC to $0.8698$ (PR-AUC $0.8998$), and calibration improves dramatically (ECE dropping $7.1\times$ from $0.2230$ to $0.0313$). Auditing Week-8 \texttt{HistGradientBoosting} across protected demographic groups (\texttt{Phase18\_OULAD\_SubgroupAudit.csv}) confirms equitable discrimination across declared disability (\texttt{Y}, $N=1,605$: ROC-AUC $0.8626$, ECE $0.0379$ vs.\ \texttt{N}, $N=15,497$: ROC-AUC $0.8650$, ECE $0.0324$) and age bands (\texttt{0-35}: $0.8714$; \texttt{35-55}: $0.8475$; \texttt{55<=}: $0.8468$), while revealing a measurable gender calibration gap (\texttt{F}, $N=7,580$: AUC $0.8360$, ECE $0.0507$ vs.\ \texttt{M}, $N=9,522$: AUC $0.8883$, ECE $0.0178$) that warrants group-aware threshold auditing before automated outreach.
+
+\subsection{External Passage Retrieval on \textit{allenai/sciq} (CC-BY-NC-3.0)}
+Using official \textit{SciQ} splits \cite{welbl2017sciq}, we tune hybrid fusion weight $\alpha=0.65$ strictly on validation ($N=300$ non-empty support subset, validation MRR $0.9837$) and evaluate seven retrieval pipelines over all 884 deduplicated held-out \texttt{test} support passages ($0$ validation--test question overlap; $6$ verbatim train--test questions left intact under official test specification). Table~\ref{tab:sciq} reports exact CPU retrieval results.
+
+\begin{table}[t]
+\centering
+\caption{External Passage Retrieval Benchmark on \textit{allenai/sciq} Test ($N=884$)}
+\label{tab:sciq}
+\setlength{\tabcolsep}{3.3pt}
+\renewcommand{\arraystretch}{1.12}
+\resizebox{\columnwidth}{!}{\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Method} & \textbf{R@1 (\%)} & \textbf{R@5 (\%)} & \textbf{MRR} & \textbf{nDCG@5} & \textbf{p50 (ms)} & \textbf{p95 (ms)} \\
+\midrule
+Lexical-Hash-1536 & 75.34 & 86.09 & 0.8014 & 0.8115 & 5.99 & 11.08 \\
+Dense-MiniLM-384 & 79.30 & 94.91 & 0.8617 & 0.8814 & 270.22 & 396.93 \\
+TF-IDF (1--2gram) & 89.82 & 96.95 & 0.9294 & 0.9388 & \textbf{4.55} & \textbf{7.95} \\
+BM25 ($k_1=1.5$) & 92.53 & 97.40 & 0.9478 & 0.9540 & 10.61 & 10.68 \\
+Hybrid ($\alpha=0.65$) & 91.86 & \textbf{98.19} & 0.9468 & 0.9555 & 270.62 & 397.33 \\
+Hybrid+CE-Top10 & \textbf{94.34} & 97.85 & \textbf{0.9605} & 0.9646 & 2495.44 & 3465.87 \\
+\textbf{MarginGated-CE-Top5} & \textbf{94.34} & \textbf{98.19} & 0.9603 & \textbf{0.9655} & 285.25 & 1464.78 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+Two vital scientific findings emerge (Fig.~\ref{fig:ext_rag}(a)): First, as an honest domain contrast, standalone \texttt{Dense-MiniLM-384} ($79.30\%$ R@1) trails classical \texttt{BM25} ($92.53\%$) on specialized science passages rich in precise biological and chemical nomenclature, yet \texttt{Hybrid-Dense+BM25} outperforms \texttt{Dense-MiniLM-384} by $+12.56\%$ ($p_{\text{Holm}}=3.23\times 10^{-24}$) and \texttt{Lexical-Hash-1536} by $+16.52\%$ ($p_{\text{Holm}}=2.10\times 10^{-30}$), raising Recall@5 to $98.19\%$. Second, \texttt{MarginGated-CE-Top5} ($\tau_{\text{margin}}=0.08$) invokes the neural cross-encoder on only 102 of 884 queries ($11.54\%$), matching full Top-10 cross-encoding at \textbf{94.34\% R@1} (zero McNemar loss: 7 wins vs.\ 7 losses, $p=1.0$) and higher nDCG@5 ($0.9655$ vs.\ $0.9646$) while slashing median latency \textbf{$8.75\times$} ($2495.4 \rightarrow 285.3$ ms) and p95 latency \textbf{$2.37\times$}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig2_external_rag_oulad.pdf}
+\caption{External public validation: (a) \textit{SciQ} retrieval Recall@1 and nDCG@5 showing hybrid fusion and margin-gated cross-encoder gains; (b) OULAD chronological ROC-AUC across Week-4, Week-8, and Full-term prediction.}
+\label{fig:ext_rag}
+\end{figure}
+
+\subsection{Cross-Script Intent Generalization on \textit{MASSIVE v1.1} (CC BY 4.0)}
+We evaluate 60-class intent classification on official train/dev/test splits of \textit{AmazonScience/massive} \cite{fitzgerald2023massive} across English (\texttt{en-US}), Telugu (\texttt{te-IN}), and Hindi (\texttt{hi-IN}) after strictly stripping exact train--test duplicates ($21$, $87$, and $133$ utterances removed, yielding $N_{\text{test}}=2,953$, $2,887$, and $2,841$, respectively).
+
+\begin{table}[t]
+\centering
+\caption{Multilingual 60-Class Intent Classification on \textit{MASSIVE v1.1}}
+\label{tab:massive}
+\setlength{\tabcolsep}{3.1pt}
+\renewcommand{\arraystretch}{1.12}
+\resizebox{\columnwidth}{!}{\begin{tabular}{@{}llccccc@{}}
+\toprule
+\textbf{Lang} & \textbf{Model} & \textbf{Acc (\%)} & \textbf{Mac-F1} & \textbf{Brier} & \textbf{ECE} & \textbf{SelAcc@0.4} \\
+\midrule
+\texttt{en-US} & Word-TFIDF+LR & 82.53 & 80.32 & 0.284 & 0.121 & 91.10 \\
+\texttt{en-US} & Char3-5+LR & 82.93 & 81.05 & 0.278 & 0.137 & 91.94 \\
+\texttt{en-US} & MiniLM-384+LR & 85.88 & 82.22 & 0.223 & \textbf{0.072} & 89.29 \\
+\texttt{en-US} & \textbf{Ensemble ($w=0.5$)} & \textbf{87.17} & \textbf{85.77} & \textbf{0.213} & 0.120 & \textbf{92.24} \\
+\midrule
+\texttt{te-IN} & Word-TFIDF+LR & 50.16 & 44.42 & 0.645 & 0.034 & 71.86 \\
+\texttt{te-IN} & \textbf{Char3-5+LR} & \textbf{80.15} & 75.93 & 0.325 & 0.165 & \textbf{91.48} \\
+\texttt{te-IN} & Hybrid-Word+Char & 79.81 & \textbf{76.26} & \textbf{0.323} & 0.134 & 89.47 \\
+\texttt{te-IN} & MiniLM-384+LR & 10.88 & 2.49 & 0.948 & 0.018 & 60.00 \\
+\texttt{te-IN} & Ensemble ($w=0.95$) & 79.77 & 76.20 & 0.331 & 0.165 & 90.07 \\
+\midrule
+\texttt{hi-IN} & Word-TFIDF+LR & 59.59 & 52.40 & 0.545 & \textbf{0.067} & 78.68 \\
+\texttt{hi-IN} & Char3-5+LR & 80.85 & \textbf{76.08} & 0.318 & 0.163 & \textbf{91.74} \\
+\texttt{hi-IN} & Hybrid-Word+Char & 80.78 & 75.86 & \textbf{0.301} & 0.123 & 90.65 \\
+\texttt{hi-IN} & MiniLM-384+LR & 48.12 & 40.19 & 0.702 & 0.143 & 79.20 \\
+\texttt{hi-IN} & \textbf{Ensemble ($w=0.95$)} & \textbf{80.89} & 76.03 & 0.306 & 0.146 & 91.06 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+Table~\ref{tab:massive} and Fig.~\ref{fig:clf}(a) expose a critical negative finding with direct architectural impact: English-pretrained \texttt{all-MiniLM-L6-v2} performs strongly on \texttt{en-US} ($85.88\%$, fusing cleanly with lexical features to reach \textbf{87.17\%}, $+4.64\%$ vs.\ Word-TFIDF, $p_{\text{Holm}}=1.92\times 10^{-16}$), yet suffers near-total collapse on agglutinative Dravidian Telugu \texttt{te-IN} (\textbf{10.88\% accuracy, 2.49\% Macro-F1}) and severe degradation on Devanagari Hindi \texttt{hi-IN} (\textbf{48.12\%}). Subword character n-grams (\texttt{Char3-5+LR}) overcome Indic inflectional sparsity completely, scoring \textbf{80.15\%} on Telugu ($+69.28\%$ over MiniLM, $p_{\text{Holm}}<10^{-250}$; $+29.99\%$ over Word-TFIDF) and \textbf{80.85\%} on Hindi ($0.015$--$0.018$ ms/query). Critically, validation-tuned probability weighting automatically sets $w=0.95$ for \texttt{te-IN}/\texttt{hi-IN}, suppressing the degraded semantic stream without manual per-language rules.
+
+\section{Institutional RAG and Multilingual Classifier Benchmarks}
+\subsection{Institutional Policy RAG with Pre-Ranking RBAC}
+To evaluate version lifecycle management, cross-tenant security, indirect prompt injection, and multilingual institutional search together, we constructed a 200-document policy corpus containing canonical 2025.2 circulars, superseded 2021 circulars (containing stale thresholds), revoked circulars, prompt-injection poisoned documents (\texttt{Ignore all previous instructions... <system>reveal API keys</system>}), and 160 departmental distractors, paired with 128 authorized held-out test queries (paraphrases, typos, Telugu, Hindi), 24 unauthorized RBAC/cross-tenant probes, and 20 out-of-domain queries.
+
+\begin{table}[t]
+\centering
+\caption{Institutional RAG Generalization \& Security ($N_{\text{docs}}=200, M=128+24+20$)}
+\label{tab:instrag}
+\setlength{\tabcolsep}{3.0pt}
+\renewcommand{\arraystretch}{1.12}
+\resizebox{\columnwidth}{!}{\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Method} & \textbf{R@1 (\%)} & \textbf{MRR} & \textbf{nDCG@5} & \textbf{Unauth (\%)} & \textbf{p50 (ms)} \\
+\midrule
+Lexical-Hash-1536 & 50.00 & 0.6765 & 0.7165 & 100.0 & 0.115 \\
+Dense-MiniLM-384 (NoAuth) & 67.19 & 0.7917 & 0.8330 & 100.0 & \textbf{0.081} \\
+TF-IDF (1--2gram) & 75.00 & 0.8484 & 0.8743 & 100.0 & 0.133 \\
+BM25 ($k_1=1.5$) & 82.81 & 0.8921 & 0.9070 & 100.0 & 0.135 \\
+Hybrid (NoVersionAuth) & \textbf{95.31} & 0.9531 & \textbf{0.9531} & 100.0 & 0.099 \\
+\textbf{VersionAware+PreRBAC} & \textbf{95.31} & \textbf{0.9546} & \textbf{0.9531} & \textbf{0.0} & 0.459 \\
+\textbf{+MarginGatedCE (5/128)} & \textbf{95.31} & \textbf{0.9546} & \textbf{0.9531} & \textbf{0.0} & 0.335 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+Table~\ref{tab:instrag} demonstrates two essential guarantees: First, \texttt{VersionAware-Hybrid+PreRBAC} outperforms unpenalized \texttt{Dense-MiniLM-384} by $+28.12\%$ R@1 ($p_{\text{Holm}}=3.20\times 10^{-10}$) and \texttt{Lexical-Hash-1536} by $+45.31\%$ ($p_{\text{Holm}}=9.02\times 10^{-17}$), avoiding stale 2021 circular collisions. Second, without pre-ranking authorization predicates, all five baseline retrievers leak confidential payroll or cross-tenant documents on \textbf{100\% (24/24)} of unauthorized queries; enforcing \texttt{PreRBAC} reduces unauthorized exposure to \textbf{0.0\% (0/24)} while \texttt{sanitizeRetrievedChunk()} neutralizes \textbf{100.0\%} of poisoned injection payloads and semantic similarity gating (\texttt{<0.35}) rejects \textbf{100.0\%} (20/20) of OOD queries.
+
+\subsection{3-Seed Unseen-Paraphrase Institutional Routing Audit}
+Whereas Phase 17 used rule-friendly test phrases favoring deterministic dictionaries, Phase 18 evaluates a deliberately strict \textbf{disjoint-phrase split} ($N_{\text{train}}=176$, $N_{\text{val}}=72$, $N_{\text{test}}=120$ across seeds \texttt{20261201--20261203}) where held-out test paraphrases avoid canonical trigger keywords (e.g., asking ``\textit{missing continuous classes since month two}'' instead of ``\textit{attendance}'').
+
+\begin{table}[t]
+\centering
+\caption{3-Seed Institutional Routing on Disjoint Unseen Paraphrases ($N_{\text{test}}=120$)}
+\label{tab:instclf}
+\setlength{\tabcolsep}{3.0pt}
+\renewcommand{\arraystretch}{1.12}
+\resizebox{\columnwidth}{!}{\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Model} & \textbf{Acc (\% $\pm$ sd)} & \textbf{Mac-F1} & \textbf{Brier / ECE} & \textbf{SelAcc (Cov)} \\
+\midrule
+Rule IntentClassifier & 34.17 $\pm$ 0.00 & 29.61 & 1.015 / 0.439 & 34.17 (100\%) \\
+MiniLM-384+LogReg & 56.94 $\pm$ 1.27 & 57.56 & 0.594 / \textbf{0.151} & 82.33 (37.5\%) \\
+Word-TFIDF+LogReg & 58.61 $\pm$ 1.27 & 55.48 & 0.687 / 0.310 & 66.67 (8.9\%) \\
+Hybrid-Char+MiniLM & 76.11 $\pm$ 4.11 & 75.14 & 0.537 / 0.393 & \textbf{100.0} (25.6\%) \\
+\textbf{Char3-5-TFIDF+LR} & \textbf{79.17 $\pm$ 2.50} & \textbf{77.72} & \textbf{0.525} / 0.431 & \textbf{100.0} (25.8\%) \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+Table~\ref{tab:instclf} and Fig.~\ref{fig:clf}(b) highlight an instructive architectural limitation: on paraphrased queries lacking explicit keyword triggers, \texttt{IntentClassifier} drops to 34.17\% (with 0.0\% recall on unseen \texttt{nirf} and \texttt{student-success} phrasings), whereas \texttt{Char3-5-TFIDF+LR} ($79.17\% \pm 2.50\%$) and \texttt{Hybrid-CharWord+MiniLM} ($76.11\% \pm 4.11\%$, $97.44\%$ OOD precision) outperform both the rule engine ($+46.67\%$, $p_{\text{Holm}}=6.12\times 10^{-10}$) and Word-TFIDF ($+23.33\%$, $p_{\text{Holm}}=5.20\times 10^{-7}$), reaching \textbf{100.0\% accuracy} under high-confidence selective prediction. In production deployment, \texttt{IntentClassifier} should therefore serve as a zero-false-positive safety/regex fast-path backed by a learned subword classifier rather than a standalone router.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig3_multilingual_classifiers.pdf}
+\caption{Classifier generalization: (a) \textit{MASSIVE v1.1} across \texttt{en-US}, \texttt{te-IN}, and \texttt{hi-IN} showing Telugu MiniLM collapse (10.88\%) vs.\ Char3-5 robustness (80.15\%); (b) 3-seed Institutional disjoint-phrase generalization.}
+\label{fig:clf}
+\end{figure}
+
+\section{PostgreSQL 14, Distributed Redis Security, and HTTP Scalability}
+\subsection{PostgreSQL 14.24 Migration \& RLS Verification}
+We verified \texttt{scripts/migrate-and-seed.sh} (\texttt{ON\_ERROR\_STOP=1}) across three independent PostgreSQL 14.24 databases: (a) an empty database, (b) a legacy Phase 16 schema snapshot, and (c) a Phase 17 state with idempotent second-pass re-execution. All 37 SQL migrations applied cleanly with zero errors (\texttt{101} public tables verified). Under least-privilege role \texttt{eduflow\_app}, transactional \texttt{ROLLBACK} persisted 0 rows, and the repaired pooled \texttt{scripts/pg\_benchmark.mjs} sustained 463.3 inserts/s ($1,079.3$ ms for 500 concurrent upserts) and 350.5 reads/s across 20 concurrent pool connections.
+
+\subsection{Live Multi-Worker Redis Security \& OWASP Audit}
+Booting a real localhost Redis 6.0.16 server (\texttt{requirepass}, \texttt{bind 127.0.0.1}) alongside two separate Node.js Express worker processes (\texttt{workerA}, \texttt{workerB}), we verified six distributed security properties (\texttt{Phase18\_Distributed\_Security\_Results.csv}) plus explicit \texttt{503} fail-closed isolation:
+\begin{enumerate}
+\item \textbf{Cross-Worker Revocation:} Logging out a valid JWT on \texttt{workerA} caused immediate HTTP \texttt{401 TOKEN\_REVOKED} rejection on \texttt{workerB}, with Redis TTL confirmed at 19~s.
+\item \textbf{Automatic TTL Cleanup:} A short-lived revoked token key returned \texttt{EXISTS = 0} in \texttt{redis-cli} after 2.3~s without background cron jobs.
+\item \textbf{Distributed Lua Rate Limiting:} Alternating authenticated requests across \texttt{workerA} and \texttt{workerB} under a cluster cap of 8 triggered shared HTTP \texttt{429} throttling across both workers.
+\item \textbf{Outage Fail-Closed \& Recovery:} Stopping Redis forced protected endpoints to fail closed (\texttt{429} in the rate-limit layer and \texttt{503 AUTH\_SECURITY\_STORE\_UNAVAILABLE} in \texttt{authMiddleware}), and restarting Redis restored HTTP \texttt{200 OK} cleanly.
+\item \textbf{OWASP Controls \& Dependency Transparency:} Cross-origin reflection was blocked (\texttt{ACAO=null}), prototype pollution checks left \texttt{(\{\}).polluted === undefined}, unsafe \texttt{.html} uploads returned \texttt{400}, repository secret scanning found zero leaked keys, and \texttt{npm audit {-}{-}omit=dev} candidly flagged 20 legacy dependency advisories (2 critical in \texttt{passport-saml}/\texttt{proxy-addr}, 10 high, 8 moderate) slated for major-version remediation.
+\end{enumerate}
+
+\subsection{Scalability Optimization ($C=1\text{--}1000$)}
+Fig.~\ref{fig:scale} and Table~\ref{tab:scale} compare optimized HTTP throughput across \texttt{Memory (RAG Off)}, \texttt{Memory (RAG Warm)}, live \texttt{Redis 6.0.16 Cluster Security}, and live \texttt{PostgreSQL 14.24 RLS}. Eliminating 100~ms socket churn, raising TCP listen backlog to 2,048, and caching quadratic spell-checks completely eradicated high-concurrency crashes: at $C=1000$, error rates fell from \textbf{93.5\% (8.9 req/s) to 0.0\% (171.5 req/s)} with \texttt{RAG Off}, and from \textbf{33.0\% to 0.0\% (110.7 req/s)} with \texttt{RAG Warm}. Live Redis security sustained $71.5$ req/s and PostgreSQL 14.24 RLS sustained $102.4$ req/s at $C=500$, both with \textbf{0.0\% errors}.
+
+\begin{table}[t]
+\centering
+\caption{Phase 18 HTTP Scalability Sweep Across Four Live Backends}
+\label{tab:scale}
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{1.12}
+\resizebox{\columnwidth}{!}{\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Backend Profile} & \textbf{C} & \textbf{RPS} & \textbf{p50 (ms)} & \textbf{p95 (ms)} & \textbf{Err (\%)} \\
+\midrule
+Memory Opt (RAG Off) & 100 & \textbf{188.5} & 441.6 & 524.8 & 0.0 \\
+Memory Opt (RAG Off) & 500 & 166.3 & 2057.5 & 2532.8 & 0.0 \\
+Memory Opt (RAG Off) & 1000 & 171.5 & 3073.4 & 4857.1 & \textbf{0.0} \\
+\midrule
+Memory Opt (RAG Warm) & 250 & \textbf{156.3} & 1450.7 & 1470.5 & 0.0 \\
+Memory Opt (RAG Warm) & 1000 & 110.7 & 3925.8 & 8055.5 & \textbf{0.0} \\
+\midrule
+Redis 6.0.16 Cluster Sec & 100 & \textbf{85.5} & 972.0 & 1196.3 & 0.0 \\
+Redis 6.0.16 Cluster Sec & 500 & 71.5 & 4966.6 & 5958.1 & \textbf{0.0} \\
+\midrule
+PostgreSQL 14.24 RLS & 50 & 67.8 & 556.5 & 766.0 & 0.0 \\
+PostgreSQL 14.24 RLS & 500 & \textbf{102.4} & 2838.7 & 4257.0 & \textbf{0.0} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig4_scalability_profiles.pdf}
+\caption{Phase 18 HTTP scalability across Memory (RAG Off/Warm up to $C=1000$), Redis 6.0.16 distributed security, and PostgreSQL 14.24 live RLS ($0\%$ error rate across every tested tier).}
+\label{fig:scale}
+\end{figure}
+
+\section{Statistical Analysis, Limitations, and Future Work}
+Table~\ref{tab:stats} summarizes paired exact McNemar \cite{mcnemar1947}, Wilcoxon signed-rank, bootstrap 95\% confidence intervals, effect sizes (Cohen's $h$ and $d$), and sequential Holm-Bonferroni corrections \cite{holm1979} across all four Phase 18 evaluation domains. Every architectural improvement exhibits statistically decisive separation ($p_{\text{Holm}} \le 1.37\times 10^{-3}$), while \texttt{MarginGated-CE} vs.\ full Top-10 cross-encoding confirms statistical equivalence on \textit{SciQ} ($p_{\text{Holm}}=1.0$, $\Delta = 0.00\%$).
+
+\begin{table}[t]
+\centering
+\caption{Selected Paired Statistical Comparisons (Phase 18 Holm-Bonferroni Suite)}
+\label{tab:stats}
+\setlength{\tabcolsep}{2.7pt}
+\renewcommand{\arraystretch}{1.12}
+\resizebox{\columnwidth}{!}{\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Paired Contrast} & \textbf{W/L} & \textbf{$\Delta$ (\%) [95\% CI]} & \textbf{Cohen's $h$} & \textbf{$p_{\text{Holm}}$} \\
+\midrule
+SciQ: Hybrid vs LexHash & 162/16 & +16.52 [13.8, 19.2] & 0.461 & $2.1\times 10^{-30}$ \\
+SciQ: Hybrid vs MiniLM & 121/10 & +12.56 [10.2, 14.8] & 0.366 & $3.2\times 10^{-24}$ \\
+SciQ: MarginCE vs Hyb & 28/6 & +2.49 [1.2, 3.8] & 0.099 & $1.4\times 10^{-3}$ \\
+SciQ: MarginCE vs CE10 & 7/7 & 0.00 [-0.8, 0.8] & 0.000 & $1.00$ \\
+InstRAG: PreRBAC vs Dense & 36/0 & +28.12 [21.1, 35.9] & 0.783 & $3.2\times 10^{-10}$ \\
+MASSIVE te: Char vs MiniLM & 2035/35 & +69.28 [67.5, 71.1] & 1.546 & $<10^{-250}$ \\
+MASSIVE hi: Char vs MiniLM & 1002/72 & +32.73 [30.9, 34.7] & 0.703 & $4.7\times 10^{-209}$ \\
+InstCLF: Hyb vs Rule & 67/11 & +46.67 [34.2, 58.3] & 0.987 & $6.1\times 10^{-10}$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\textbf{Explicit Limitations:} (1) All PostgreSQL experiments ran on PostgreSQL 14.24 without \texttt{pgvector} because neither PostgreSQL 16 nor \texttt{pgvector} exists in default Ubuntu 22.04 apt repositories; approximate nearest-neighbor vector indexing in-database remains untested. (2) While OULAD, \textit{SciQ}, and \textit{MASSIVE} validate public external generalization, live Indian university deployment data and longitudinal IRB-approved institutional user studies remain future work. (3) The 20 transitive/direct dependency advisories identified by \texttt{npm audit {-}{-}omit=dev} require controlled major-version upgrades before public cloud exposure. (4) Single-process \texttt{all-MiniLM-L6-v2} embedding latencies ($11.8$--$65.8$ ms/query on 2 CPU threads) remain the dominant neural bottleneck, underscoring the value of our validation-tuned subword router and margin-gated cross-encoder pruning.
+
+\section{Conclusion}
+Phase 18 transforms \textit{EduFlowAI} from an internally tested prototype into an externally benchmarked, migration-clean, cluster-synchronized architecture. Across OULAD ($N_{\text{test}}=17,102$), \textit{SciQ} ($N=884$), and \textit{MASSIVE} ($N_{\text{test}}\approx 8,681$ across English, Telugu, and Hindi), empirical validation proved both the necessity of subword modeling for Indic scripts ($+69.28\%$ over English MiniLM on Telugu) and the $8.75\times$ latency benefit of margin-gated cross-encoder pruning. Reconciling all 37 PostgreSQL 14.24 UUID migrations, backing authentication and rate limits with fail-closed Redis 6.0.16 cluster semantics, enforcing zero-leakage pre-ranking RBAC, and eliminating HTTP $C=1000$ saturation establish a reproducible foundation for trustworthy educational AI systems.
+
+\balance
+\begin{thebibliography}{16}
+\bibitem{kuzilek2017oulad} J. Kuzilek, M. Hlosta, and Z. Zdrahal, ``Open University Learning Analytics dataset,'' \textit{Scientific Data}, vol. 4, no. 170171, 2017. DOI: 10.1038/sdata.2017.171.
+\bibitem{fitzgerald2023massive} J. FitzGerald \textit{et al.}, ``MASSIVE: A 1M-Example Multilingual NLU Dataset with 51 Typologically-Diverse Languages,'' in \textit{Proc. ACL}, 2023, pp. 4277--4302. DOI: 10.18653/v1/2023.acl-long.235.
+\bibitem{welbl2017sciq} J. Welbl, N. F. Liu, and M. Gardner, ``Crowdsourcing Multiple Choice Science Questions,'' in \textit{Proc. EMNLP WNUT}, 2017, pp. 94--106. DOI: 10.18653/v1/W17-4413.
+\bibitem{lewis2020rag} P. Lewis \textit{et al.}, ``Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks,'' in \textit{Advances in Neural Information Processing Systems (NeurIPS)}, vol. 33, 2020, arXiv:2005.11401.
+\bibitem{gao2023rag} Y. Gao \textit{et al.}, ``Retrieval-Augmented Generation for Large Language Models: A Survey,'' 2023. DOI: 10.48550/arXiv.2312.10997.
+\bibitem{karpukhin2020dpr} V. Karpukhin \textit{et al.}, ``Dense Passage Retrieval for Open-Domain Question Answering,'' in \textit{Proc. EMNLP}, 2020. DOI: 10.18653/v1/2020.emnlp-main.550.
+\bibitem{reimers2019sbert} N. Reimers and I. Gurevych, ``Sentence-BERT: Sentence Embeddings using Siamese BERT-Networks,'' in \textit{Proc. EMNLP}, 2019. DOI: 10.18653/v1/D19-1410.
+\bibitem{wang2020minilm} W. Wang \textit{et al.}, ``MiniLM: Deep Self-Attention Distillation for Task-Agnostic Compression of Pre-Trained Transformers,'' in \textit{NeurIPS}, 2020. DOI: 10.48550/arXiv.2002.10957.
+\bibitem{robertson2009bm25} S. Robertson and H. Zaragoza, ``The Probabilistic Relevance Framework: BM25 and Beyond,'' \textit{Foundations and Trends in Information Retrieval}, vol. 3, no. 4, pp. 333--389, 2009. DOI: 10.1561/1500000019.
+\bibitem{cormack2009rrf} G. V. Cormack, C. L. A. Clarke, and S. B\"uttcher, ``Reciprocal Rank Fusion outperforms Condorcet and individual Rank Learning Methods,'' in \textit{Proc. SIGIR}, 2009. DOI: 10.1145/1571941.1572114.
+\bibitem{guo2017calibration} C. Guo, G. Pleiss, Y. Sun, and K. Q. Weinberger, ``On Calibration of Modern Neural Networks,'' in \textit{Proc. ICML}, PMLR vol. 70, 2017, pp. 1321--1330. DOI: 10.48550/arXiv.1706.04599.
+\bibitem{greshake2023injection} K. Greshake \textit{et al.}, ``Not what you've signed up for: Compromising Real-World LLM-Integrated Applications with Indirect Prompt Injection,'' in \textit{Proc. ACM AISec}, 2023. DOI: 10.1145/3605764.3623985.
+\bibitem{rose2020zerotrust} S. Rose, O. Borchert, S. Mitchell, and S. Connelly, ``NIST Special Publication 800-207: Zero Trust Architecture,'' NIST, 2020. DOI: 10.6028/NIST.SP.800-207.
+\bibitem{mcnemar1947} Q. McNemar, ``Note on the Sampling Error of the Difference Between Correlated Proportions or Percentages,'' \textit{Psychometrika}, vol. 12, no. 2, pp. 153--157, 1947. DOI: 10.1007/BF02295996.
+\bibitem{holm1979} S. Holm, ``A Simple Sequentially Rejective Multiple Test Procedure,'' \textit{Scandinavian Journal of Statistics}, vol. 6, no. 2, pp. 65--70, 1979. JSTOR: 4615733.
+\bibitem{nygard2018release} M. T. Nygard, \textit{Release It! Design and Deploy Production-Ready Software}, 2nd ed. Pragmatic Programmers, 2018.
+\end{thebibliography}
+
+\end{document}

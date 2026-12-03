@@ -1,7 +1,7 @@
 -- 027_compliance.sql: SOC 2 Type I and DPDP Act 2023 Compliance Schema
 CREATE TABLE IF NOT EXISTS compliance_events (
   id SERIAL PRIMARY KEY,
-  institution_id INTEGER NOT NULL REFERENCES institutions(id) ON DELETE CASCADE,
+  institution_id UUID NOT NULL REFERENCES institutions(id) ON DELETE CASCADE,
   event_type VARCHAR(100) NOT NULL,
   category VARCHAR(50) NOT NULL CHECK (category IN ('ACCESS', 'CHANGE', 'INCIDENT', 'DATA')),
   severity VARCHAR(20) NOT NULL DEFAULT 'INFO' CHECK (severity IN ('INFO', 'LOW', 'MEDIUM', 'HIGH', 'CRITICAL')),
@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS compliance_events (
 
 CREATE TABLE IF NOT EXISTS retention_policies (
   id SERIAL PRIMARY KEY,
-  institution_id INTEGER NOT NULL REFERENCES institutions(id) ON DELETE CASCADE,
+  institution_id UUID NOT NULL REFERENCES institutions(id) ON DELETE CASCADE,
   data_type VARCHAR(100) NOT NULL,
   retention_days INTEGER NOT NULL DEFAULT 365,
   auto_delete BOOLEAN DEFAULT true,

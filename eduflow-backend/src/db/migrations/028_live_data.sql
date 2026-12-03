@@ -15,7 +15,7 @@ CREATE INDEX IF NOT EXISTS idx_live_data_category ON live_data_cache(category);
 
 CREATE TABLE IF NOT EXISTS live_search_logs (
     id SERIAL PRIMARY KEY,
-    institution_id INTEGER DEFAULT 1,
+    institution_id UUID DEFAULT '00000000-0000-4000-8000-000000000001'::uuid,
     user_id INTEGER,
     query TEXT NOT NULL,
     results_count INTEGER DEFAULT 0,

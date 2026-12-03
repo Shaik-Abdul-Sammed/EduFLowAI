@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS document_status (
   file_size INTEGER DEFAULT 0,
   status VARCHAR(30) DEFAULT 'Processing...', -- 'Processing...', 'Ready', 'Failed'
   error_message TEXT,
-  institution_id INTEGER DEFAULT 1,
+  institution_id UUID DEFAULT '00000000-0000-4000-8000-000000000001'::uuid,
   user_id INTEGER,
   created_at TIMESTAMP DEFAULT NOW(),
   updated_at TIMESTAMP DEFAULT NOW()

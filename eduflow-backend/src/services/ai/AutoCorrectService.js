@@ -10,6 +10,9 @@
  * - Non-word, numeric, acronym, and punctuation preservation
  */
 
+const WORD_DL_CACHE = new Map()
+const WORD_DL_CACHE_MAX = 4000
+
 function damerauLevenshtein(a, b) {
   const al = a.length
   const bl = b.length
@@ -439,30 +442,38 @@ export class AutoCorrectService {
       return { corrected: word, wasChanged: false, confidence: 1.0 }
     }
 
-    // 4. Damerau-Levenshtein search over vocabulary
+    // 4. Damerau-Levenshtein search over vocabulary (O(1) bounded LRU memo cache)
     let bestCand = null
     let bestScore = Infinity
     const maxAllowedDist = lower.length <= 4 ? 1 : 2
 
-    for (const cand of VOCABULARY) {
-      // Fast length filter
-      if (Math.abs(cand.length - lower.length) > maxAllowedDist) continue
+    if (WORD_DL_CACHE.has(lower)) {
+      const cached = WORD_DL_CACHE.get(lower)
+      bestCand = cached.cand
+      bestScore = cached.score
+    } else {
+      for (const cand of VOCABULARY) {
+        // Fast length filter
+        if (Math.abs(cand.length - lower.length) > maxAllowedDist) continue
 
-      const dist = damerauLevenshtein(lower, cand)
-      if (dist > maxAllowedDist) continue
+        const dist = damerauLevenshtein(lower, cand)
+        if (dist > maxAllowedDist) continue
 
-      // Candidate scoring heuristics
-      let score = dist
-      // First character match bonus
-      if (lower[0] === cand[0]) score -= 0.15
-      // Plural ending match bonus
-      if (lower.endsWith('s') && cand.endsWith('s')) score -= 0.25
-      if (!lower.endsWith('s') && !cand.endsWith('s')) score -= 0.1
+        // Candidate scoring heuristics
+        let score = dist
+        if (lower[0] === cand[0]) score -= 0.15
+        if (lower.endsWith('s') && cand.endsWith('s')) score -= 0.25
+        if (!lower.endsWith('s') && !cand.endsWith('s')) score -= 0.1
 
-      if (score < bestScore) {
-        bestScore = score
-        bestCand = cand
+        if (score < bestScore) {
+          bestScore = score
+          bestCand = cand
+        }
       }
+      if (WORD_DL_CACHE.size >= WORD_DL_CACHE_MAX) {
+        WORD_DL_CACHE.delete(WORD_DL_CACHE.keys().next().value)
+      }
+      WORD_DL_CACHE.set(lower, { cand: bestCand, score: bestScore })
     }
 
     if (bestCand && bestScore <= maxAllowedDist) {

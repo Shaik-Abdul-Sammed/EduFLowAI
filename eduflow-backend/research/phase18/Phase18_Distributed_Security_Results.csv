@@ -1,0 +1,7 @@
+check,status,observed,notes
+"cluster_boot_two_workers","PASS","pids=31084,31194 ports=44363,39307","Real OS child processes + Redis 6.0.16 requirepass"
+"cross_worker_token_revocation","PASS","workerB_status=401 redis_ttl=19s","Revoked on Worker A blocked on Worker B immediately"
+"redis_ttl_auto_cleanup","PASS","EXISTS_after_2.3s=0","Expired revocation key evicted without manual cron"
+"distributed_rate_limit_cluster","PASS","statuses=200|200|200|200|429|429|429|429|429|429 429s=6","Lua atomic counter shared across Worker A & B (max=8)"
+"redis_outage_fail_closed_and_recovery","PASS","outage_http=429 recovered_http=200","Outage blocks fail-closed; reconnect restores 200 OK automatically"
+"owasp_cors_proto_upload_suite","PASS","cors_acao=null proto_polluted=undefined html_upload=400","Verified against live multi-worker cluster"

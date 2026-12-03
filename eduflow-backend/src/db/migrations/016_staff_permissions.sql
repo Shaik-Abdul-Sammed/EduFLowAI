@@ -2,9 +2,9 @@
 
 CREATE TABLE IF NOT EXISTS staff_permissions (
   id SERIAL PRIMARY KEY,
-  institution_id INTEGER REFERENCES institutions(id),
-  staff_user_id INTEGER REFERENCES users(id),
-  granted_by INTEGER REFERENCES users(id),
+  institution_id UUID REFERENCES institutions(id),
+  staff_user_id UUID REFERENCES users(id),
+  granted_by UUID REFERENCES users(id),
   officer_key VARCHAR(50) NOT NULL,
   permission_level VARCHAR(30) NOT NULL CHECK (permission_level IN ('VIEW_ONLY', 'DRAFT', 'FULL')),
   department_id INTEGER REFERENCES departments(id),

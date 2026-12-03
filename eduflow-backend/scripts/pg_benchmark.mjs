@@ -16,17 +16,30 @@ async function runPgBenchmark() {
   }
 
   const pool = new Pool({ connectionString, max: 20 })
+  let createdByScript = false
   try {
-    await pool.query(`
-      CREATE TEMP TABLE IF NOT EXISTS bench_attendance (
-        id SERIAL PRIMARY KEY,
-        student_id VARCHAR(32) NOT NULL,
-        terminal_id VARCHAR(32) NOT NULL,
-        idempotency_key VARCHAR(64) UNIQUE NOT NULL,
-        punched_at TIMESTAMPTZ NOT NULL
-      )
-    `)
-    await pool.query(`CREATE INDEX IF NOT EXISTS idx_bench_student ON bench_attendance(student_id)`)
+    // Use shared persistent/unlogged table so all 20 pooled connections see the exact same relation
+    // (Phase 14 used CREATE TEMP TABLE across pool.query, which fails on pooled connections #2..#20).
+    try {
+      await pool.query(`
+        CREATE UNLOGGED TABLE IF NOT EXISTS bench_attendance (
+          id SERIAL PRIMARY KEY,
+          student_id VARCHAR(32) NOT NULL,
+          terminal_id VARCHAR(32) NOT NULL,
+          idempotency_key VARCHAR(64) UNIQUE NOT NULL,
+          punched_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `)
+      createdByScript = true
+    } catch (ddlErr) {
+      if (ddlErr.code !== '42501') throw ddlErr
+      // Least-privilege runtime role (e.g. eduflow_app): verify pre-provisioned bench_attendance exists
+      await pool.query('SELECT 1 FROM bench_attendance LIMIT 1')
+    }
+    await pool.query('DELETE FROM bench_attendance')
+    if (createdByScript) {
+      await pool.query(`CREATE INDEX IF NOT EXISTS idx_bench_student ON bench_attendance(student_id)`)
+    }
 
     const n = 500
     const t0 = performance.now()
@@ -49,6 +62,9 @@ async function runPgBenchmark() {
       )
     )
     const queryMs = performance.now() - t1
+    if (createdByScript) {
+      await pool.query('DROP TABLE IF EXISTS bench_attendance')
+    }
 
     console.log(JSON.stringify({
       status: 'COMPLETED',
