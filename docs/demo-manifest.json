@@ -50,41 +50,39 @@
       "route": "POST /api/auth/login",
       "backend": "authRoutes.js:144",
       "match": "YES",
-      "note": "Returns token + user role"
+      "status": "verified-by-test",
+      "note": "Account lockout + deactivated check + JWT"
     },
     {
-      "page": "pages/admin/studentManagement.jsx:35",
-      "route": "GET /api/admin/students",
-      "backend": "adminRoutes.js:414",
+      "page": "pages/admin/studentManagement.jsx",
+      "route": "GET/POST/PUT/DELETE /api/admin/students & POST /:id/photo",
+      "backend": "adminRoutes.js:118-308",
       "match": "YES",
-      "note": "Admin-only until faculty CRUD update"
+      "status": "verified-by-test",
+      "note": "Admin, Faculty, and HOD roster CRUD with validated non-biometric student ID photoUrl"
     },
     {
-      "page": "pages/admin/studentManagement.jsx:75",
-      "route": "POST /api/admin/students",
-      "backend": "adminRoutes.js:441",
+      "page": "pages/admin/BulkStudentImportPage.jsx:87-96",
+      "route": "POST /api/v1/auth/bulk-student-import",
+      "backend": "AuthController.js:411-505",
       "match": "YES",
-      "note": "Admin-only until faculty CRUD update"
-    },
-    {
-      "page": "pages/admin/studentManagement.jsx:121",
-      "route": "DELETE /api/admin/students/:id",
-      "backend": "adminRoutes.js:469",
-      "match": "YES",
-      "note": "PUT & student photoUrl added in student-management task"
+      "status": "verified-by-test",
+      "note": "Returns inserted, failed, errors, totalProcessed with calendar DOB & leading-zero validation"
     },
     {
       "page": "pages/faculty/attendanceEntry.jsx:76,273,367",
       "route": "GET/POST /api/v1/attendance/*",
-      "backend": "attendanceRoutes.js:22,46,47",
+      "backend": "attendanceRoutes.js:20-47",
       "match": "YES",
-      "note": "App.jsx imports only pages/faculty/attendanceEntry"
+      "status": "verified-by-test",
+      "note": "Role guards, date bounds, foreign device quarantine, finalize review lock"
     },
     {
       "page": "pages/student/attendanceOverview.jsx:30",
       "route": "GET /api/v1/attendance/student/:id",
       "backend": "attendanceRoutes.js:39",
       "match": "YES",
+      "status": "verified-by-test",
       "note": "Student ownership enforced"
     },
     {
@@ -92,49 +90,48 @@
       "route": "GET/POST /api/academics/marks*",
       "backend": "campusOperationsRoutes.js:78-80",
       "match": "YES",
-      "note": "Save & publish marks"
+      "status": "verified-by-test",
+      "note": "Marks bounds checked; unpublished draft marks redacted from students"
     },
     {
       "page": "pages/admin/examSetup.jsx:37,104",
-      "route": "GET/POST /api/admin/exams",
-      "backend": "adminRoutes.js:562,566",
+      "route": "GET/POST/DELETE /api/admin/exams",
+      "backend": "adminRoutes.js:737-770",
       "match": "YES",
-      "note": "Admin exam schedule management"
+      "status": "verified-by-test",
+      "note": "Calendar validation, conflict 409, finite maxMarks, XSS guard"
     },
     {
       "page": "pages/student/examSchedule.jsx:24",
       "route": "GET /api/admin/exams",
       "backend": "adminRoutes.js:72",
       "match": "NO",
-      "note": "403 Forbidden for student role; hidden-from-demo"
-    },
-    {
-      "page": "pages/admin/BulkStudentImportPage.jsx:96",
-      "route": "POST /api/v1/auth/bulk-student-import",
-      "backend": "AuthController.js:427",
-      "match": "NO",
-      "note": "Frontend expects inserted/failed; backend returns totalProcessed"
+      "status": "hidden-from-demo",
+      "note": "Calls admin-only endpoint (403 for student); hidden in DEMO_HIDDEN_PAGES"
     },
     {
       "page": "pages/admin/feeCollection.jsx:39,95",
       "route": "GET/POST /api/admin/fees",
-      "backend": "adminRoutes.js:513,518",
+      "backend": "adminRoutes.js:688-710",
       "match": "YES",
-      "note": "Admin fee collection & record"
+      "status": "verified-by-test",
+      "note": "Finite fee amount validation & receipt generation"
     },
     {
       "page": "pages/student/feeStatus.jsx:30",
       "route": "GET /api/v1/payments/student-fees",
-      "backend": "paymentRoutes.js:254",
+      "backend": "paymentRoutes.js:254-345",
       "match": "YES",
-      "note": "Student fee status & receipt history"
+      "status": "verified-by-test",
+      "note": "Ownership isolation, partial/overpayment guard, scholarship ₹0 waiver"
     },
     {
       "page": "pages/admin/auditLogs.jsx:172",
       "route": "GET /api/v1/admin/audit-logs",
       "backend": "adminRoutes.js:251",
       "match": "YES",
-      "note": "App.jsx imports only pages/admin/auditLogs"
+      "status": "verified-by-test",
+      "note": "Single canonical auditLogs page"
     }
   ],
   "taskCHardening": [
@@ -178,5 +175,132 @@
       "suite": "tests/integration/empty-states.test.js",
       "status": "verified-by-test"
     }
+  ],
+  "hiddenPages": [
+    "/student-dashboard/exam-schedule",
+    "/admin-dashboard/naac-dashboard",
+    "/admin-dashboard/naac-ai-analysis",
+    "/admin-dashboard/nirf",
+    "/student-dashboard/resume-builder",
+    "/student-dashboard/online-exam",
+    "/student-dashboard/virtual-labs",
+    "/student-dashboard/ar-scanner",
+    "/digital-twin",
+    "/faculty-dashboard/speed-grader",
+    "/staff-dashboard/speed-grader",
+    "/hod-dashboard/faculty-appraisal",
+    "/admin-dashboard/faculty-appraisal",
+    "/admin-dashboard/whatsapp-attendance",
+    "/admin-dashboard/budget",
+    "/finance-dashboard/budget",
+    "/student-dashboard/transport-tracking"
+  ],
+  "rehearsalStatus": "PENDING LIVE EXECUTION (template prepared; no live click-through timing fabricated)",
+  "rehearsalTemplate": {
+    "targetRuntimeMinutes": 15,
+    "attempts": [
+      {
+        "attempt": 1,
+        "date": "",
+        "operator": "",
+        "browser": "",
+        "totalMinutes": "",
+        "result": "PENDING",
+        "notes": "Verify VITE_DEMO_MODE=true build + backend start + all 8 script stages"
+      },
+      {
+        "attempt": 2,
+        "date": "",
+        "operator": "",
+        "browser": "",
+        "totalMinutes": "",
+        "result": "PENDING",
+        "notes": "Cold-start rehearsal from clean DB/memory reset without console errors"
+      }
+    ],
+    "stages": [
+      {
+        "stage": 1,
+        "label": "Login as Admin (admin@demo.edu)",
+        "attempt1Seconds": "",
+        "attempt2Seconds": "",
+        "consoleErrors": "",
+        "status": "pending-rehearsal"
+      },
+      {
+        "stage": 2,
+        "label": "Student CRUD & Individual Photo (/admin-dashboard & /faculty-dashboard/student-management)",
+        "attempt1Seconds": "",
+        "attempt2Seconds": "",
+        "consoleErrors": "",
+        "status": "pending-rehearsal"
+      },
+      {
+        "stage": 3,
+        "label": "Bulk Student CSV Import (BulkStudentImportPage)",
+        "attempt1Seconds": "",
+        "attempt2Seconds": "",
+        "consoleErrors": "",
+        "status": "pending-rehearsal"
+      },
+      {
+        "stage": 4,
+        "label": "Faculty Attendance Entry & Student Overview",
+        "attempt1Seconds": "",
+        "attempt2Seconds": "",
+        "consoleErrors": "",
+        "status": "pending-rehearsal"
+      },
+      {
+        "stage": 5,
+        "label": "Exam Setup & Marks Entry/Publish",
+        "attempt1Seconds": "",
+        "attempt2Seconds": "",
+        "consoleErrors": "",
+        "status": "pending-rehearsal"
+      },
+      {
+        "stage": 6,
+        "label": "Fee Collection & Student Fee Ledger",
+        "attempt1Seconds": "",
+        "attempt2Seconds": "",
+        "consoleErrors": "",
+        "status": "pending-rehearsal"
+      },
+      {
+        "stage": 7,
+        "label": "Admin Audit Logs Review",
+        "attempt1Seconds": "",
+        "attempt2Seconds": "",
+        "consoleErrors": "",
+        "status": "pending-rehearsal"
+      },
+      {
+        "stage": 8,
+        "label": "Hidden Preview Route Graceful Redirect (/demo-preview)",
+        "attempt1Seconds": "",
+        "attempt2Seconds": "",
+        "consoleErrors": "",
+        "status": "pending-rehearsal"
+      }
+    ]
+  },
+  "knownIssues": [
+    "Biometric face-scan attendance is classified hidden-from-demo / post-demo opt-in pending DPO review & DPDP Act 2023 DPIA (see docs/face-attendance-decision.md).",
+    "17 unverified preview/incomplete pages (including student/examSchedule which queries admin-only GET /api/admin/exams) are hidden in VITE_DEMO_MODE=true and redirect to /demo-preview.",
+    "Whole-repo eduflow-core/web eslint still has pre-existing warnings/errors in untouched prototype pages outside the verified demo slice; all demo-modified web files lint cleanly with 0 errors and 0 warnings.",
+    "Phase 19 research branch WIP remains unpushed and separate on research/phase19-independent-generalization."
+  ],
+  "runbookChecklist": [
+    "1. Export env vars (DATABASE_URL optional for memory mode, JWT_SECRET, VITE_DEMO_MODE=true).",
+    "2. Start backend: cd eduflow-backend && NODE_ENV=production DB_MODE=memory npm start (or with DATABASE_URL configured).",
+    "3. Build & serve frontend: cd eduflow-core/web && VITE_DEMO_MODE=true npm run build && npm run preview -- --port 5173.",
+    "4. Run Attempt 1 & Attempt 2 dry-runs recording timings into docs/demo-manifest.json before external demo."
+  ],
+  "postDemoRoadmap": [
+    "1. Fix student/examSchedule to read a student-scoped exam schedule endpoint.",
+    "2. Complete DPO sign-off, DPDP Act 2023 DPIA, and consent workflow before any optional biometric module work.",
+    "3. Address remaining eslint warnings across non-demo prototype pages.",
+    "4. Complete and push research/phase19-independent-generalization."
   ]
 }

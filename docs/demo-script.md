@@ -169,23 +169,17 @@
 
 ## Backend Endpoint Readiness Verification
 
-All endpoints in the demo path have been confirmed to exist in the `eduflow-backend` codebase:
-- ✅ `POST /api/auth/login` (`authRoutes.js:24`)
-- ✅ `GET /api/admin/students` (`adminRoutes.js:405`)
-- ✅ `POST /api/admin/students` (`adminRoutes.js:432`)
-- ✅ `POST /api/v1/auth/bulk-student-import` (`authRoutes.js:145`)
-- ✅ `GET /api/v1/attendance/ble-roster/:courseId` (`attendanceRoutes.js:42`)
-- ✅ `POST /api/v1/attendance/ble-sync` (`attendanceRoutes.js:41`)
-- ✅ `POST /api/v1/attendance/session/:id/finalize` (`attendanceRoutes.js:18`)
-- ✅ `GET /api/v1/attendance/student/:id` (`attendanceRoutes.js:30`)
-- ✅ `GET /api/academics/marks` (`campusOperationsRoutes.js:78`)
-- ✅ `POST /api/academics/marks` (`campusOperationsRoutes.js:79`)
-- ✅ `POST /api/academics/marks/publish` (`campusOperationsRoutes.js:80`)
-- ✅ `GET /api/admin/exams` (`adminRoutes.js:553`)
-- ✅ `POST /api/admin/exams` (`adminRoutes.js:557`)
-- ✅ `GET /api/admin/fees` (`adminRoutes.js:504`)
-- ✅ `POST /api/admin/fees` (`adminRoutes.js:509`)
-- ✅ `GET /api/v1/payments/student-fees` (`paymentRoutes.js:254`)
-- ✅ `GET /api/v1/admin/audit-logs` (`adminRoutes.js:242`)
+All endpoints in the demo path have been verified by automated tests in `eduflow-backend`:
+- `POST /api/auth/login` (`authRoutes.js:144`) — verified (`tests/integration/auth.edge-cases.test.js`)
+- `GET/POST/PUT/DELETE /api/admin/students` & `POST /api/admin/students/:id/photo` (`adminRoutes.js:118-308`, Admin + Faculty + HOD) — verified (`tests/integration/student-management.edge-cases.test.js`, `src/__tests__/studentManagement.test.jsx`)
+- `POST /api/v1/auth/bulk-student-import` (`authRoutes.js:154`, `AuthController.js:411-505`) — verified (`tests/integration/student-management.edge-cases.test.js`)
+- `GET /api/v1/attendance/ble-roster/:courseId` (`attendanceRoutes.js:47`) — verified (`tests/integration/attendance.edge-cases.test.js`)
+- `POST /api/v1/attendance/ble-sync` (`attendanceRoutes.js:46`) — verified (`tests/integration/attendance.edge-cases.test.js`)
+- `POST /api/v1/attendance/session/:id/finalize` (`attendanceRoutes.js:22`) — verified (`tests/integration/attendance.edge-cases.test.js`)
+- `GET /api/v1/attendance/student/:id` (`attendanceRoutes.js:39`) — verified (`tests/integration/attendance.edge-cases.test.js`)
+- `GET/POST /api/academics/marks*` (`campusOperationsRoutes.js:78-80`) — verified (`tests/integration/exam.edge-cases.test.js`)
+- `GET/POST/DELETE /api/admin/exams` (`adminRoutes.js:737-770`, Admin-only; `student/examSchedule` marked `hidden-from-demo`) — verified (`tests/integration/exam.edge-cases.test.js`)
+- `GET/POST /api/admin/fees` (`adminRoutes.js:688-710`) & `GET/POST /api/v1/payments/student-fees|remit-fee` (`paymentRoutes.js:254-345`) — verified (`tests/integration/fees.edge-cases.test.js`)
+- `GET /api/v1/admin/audit-logs` (`adminRoutes.js`) — verified
 
-**Flagged items:** 0 endpoints missing. All 8 demo stages have real, existing Express routes and controllers.
+**Status:** Core demo endpoints verified-by-test. Unverified preview modules (17 routes including `student/examSchedule`) are guarded by `DEMO_HIDDEN_PAGES` (`hidden-from-demo`) when `VITE_DEMO_MODE=true`. Live click-through rehearsal Attempts 1 & 2 remain `PENDING`.

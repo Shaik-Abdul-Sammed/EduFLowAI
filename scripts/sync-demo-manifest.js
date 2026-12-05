@@ -44,6 +44,7 @@ for (const [flowName, flowData] of Object.entries(manifest.coreFlows || {})) {
 }
 
 previewCount = (manifest.previewModules || []).length;
+const hiddenRouteCount = Math.max(hiddenCount, (manifest.hiddenPages || []).length);
 
 const markdownContent = `# EduFlow AI OS — Institutional Demo Readiness Audit
 
@@ -63,14 +64,14 @@ const markdownContent = `# EduFlow AI OS — Institutional Demo Readiness Audit
 |---|---|---|
 ${flowRows.join('\n')}
 
-## 3. Preview & In-Development Modules
-The following advanced modules are accessible as previews in the demo environment:
+## 3. Preview & Hidden Modules (\`hidden-from-demo\` when \`VITE_DEMO_MODE=true\`)
+The following modules are guarded by \`DEMO_HIDDEN_PAGES\` and redirect to \`/demo-preview\` in demo builds:
 ${(manifest.previewModules || []).map(m => `- ${m}`).join('\n')}
 
 ## 4. Verification Summary
 - **Verified by Test:** ${verifiedCount} flows
 - **Preview Modules:** ${previewCount} modules
-- **Hidden from Demo:** ${hiddenCount} flows
+- **Hidden from Demo:** ${hiddenRouteCount} routes (via \`DEMO_HIDDEN_PAGES\`)
 `;
 
 fs.writeFileSync(readinessPath, markdownContent, 'utf8');
@@ -81,7 +82,7 @@ if (fs.existsSync(trustPath)) {
   let trustContent = fs.readFileSync(trustPath, 'utf8');
   const verifiedList = verifiedFlowNames.map(f => `- ${f}`).join('\n');
   if (trustContent.includes('## Verified Real')) {
-    trustContent = trustContent.replace(/## Verified Real[\s\S]*?\Z/, '## Verified Real\n' + verifiedList + '\n');
+    trustContent = trustContent.replace(/## Verified Real[\s\S]*$/, '## Verified Real\n' + verifiedList + '\n');
   } else {
     trustContent = trustContent.trim() + '\n\n## Verified Real\n' + verifiedList + '\n';
   }
