@@ -1,0 +1,150 @@
+import React from 'react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import ClassroomPhotoScanner from '../components/ClassroomPhotoScanner'
+import AttendanceOverviewPage from '../pages/student/attendanceOverview'
+import apiClient from '../services/apiClient'
+import * as wakeUpModule from '../utils/wakeUpHandler'
+
+jest.mock('../services/apiClient')
+jest.mock('../context/AuthContext', () => ({
+  useAuth: () => ({ user: { id: 80, name: 'Aarav CSE', role: 'student', rollNumber: '22CV001' } })
+}))
+
+describe('ClassroomPhotoScanner & Student Period Portal Integration', () => {
+  beforeEach(() => {
+    jest.clearAllMocks()
+    apiClient.get.mockResolvedValue({ data: { success: true, sessions: [] } })
+  })
+
+  it('scans a classroom photo, displays non-class faculty alert, and runs delayed CRUD + semester erasure', async () => {
+    const onScanSynced = jest.fn()
+    const mockSession = {
+      sessionId: 'CV-CS301-TEST1',
+      courseCode: 'CS301',
+      section: 'CSE-6A',
+      periodLabel: 'Period 2: 10:00 - 11:00 AM',
+      sessionDate: '2026-12-05',
+      semesterCode: '2026-EVEN',
+      photoExpiresAt: '2027-03-05T00:00:00.000Z',
+      imageErased: false,
+      detectedFacesCount: 2,
+      matchedCount: 1,
+      unknownPersonCount: 1,
+      records: [
+        { rollNumber: '22CV001', name: 'Aarav CSE', status: 'PRESENT', matchConfidence: 0.78 },
+        { rollNumber: '22CV005', name: 'Ishaan Absent', status: 'ABSENT', matchConfidence: 0 },
+      ],
+      nonClassAlerts: [
+        {
+          id: 'ALERT-1',
+          classification: 'UNREGISTERED_PERSON',
+          message: 'Unrecognized person detected in CSE-6A classroom photo',
+          cropDataUrl: 'data:image/jpeg;base64,AAAA',
+          resolutionStatus: 'OPEN',
+        },
+      ],
+    }
+
+    apiClient.post
+      .mockResolvedValueOnce({ data: { success: true, session: mockSession } })
+      .mockResolvedValueOnce({ data: { success: true, purgedCount: 1 } })
+    apiClient.get
+      .mockResolvedValueOnce({ data: { success: true, sessions: [] } })
+      .mockResolvedValueOnce({ data: { success: true, sessions: [mockSession] } })
+      .mockResolvedValueOnce({ data: { success: true, sessions: [{ ...mockSession, records: [{ ...mockSession.records[0] }, { rollNumber: '22CV005', name: 'Ishaan Absent', status: 'PRESENT' }] }] } })
+      .mockResolvedValueOnce({ data: { success: true, session: { ...mockSession, imageErased: true, erasureReason: 'END_OF_SEMESTER_ERASURE' } } })
+      .mockResolvedValueOnce({ data: { success: true, sessions: [] } })
+    apiClient.put.mockResolvedValueOnce({
+      data: {
+        success: true,
+        auditEntry: { hoursAfterCapture: 2.5 },
+        session: { ...mockSession, records: [{ ...mockSession.records[0] }, { rollNumber: '22CV005', name: 'Ishaan Absent', status: 'PRESENT' }] },
+      },
+    })
+
+    // Mock FileReader cleanly in jsdom
+    const originalFileReader = global.FileReader
+    global.FileReader = class {
+      readAsDataURL() {
+        this.result = 'data:image/jpeg;base64,CLASSROOM_DATA'
+        this.onload?.()
+      }
+    }
+
+    render(
+      <ClassroomPhotoScanner
+        courseCode="CS301"
+        courseName="Operating Systems"
+        section="CSE-6A"
+        periodLabel="Period 2: 10:00 - 11:00 AM"
+        sessionDate="2026-12-05"
+        onScanSynced={onScanSynced}
+      />
+    )
+
+    const fileInput = screen.getByTestId('classroom-photo-input')
+    fireEvent.change(fileInput, { target: { files: [new File(['img'], 'class.jpg', { type: 'image/jpeg' })] } })
+    fireEvent.click(screen.getByTestId('run-cv-scan-btn'))
+
+    await waitFor(() => {
+      expect(screen.getByTestId('cv-non-class-alerts')).toBeInTheDocument()
+    })
+    expect(onScanSynced).toHaveBeenCalledWith(mockSession)
+
+    // Delayed CRUD update on ABSENT student
+    fireEvent.change(screen.getByLabelText(/Student/i), { target: { value: '22CV005' } })
+    fireEvent.change(screen.getByLabelText(/New Status/i), { target: { value: 'PRESENT' } })
+    fireEvent.change(screen.getByLabelText(/Update Reason/i), { target: { value: 'Verified late arrival' } })
+    fireEvent.submit(screen.getByTestId('cv-delayed-crud-form'))
+
+    await waitFor(() => {
+      expect(apiClient.put).toHaveBeenCalledWith(
+        '/v1/attendance/photo-session/CV-CS301-TEST1/records/22CV005',
+        { status: 'PRESENT', reason: 'Verified late arrival' }
+      )
+    })
+
+    // End-of-semester photo erasure
+    fireEvent.click(screen.getByTestId('semester-erase-btn'))
+    await waitFor(() => {
+      expect(apiClient.post).toHaveBeenCalledWith('/v1/attendance/photo-retention/purge', expect.objectContaining({ semesterComplete: true }))
+    })
+
+    global.FileReader = originalFileReader
+  })
+
+  it('displays period-level CV photo attendance directly in the Student Portal', async () => {
+    jest.spyOn(wakeUpModule, 'wakeUpFetch').mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        success: true,
+        attendancePercentage: 92.5,
+        periodRecords: [
+          {
+            sessionId: 'CV-CS301-1',
+            date: '2026-12-05',
+            period: 'Period 2: 10:00 - 11:00 AM',
+            courseCode: 'CS301',
+            status: 'PRESENT',
+            source: 'CV_CLASSROOM_SCAN',
+            matchConfidence: 0.78,
+          },
+        ],
+        records: [],
+      }),
+    })
+
+    render(
+      <MemoryRouter>
+        <AttendanceOverviewPage />
+      </MemoryRouter>
+    )
+
+    await waitFor(() => {
+      expect(screen.getByTestId('student-period-attendance-table')).toBeInTheDocument()
+    })
+    expect(screen.getByText(/Period 2: 10:00 - 11:00 AM/i)).toBeInTheDocument()
+    expect(screen.getByText(/CV Photo Scan \(78%\)/i)).toBeInTheDocument()
+  })
+})

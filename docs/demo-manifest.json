@@ -29,6 +29,10 @@
     "authRoles": {
       "status": "verified-by-test",
       "evidence": "tests/integration/auth.edge-cases.test.js"
+    },
+    "photoAttendance": {
+      "status": "verified-by-test",
+      "evidence": "tests/integration/photo-attendance.critical.test.js"
     }
   },
   "previewModules": [
@@ -132,6 +136,14 @@
       "match": "YES",
       "status": "verified-by-test",
       "note": "Single canonical auditLogs page"
+    },
+    {
+      "page": "components/ClassroomPhotoScanner.jsx -> pages/faculty/attendanceEntry.jsx",
+      "route": "POST /api/v1/attendance/photo-scan, GET/PUT/DELETE /photo-session*, PATCH /alerts*, POST /photo-retention/purge",
+      "backend": "attendanceRoutes.js:49-56 & PhotoAttendanceService.js",
+      "match": "YES",
+      "status": "verified-by-test",
+      "note": "OpenCV YuNet + SFace + Hungarian 1-to-1 matching, non-class alerts, 7-day delayed CRUD, 90-day / semester-end image purge, period student sync"
     }
   ],
   "taskCHardening": [

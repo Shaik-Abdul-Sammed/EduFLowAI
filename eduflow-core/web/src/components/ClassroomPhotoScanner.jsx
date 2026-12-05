@@ -1,0 +1,401 @@
+import { useState, useEffect, useCallback } from 'react'
+import { Camera, AlertTriangle, CheckCircle2, Clock, Trash2, Edit3, ShieldAlert } from 'lucide-react'
+import apiClient from '../services/apiClient'
+
+const MAX_CLASSROOM_IMAGE_BYTES = 5 * 1024 * 1024
+
+export default function ClassroomPhotoScanner({
+  courseCode,
+  courseName,
+  section,
+  periodLabel,
+  sessionDate,
+  onScanSynced,
+}) {
+  const [imagePreview, setImagePreview] = useState('')
+  const [scanning, setScanning] = useState(false)
+  const [scanError, setScanError] = useState('')
+  const [activeSession, setActiveSession] = useState(null)
+  const [sessions, setSessions] = useState([])
+  const [editingRoll, setEditingRoll] = useState('')
+  const [editStatus, setEditStatus] = useState('PRESENT')
+  const [editReason, setEditReason] = useState('')
+  const [crudStatusMsg, setCrudStatusMsg] = useState('')
+
+  const loadSessions = useCallback(async () => {
+    try {
+      const res = await apiClient.get('/v1/attendance/photo-sessions', {
+        params: { courseCode, section },
+      })
+      const list = res.data?.sessions || []
+      setSessions(list)
+    } catch {
+      // Non-fatal in offline/unit-test environments without a live backend server
+    }
+  }, [courseCode, section])
+
+  useEffect(() => {
+    loadSessions()
+  }, [loadSessions])
+
+  function handlePhotoSelected(e) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      setScanError('Please capture or upload a PNG, JPEG, or WEBP classroom photograph.')
+      return
+    }
+    if (file.size > MAX_CLASSROOM_IMAGE_BYTES) {
+      setScanError('Classroom photo exceeds 5 MB limit.')
+      return
+    }
+    setScanError('')
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setImagePreview(reader.result)
+      }
+    }
+    reader.readAsDataURL(file)
+  }
+
+  async function handleRunCvScan() {
+    if (!imagePreview) {
+      setScanError('Capture or choose a classroom photograph first.')
+      return
+    }
+    setScanning(true)
+    setScanError('')
+    setCrudStatusMsg('')
+    try {
+      const res = await apiClient.post('/v1/attendance/photo-scan', {
+        classroomImage: imagePreview,
+        courseCode,
+        courseName,
+        section,
+        periodLabel,
+        sessionDate,
+        retentionDays: 90,
+      })
+      const session = res.data?.session
+      if (session) {
+        setActiveSession(session)
+        onScanSynced?.(session)
+        await loadSessions()
+      }
+    } catch (err) {
+      setScanError(err.response?.data?.error || err.message || 'CV classroom scan failed')
+    } finally {
+      setScanning(false)
+    }
+  }
+
+  async function handleResolveAlert(sessionId, alertId, resolutionStatus) {
+    try {
+      const res = await apiClient.patch(`/v1/attendance/photo-session/${sessionId}/alerts/${alertId}`, {
+        resolutionStatus,
+        note: `Reviewed in faculty portal (${resolutionStatus})`,
+      })
+      if (res.data?.session) {
+        setActiveSession(res.data.session)
+        onScanSynced?.(res.data.session)
+        await loadSessions()
+      }
+    } catch (err) {
+      setScanError(err.response?.data?.error || 'Failed to update non-class alert')
+    }
+  }
+
+  async function handleDelayedRecordSave(e) {
+    e.preventDefault()
+    if (!activeSession || !editingRoll) return
+    if (!editReason.trim()) {
+      setScanError('Please enter a brief audit reason for the delayed attendance update.')
+      return
+    }
+    setScanError('')
+    try {
+      const res = await apiClient.put(
+        `/v1/attendance/photo-session/${activeSession.sessionId}/records/${encodeURIComponent(editingRoll)}`,
+        { status: editStatus, reason: editReason.trim() }
+      )
+      if (res.data?.session) {
+        setActiveSession(res.data.session)
+        onScanSynced?.(res.data.session)
+        setCrudStatusMsg(`Updated ${editingRoll} -> ${editStatus} (${res.data.auditEntry?.hoursAfterCapture ?? 0}h after scan)`)
+        setEditingRoll('')
+        setEditReason('')
+        await loadSessions()
+      }
+    } catch (err) {
+      setScanError(err.response?.data?.error || 'Failed to save delayed attendance update')
+    }
+  }
+
+  async function handleSemesterErase() {
+    try {
+      const res = await apiClient.post('/v1/attendance/photo-retention/purge', {
+        semesterComplete: true,
+        semesterCode: activeSession?.semesterCode || '2026-EVEN',
+      })
+      setCrudStatusMsg(`End-of-semester purge erased ${res.data?.purgedCount ?? 0} session photo(s); attendance records preserved.`)
+      if (activeSession?.sessionId) {
+        const refreshed = await apiClient.get(`/v1/attendance/photo-session/${activeSession.sessionId}`)
+        if (refreshed.data?.session) setActiveSession(refreshed.data.session)
+      }
+      await loadSessions()
+    } catch (err) {
+      setScanError(err.response?.data?.error || 'Failed to run semester photo erasure')
+    }
+  }
+
+  async function handleDeleteSession(sessionId) {
+    try {
+      await apiClient.delete(`/v1/attendance/photo-session/${sessionId}`)
+      if (activeSession?.sessionId === sessionId) setActiveSession(null)
+      setCrudStatusMsg(`Session ${sessionId} removed.`)
+      await loadSessions()
+    } catch (err) {
+      setScanError(err.response?.data?.error || 'Failed to delete photo session')
+    }
+  }
+
+  return (
+    <div className="card border-0 shadow-sm mt-3 mb-3" style={{ borderRadius: '1rem', border: '1px solid #cbd5e1' }} data-testid="cv-photo-scanner-card">
+      <div className="card-body p-3 p-md-4">
+        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div>
+            <h2 className="h6 fw-bold mb-1 d-flex align-items-center gap-2">
+              <Camera size={18} className="text-primary" />
+              Classroom Computer Vision Photo Attendance
+            </h2>
+            <p className="text-muted small mb-0">
+              Capture or upload a single photo of the entire classroom. OpenCV YuNet + SFace + Hungarian 1-to-1 matching marks enrolled consented students for <strong>{periodLabel}</strong>, alerts faculty on any unknown or wrong-section person, and erases classroom photos after <strong>90 days</strong> or semester completion.
+            </p>
+          </div>
+          <span className="badge bg-primary bg-opacity-10 text-primary border border-primary">
+            DPDP 90-Day Auto-Erase
+          </span>
+        </div>
+
+        <div className="row g-2 align-items-center mb-3">
+          <div className="col-12 col-md-7">
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              capture="environment"
+              aria-label="Capture or upload classroom photo"
+              data-testid="classroom-photo-input"
+              className="form-control"
+              onChange={handlePhotoSelected}
+            />
+          </div>
+          <div className="col-12 col-md-5 d-flex gap-2">
+            <button
+              type="button"
+              onClick={handleRunCvScan}
+              disabled={scanning || !imagePreview}
+              data-testid="run-cv-scan-btn"
+              className="btn btn-primary w-100 d-inline-flex align-items-center justify-content-center gap-2"
+            >
+              <Camera size={16} />
+              {scanning ? 'Analyzing Classroom Faces...' : 'Scan Class Photo & Mark Attendance'}
+            </button>
+          </div>
+        </div>
+
+        {imagePreview && (
+          <div className="mb-3">
+            <img
+              src={imagePreview}
+              alt="Classroom capture preview"
+              style={{ maxHeight: 180, borderRadius: '0.75rem', border: '1px solid #cbd5e1', objectFit: 'contain' }}
+            />
+          </div>
+        )}
+
+        {scanError && (
+          <div className="alert alert-danger py-2 px-3 small" data-testid="cv-scan-error">
+            {scanError}
+          </div>
+        )}
+
+        {crudStatusMsg && (
+          <div className="alert alert-success py-2 px-3 small" data-testid="cv-crud-status">
+            <CheckCircle2 size={14} className="me-1" /> {crudStatusMsg}
+          </div>
+        )}
+
+        {activeSession && (
+          <div className="mt-3 pt-3 border-top" data-testid="cv-active-session-summary">
+            <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+              <div className="small">
+                <strong>Session:</strong> <code>{activeSession.sessionId}</code> &bull;{' '}
+                Detected: <strong>{activeSession.detectedFacesCount}</strong> faces &bull;{' '}
+                Matched: <strong className="text-success">{activeSession.matchedCount}</strong> &bull;{' '}
+                Non-Class Alerts: <strong className="text-danger">{activeSession.unknownPersonCount}</strong>
+              </div>
+              <div className="small text-muted d-flex align-items-center gap-1">
+                <Clock size={13} />
+                {activeSession.imageErased
+                  ? `Photo Erased (${activeSession.erasureReason})`
+                  : `Auto-erases: ${new Date(activeSession.photoExpiresAt).toLocaleDateString()}`}
+              </div>
+            </div>
+
+            {/* Non-Class / Unknown Person Faculty Alerts */}
+            {activeSession.nonClassAlerts?.length > 0 && (
+              <div className="alert alert-danger mb-3" data-testid="cv-non-class-alerts">
+                <div className="fw-bold d-flex align-items-center gap-2 mb-2">
+                  <ShieldAlert size={16} />
+                  Faculty Alert: {activeSession.nonClassAlerts.length} Person(s) Not Enrolled in {activeSession.section}
+                </div>
+                <div className="d-grid gap-2">
+                  {activeSession.nonClassAlerts.map(alert => (
+                    <div
+                      key={alert.id}
+                      className="p-2 bg-white rounded border d-flex flex-wrap align-items-center justify-content-between gap-2 text-dark"
+                    >
+                      <div className="d-flex align-items-center gap-2">
+                        {alert.cropDataUrl && (
+                          <img
+                            src={alert.cropDataUrl}
+                            alt="Unmatched classroom face crop"
+                            style={{ width: 44, height: 44, borderRadius: '0.5rem', objectFit: 'cover', border: '1px solid #ef4444' }}
+                          />
+                        )}
+                        <div className="small">
+                          <div className="fw-bold d-flex align-items-center gap-1">
+                            <AlertTriangle size={13} className="text-danger" />
+                            {alert.classification === 'WRONG_CLASS_STUDENT'
+                              ? `Wrong Section Student (${alert.matchedRoll} — ${alert.matchedSection})`
+                              : 'Unrecognized Person / Non-Class Visitor'}
+                          </div>
+                          <div className="text-muted">{alert.message}</div>
+                          <div className="text-secondary">
+                            Status: <strong>{alert.resolutionStatus}</strong>
+                          </div>
+                        </div>
+                      </div>
+                      {alert.resolutionStatus === 'OPEN' && (
+                        <div className="btn-group btn-group-sm">
+                          <button
+                            type="button"
+                            className="btn btn-outline-secondary"
+                            onClick={() => handleResolveAlert(activeSession.sessionId, alert.id, 'DISMISSED_VISITOR')}
+                          >
+                            Dismiss Guest
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-outline-danger"
+                            onClick={() => handleResolveAlert(activeSession.sessionId, alert.id, 'ESCALATED_SECURITY')}
+                          >
+                            Notify Proctor
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Delayed Teacher Attendance CRUD */}
+            <div className="p-3 bg-light rounded-3 border mb-3">
+              <div className="fw-semibold small mb-2 d-flex align-items-center gap-1">
+                <Edit3 size={14} /> Delayed Attendance Correction CRUD (Allowed within 7 days of capture)
+              </div>
+              <form className="row g-2 align-items-end" onSubmit={handleDelayedRecordSave} data-testid="cv-delayed-crud-form">
+                <div className="col-12 col-md-4">
+                  <label htmlFor="cv-edit-roll" className="form-label small mb-1">Student</label>
+                  <select
+                    id="cv-edit-roll"
+                    className="form-select form-select-sm"
+                    value={editingRoll}
+                    onChange={e => setEditingRoll(e.target.value)}
+                  >
+                    <option value="">Select student in session...</option>
+                    {(activeSession.records || []).map(r => (
+                      <option key={r.rollNumber} value={r.rollNumber}>
+                        {r.rollNumber} — {r.name} ({r.status})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="col-6 col-md-2">
+                  <label htmlFor="cv-edit-status" className="form-label small mb-1">New Status</label>
+                  <select
+                    id="cv-edit-status"
+                    className="form-select form-select-sm"
+                    value={editStatus}
+                    onChange={e => setEditStatus(e.target.value)}
+                  >
+                    <option value="PRESENT">PRESENT</option>
+                    <option value="ABSENT">ABSENT</option>
+                    <option value="LATE">LATE</option>
+                    <option value="OD">OD</option>
+                  </select>
+                </div>
+                <div className="col-6 col-md-4">
+                  <label htmlFor="cv-edit-reason" className="form-label small mb-1">Update Reason *</label>
+                  <input
+                    id="cv-edit-reason"
+                    type="text"
+                    className="form-control form-control-sm"
+                    placeholder="e.g. Back-row student verified 2h post-class"
+                    value={editReason}
+                    onChange={e => setEditReason(e.target.value)}
+                  />
+                </div>
+                <div className="col-12 col-md-2">
+                  <button type="submit" className="btn btn-sm btn-primary w-100" disabled={!editingRoll}>
+                    Update Record
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {sessions.length > 0 && (
+          <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-2 border-top small">
+            <div>
+              <strong>Saved Photo Sessions ({sessions.length}):</strong>{' '}
+              {sessions.slice(0, 3).map(s => (
+                <span key={s.sessionId} className="me-2">
+                  <button
+                    type="button"
+                    className="btn btn-link btn-sm p-0 me-1"
+                    onClick={async () => {
+                      const detail = await apiClient.get(`/v1/attendance/photo-session/${s.sessionId}`)
+                      if (detail.data?.session) setActiveSession(detail.data.session)
+                    }}
+                  >
+                    {s.sessionDate} ({s.matchedCount}P/{s.unknownPersonCount}Alert)
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Delete ${s.sessionId}`}
+                    className="btn btn-link btn-sm text-danger p-0"
+                    onClick={() => handleDeleteSession(s.sessionId)}
+                  >
+                    <Trash2 size={12} />
+                  </button>
+                </span>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-danger"
+              onClick={handleSemesterErase}
+              data-testid="semester-erase-btn"
+            >
+              Erase Semester Photos (Keep Marks)
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

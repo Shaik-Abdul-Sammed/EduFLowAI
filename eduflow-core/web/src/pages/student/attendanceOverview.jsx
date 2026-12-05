@@ -14,7 +14,7 @@ const weeks = ['Week 1', 'Week 2', 'Week 3', 'Week 4', 'Week 5']
 
 export default function Page() {
   const [overall, setOverall] = useState(attendanceData.overall)
-  const [subjects, setSubjects] = useState(attendanceData.subjects)
+  const [subjects] = useState(attendanceData.subjects)
   const { heatmap } = attendanceData
   const [dbRecords, setDbRecords] = useState([])
   const pctColor = (p) => p >= 85 ? GREEN : p >= 75 ? BLUE : p >= 65 ? AMBER : RED
@@ -27,19 +27,27 @@ export default function Page() {
     async function loadLiveAttendance() {
       try {
         const studentId = (typeof localStorage !== 'undefined' && (localStorage.getItem('studentId') || localStorage.getItem('userId'))) || '1'
-        const res = await wakeUpFetch(`/api/v1/attendance/student/${studentId}`)
+        const token = typeof localStorage !== 'undefined' ? (localStorage.getItem('accessToken') || localStorage.getItem('token')) : null
+        const res = await wakeUpFetch(`/api/v1/attendance/student/${studentId}`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {}
+        })
         if (res.ok && mounted) {
           const data = await res.json()
           if (data && data.success) {
             if (typeof data.attendancePercentage === 'number') {
               setOverall(data.attendancePercentage)
             }
-            if (Array.isArray(data.records) && data.records.length > 0) {
-              setDbRecords(data.records)
+            const merged = Array.isArray(data.periodRecords) && data.periodRecords.length > 0
+              ? data.periodRecords
+              : (Array.isArray(data.records) ? data.records : [])
+            if (merged.length > 0) {
+              setDbRecords(merged)
             }
           }
         }
-      } catch {}
+      } catch (err) {
+        console.warn('[AttendanceOverview] Live attendance load skipped:', err?.message || err)
+      }
     }
     loadLiveAttendance()
     return () => { mounted = false }
@@ -50,15 +58,21 @@ export default function Page() {
     setPresenceConsented(nextConsented)
     setUpdatingConsent(true)
     try {
+      const token = typeof localStorage !== 'undefined' ? (localStorage.getItem('accessToken') || localStorage.getItem('token')) : null
       await wakeUpFetch('/api/v1/consent/presence-tracking', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
         body: JSON.stringify({
           consented: nextConsented,
           optOutReason: nextConsented ? '' : 'Student opt-out via Overview'
         })
       })
-    } catch {} finally {
+    } catch (err) {
+      console.warn('[AttendanceOverview] Consent toggle error:', err?.message || err)
+    } finally {
       setUpdatingConsent(false)
     }
   }
@@ -191,10 +205,11 @@ export default function Page() {
               <span className="badge bg-light text-dark border">{dbRecords.length} sessions logged</span>
             </div>
             <div className="table-responsive">
-              <table className="table table-hover align-middle mb-0">
+              <table className="table table-hover align-middle mb-0" data-testid="student-period-attendance-table">
                 <thead className="table-light">
                   <tr>
                     <th>Date</th>
+                    <th>Period</th>
                     <th>Course Code</th>
                     <th>Status</th>
                     <th>Audit & Verification</th>
@@ -202,17 +217,24 @@ export default function Page() {
                 </thead>
                 <tbody>
                   {dbRecords.map((r, idx) => (
-                    <tr key={idx}>
+                    <tr key={r.sessionId || idx}>
                       <td className="fw-semibold">{r.date}</td>
-                      <td className="fw-bold text-primary">{r.course_code || 'CS301'}</td>
+                      <td className="small text-secondary">{r.period || 'Regular Session'}</td>
+                      <td className="fw-bold text-primary">{r.course_code || r.courseCode || 'CS301'}</td>
                       <td>
-                        <span className={`badge ${r.status === 'PRESENT' ? 'bg-success' : 'bg-danger'}`}>
+                        <span className={`badge ${r.status === 'PRESENT' ? 'bg-success' : r.status === 'LATE' ? 'bg-warning text-dark' : 'bg-danger'}`}>
                           {r.status}
                         </span>
                       </td>
                       <td>
-                        {r.badge || r.review_state === 'faculty_override' ? (
-                          <span className="badge bg-secondary bg-opacity-25 text-dark border">Marked by faculty</span>
+                        {r.source === 'CV_CLASSROOM_SCAN' ? (
+                          <span className="badge bg-primary bg-opacity-10 text-primary border border-primary">
+                            CV Photo Scan{r.matchConfidence ? ` (${Math.round(r.matchConfidence * 100)}%)` : ''}
+                          </span>
+                        ) : r.badge || r.review_state === 'faculty_override' || r.source === 'FACULTY_OVERRIDE' ? (
+                          <span className="badge bg-secondary bg-opacity-25 text-dark border">
+                            {r.overrideReason ? `Updated by faculty: ${r.overrideReason}` : 'Marked by faculty'}
+                          </span>
                         ) : (
                           <span className="text-muted small">Auto-verified by BLE/AP</span>
                         )}

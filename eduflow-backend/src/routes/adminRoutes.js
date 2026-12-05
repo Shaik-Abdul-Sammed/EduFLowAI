@@ -4,6 +4,7 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import jwt from 'jsonwebtoken'
 import { authMiddleware, requireRole } from '../middleware/auth.js'
+import { adminStudents, dismissedStudents, nextStudentId } from '../services/studentRosterStore.js'
 import { pool } from '../db/pool.js'
 import { logger } from '../utils/logger.js'
 import { resetDemoData } from '../../scripts/reset-demo-data.js'
@@ -70,17 +71,7 @@ export function createAdminRouter() {
 
   router.use(authMiddleware)
 
-  // In-memory student roster store shared across admin, faculty, and HOD roles
-  let studentSeq = 4
-  let adminStudents = [
-    { id: 'STU001', name: 'Aarav Sharma', roll: '1ST21CS001', section: 'CSE-A', stream: 'CSE', year: 3, cgpa: 8.92, phone: '9876500011', email: 'aarav.sharma@eduflow.edu', photoUrl: '', status: 'Enrolled' },
-    { id: 'STU002', name: 'Diya Patel', roll: '1ST21CS002', section: 'CSE-A', stream: 'CSE', year: 3, cgpa: 9.15, phone: '9876500012', email: 'diya.patel@eduflow.edu', photoUrl: '', status: 'Enrolled' },
-    { id: 'STU003', name: 'Rohan Verma', roll: '1ST21EC014', section: 'ECE-B', stream: 'ECE', year: 3, cgpa: 7.84, phone: '9876500013', email: 'rohan.v@eduflow.edu', photoUrl: '', status: 'Enrolled' },
-    { id: 'STU004', name: 'Sneha Kulkarni', roll: '1ST22ME005', section: 'MECH-A', stream: 'MECH', year: 2, cgpa: 8.41, phone: '9876500014', email: 'sneha.k@eduflow.edu', photoUrl: '', status: 'Enrolled' }
-  ]
-  const dismissedStudents = []
-
-  // Standard student ID card avatar URL only — zero biometric template extraction or facial matching
+  // Standard student ID card / classroom roster reference portrait URL
   function sanitizeStudentPhotoUrl(rawUrl) {
     if (rawUrl === undefined || rawUrl === null || rawUrl === '') return { ok: true, value: '' }
     if (typeof rawUrl !== 'string') return { ok: false, error: 'photoUrl must be a string' }
@@ -193,10 +184,9 @@ export function createAdminRouter() {
       return res.status(409).json({ error: 'Roll number already exists' })
     }
 
-    studentSeq += 1
     const cleanStream = String(stream || 'CSE').trim().slice(0, 30) || 'CSE'
     const newStudent = {
-      id: `STU${String(studentSeq).padStart(3, '0')}`,
+      id: nextStudentId(),
       name: trimmedName,
       roll: trimmedRoll,
       section: typeof section === 'string' && section.trim() ? section.trim().slice(0, 30) : `${cleanStream}-A`,
@@ -206,6 +196,7 @@ export function createAdminRouter() {
       email: trimmedEmail || `${trimmedRoll.toLowerCase()}@eduflow.edu`,
       cgpa: parsedCgpa,
       photoUrl: photoCheck.value,
+      dpdpConsent: req.body?.dpdpConsent !== undefined ? Boolean(req.body.dpdpConsent) : Boolean(photoCheck.value),
       status: 'Enrolled',
       updatedAt: new Date().toISOString(),
       updatedBy: req.user?.email || req.user?.role || 'staff',
@@ -276,6 +267,12 @@ export function createAdminRouter() {
       const photoCheck = sanitizeStudentPhotoUrl(body.photoUrl)
       if (!photoCheck.ok) return res.status(400).json({ error: photoCheck.error })
       student.photoUrl = photoCheck.value
+      if (photoCheck.value && body.dpdpConsent === undefined) {
+        student.dpdpConsent = true
+      }
+    }
+    if (body.dpdpConsent !== undefined) {
+      student.dpdpConsent = Boolean(body.dpdpConsent)
     }
     if (body.status !== undefined && ['Enrolled', 'On Leave', 'Suspended'].includes(body.status)) {
       student.status = body.status

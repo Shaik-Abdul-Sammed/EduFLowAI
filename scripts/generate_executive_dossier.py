@@ -253,7 +253,7 @@ def build_pdf(target_path):
     pillars_summary_data = [
         [Paragraph("Architectural Pillar", table_header_style), Paragraph("Technical Implementation", table_header_style), Paragraph("Operational Guarantee Delivered", table_header_style)],
         [Paragraph("<b>Zero-Friction Presence</b>", table_cell_bold), Paragraph("Dual BLE 5.2 & Wi-Fi 6 AP telemetry with in-room RSSI bounding", table_cell_style), Paragraph("Eliminates biometric queues; sub-3s automated lecture ingestion", table_cell_style)],
-        [Paragraph("<b>DPDP Act 2023 Privacy</b>", table_cell_bold), Paragraph("Edge-salted ephemeral tokens, SHA-256 nonces, 90-day purging", table_cell_style), Paragraph("Zero unencrypted biometric templates or raw MACs stored on disk", table_cell_style)],
+        [Paragraph("<b>DPDP Act 2023 Privacy</b>", table_cell_bold), Paragraph("Opt-in CV & BLE consent, SHA-256 nonces, 90-day / semester-end photo purging", table_cell_style), Paragraph("Opt-out respected automatically; raw classroom photos purged after 90 days or semester end", table_cell_style)],
         [Paragraph("<b>Row-Level Isolation</b>", table_cell_bold), Paragraph("PostgreSQL Row-Level Security (RLS) bound to tenant token", table_cell_style), Paragraph("Enforced institutional boundary; zero unauthorized cross-tenant reads", table_cell_style)],
         [Paragraph("<b>High-Concurrency Queue</b>", table_cell_bold), Paragraph("Redis in-memory ring-buffer pipeline (BullMQ telemetry workers)", table_cell_style), Paragraph("Sub-15ms ingest latency under simultaneous 4,000-student rush", table_cell_style)]
     ]
@@ -709,8 +709,8 @@ def build_pdf(target_path):
         body_style
     ))
     elements.append(Paragraph(
-        "<b>No continuous GPS coordinates, biometric face templates, or raw MAC addresses are ever stored on disk.</b> "
-        "All telemetry packets are transformed into one-way cryptographic tokens at the network perimeter before database insertion.",
+        "<b>No continuous GPS coordinates or raw MAC addresses are stored on disk. Classroom CV photo scanning requires explicit DPDP opt-in consent and enforces 90-day default and end-of-semester photo erasure.</b> "
+        "BLE/Wi-Fi telemetry is converted to cryptographic tokens at the network perimeter, and opted-out students are excluded from automated CV matching.",
         body_style
     ))
 
@@ -797,7 +797,7 @@ def build_pdf(target_path):
         [Paragraph("Security Protocol", table_header_style), Paragraph("Cryptographic Implementation", table_header_style), Paragraph("Student Privacy Assurance", table_header_style)],
         [Paragraph("<b>Envelope Encryption</b>", table_cell_bold), Paragraph("AES-256 GCM authenticated encryption with per-semester master keys", table_cell_style), Paragraph("Zero plaintext student identifiers accessible to unauthorized administrators.", table_cell_style)],
         [Paragraph("<b>HSM Key Rotation</b>", table_cell_bold), Paragraph("Hardware Security Module (HSM) backed daily rotating salt derivations", table_cell_style), Paragraph("Cryptographic tokens expire automatically; previous tokens cannot be recomputed.", table_cell_style)],
-        [Paragraph("<b>Zero Biometric Storage</b>", table_cell_bold), Paragraph("Strict architectural prohibition against facial recognition or fingerprint scans", table_cell_style), Paragraph("Eliminates risk of biometric data theft, leaks, or statutory litigation.", table_cell_style)],
+        [Paragraph("<b>Opt-In CV &amp; 90-Day Erasure</b>", table_cell_bold), Paragraph("OpenCV YuNet+SFace matching under DPDP opt-in consent with 90-day &amp; semester-end purge", table_cell_style), Paragraph("Zero fingerprint scans; opted-out students excluded; temporary photos auto-erased keeping ledger marks.", table_cell_style)],
         [Paragraph("<b>Immutable Tamper Audit</b>", table_cell_bold), Paragraph("SHA-256 cryptographic chaining across all attendance record inserts", table_cell_style), Paragraph("Provides Court of Law evidentiary proof under Indian Evidence Act §65B.", table_cell_style)]
     ]
     key_table = Table(key_data, colWidths=[120, 202, 200])

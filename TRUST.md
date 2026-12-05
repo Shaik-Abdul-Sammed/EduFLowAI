@@ -59,7 +59,7 @@ The following operational risks exist for production deployments and must be act
 | **Fees, Receipts & Reminders** | Partial Remittance, Overpayment Guard, Scholarship Waiver, HMAC Verify | `tests/integration/fees.edge-cases.test.js` + `feeCollection.test.jsx` + `feeStatus.test.jsx` | `verified-by-test` | Connect live Razorpay keys in prod env |
 | **Auth, RBAC & Input Hardening** | JWT, Role Isolation, Lockout, Register Fix, XSS/Empty-State Suites | `tests/integration/auth.edge-cases.test.js` + `input-hardening.test.js` + `empty-states.test.js` | `verified-by-test` | Rotate production secrets regularly |
 | **Demo Mode Route Guarding** | Sidebar Filtering + `/demo-preview` Graceful Redirect (`VITE_DEMO_MODE=true`) | `src/__tests__/demoMode.test.jsx` | `verified-by-test` | Run live rehearsal Attempts 1 & 2 |
-| **Biometric Face-Scan Attendance** | Deferred Post-Demo Module (Not Implemented) | `docs/face-attendance-decision.md` | `blocked` | DPO review & DPDP DPIA required before coding |
+| **Classroom CV Photo Attendance** | OpenCV YuNet+SFace+Hungarian Scan, Non-Class Alerts, Delayed CRUD, Period Portal, 90-Day/Semester Purge | `tests/integration/photo-attendance.critical.test.js` + `classroomPhotoScanner.test.jsx` | `verified-by-test` | Complete formal DPO DPIA sign-off before live student launch |
 | **Preview / Prototype Modules (17 Routes)** | NAAC/NIRF/Resume/Proctor/Digital Twin/Budget/Appraisal/Transport/Student Exam Schedule | Route guard redirects to `/demo-preview` | `hidden-from-demo` | Test end-to-end before un-hiding |
 
 ---
@@ -90,3 +90,4 @@ npm run build 2>&1 | grep "DeanEscalationPage"
 - bulkImport
 - fees
 - authRoles
+- photoAttendance

@@ -160,3 +160,7 @@ eduflow-backend/uploads/*
 *.xlsx
 *.xls
 .docs/
+
+# Computer Vision ONNX model weights (downloaded via eduflow-backend/scripts/setup-cv-models.py)
+eduflow-backend/models/cv/*.onnx
+!eduflow-backend/models/cv/.gitkeep

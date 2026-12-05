@@ -46,4 +46,13 @@ router.get('/counseling-notes', AttendanceController.getCounselingNotes)
 router.post('/ble-sync', requireRole('faculty', 'admin', 'hod', 'teacher', 'staff'), AttendanceController.bleSync)
 router.get('/ble-roster/:courseId', requireRole('faculty', 'admin', 'hod', 'teacher', 'staff'), AttendanceController.getBleRoster)
 
+// Classroom Computer Vision Photo Attendance, Non-Class Alerts, Delayed CRUD & Retention Purge
+router.post('/photo-scan', requireRole('faculty', 'admin', 'hod', 'teacher', 'staff'), AttendanceController.scanClassroomPhoto)
+router.get('/photo-sessions', requireRole('faculty', 'admin', 'hod', 'teacher', 'staff'), AttendanceController.listPhotoSessions)
+router.get('/photo-session/:sessionId', requireRole('faculty', 'admin', 'hod', 'teacher', 'staff'), AttendanceController.getPhotoSession)
+router.put('/photo-session/:sessionId/records/:rollNumber', requireRole('faculty', 'admin', 'hod', 'teacher', 'staff'), AttendanceController.updatePhotoSessionRecord)
+router.patch('/photo-session/:sessionId/alerts/:alertId', requireRole('faculty', 'admin', 'hod', 'teacher', 'staff'), AttendanceController.resolveUnknownAlert)
+router.delete('/photo-session/:sessionId', requireRole('faculty', 'admin', 'hod', 'teacher', 'staff'), AttendanceController.deletePhotoSession)
+router.post('/photo-retention/purge', requireRole('faculty', 'admin', 'hod'), AttendanceController.purgePhotoRetention)
+
 export default router
