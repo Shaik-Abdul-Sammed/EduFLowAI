@@ -4,8 +4,30 @@ import { pool } from '../db/pool.js'
 import { seedDemoData } from '../../scripts/seed-demo.js'
 import { seedDeanAccount } from '../../scripts/seed-dean-account.js'
 
-// In-memory progressive backoff tracker for failed student login attempts
+// In-memory progressive backoff trackers for failed login attempts
 const failedStudentAttempts = new Map()
+const failedAccountAttempts = new Map()
+
+function isValidCalendarDob(rawDob) {
+  if (rawDob === undefined || rawDob === null || String(rawDob).trim() === '') return true
+  const trimmed = String(rawDob).trim()
+  let year, month, day
+  const iso = /^(\d{4})[-/.](\d{2})[-/.](\d{2})$/.exec(trimmed)
+  const dmy = /^(\d{2})[-/.](\d{2})[-/.](\d{4})$/.exec(trimmed)
+  const compactDmy = /^(\d{2})(\d{2})(\d{4})$/.exec(trimmed)
+  if (iso) {
+    year = Number(iso[1]); month = Number(iso[2]); day = Number(iso[3])
+  } else if (dmy) {
+    day = Number(dmy[1]); month = Number(dmy[2]); year = Number(dmy[3])
+  } else if (compactDmy) {
+    day = Number(compactDmy[1]); month = Number(compactDmy[2]); year = Number(compactDmy[3])
+  } else {
+    return false
+  }
+  if (month < 1 || month > 12 || day < 1 || day > 31 || year < 1900 || year > 2100) return false
+  const check = new Date(Date.UTC(year, month - 1, day))
+  return check.getUTCFullYear() === year && check.getUTCMonth() + 1 === month && check.getUTCDate() === day
+}
 
 export class AuthController {
   /**
@@ -23,6 +45,20 @@ export class AuthController {
 
       if (!targetEmail || !password) {
         return res.status(400).json({ error: 'Validation failed', message: 'Email and password are required' })
+      }
+
+      const attemptKey = targetEmail.toLowerCase()
+      const attemptRecord = failedAccountAttempts.get(attemptKey)
+      if (attemptRecord && attemptRecord.count >= 5) {
+        const elapsed = Date.now() - attemptRecord.lastAttempt
+        const backoffMs = Math.min(300000, 15000 * Math.pow(2, attemptRecord.count - 5))
+        if (elapsed < backoffMs) {
+          const remainingSecs = Math.ceil((backoffMs - elapsed) / 1000)
+          return res.status(429).json({
+            error: 'Too Many Requests',
+            message: `Account temporarily locked due to repeated failed attempts. Retry in ${remainingSecs}s.`
+          })
+        }
       }
 
       // Query user by email (case-insensitive and username fallback supported)
@@ -99,7 +135,13 @@ export class AuthController {
       }
 
       if (!user) {
+        const current = failedAccountAttempts.get(attemptKey) || { count: 0 }
+        failedAccountAttempts.set(attemptKey, { count: current.count + 1, lastAttempt: Date.now() })
         return res.status(401).json({ error: 'Invalid credentials' })
+      }
+
+      if (user.active === false || user.is_active === false || user.status === 'Deactivated') {
+        return res.status(403).json({ error: 'Account deactivated. Contact your institution administrator.' })
       }
 
       if (role && user.role !== role) {
@@ -114,8 +156,12 @@ export class AuthController {
         }
       }
       if (!isMatch) {
+        const current = failedAccountAttempts.get(attemptKey) || { count: 0 }
+        failedAccountAttempts.set(attemptKey, { count: current.count + 1, lastAttempt: Date.now() })
         return res.status(401).json({ error: 'Invalid credentials' })
       }
+
+      failedAccountAttempts.delete(attemptKey)
 
       const JWT_SECRET = process.env.JWT_SECRET || 'eduflow-secure-secret-key-123'
       const JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || 'eduflow-refresh-secret-key-456'
@@ -366,10 +412,40 @@ export class AuthController {
         return res.status(400).json({ error: 'students array is required and cannot be empty' })
       }
 
+      const validStudents = []
+      const failedErrors = []
+      const seenRolls = new Set()
+      students.forEach((st, idx) => {
+        const rollNumber = String(st?.rollNumber ?? st?.roll_number ?? st?.roll ?? '').trim()
+        if (!rollNumber) {
+          failedErrors.push({ index: idx, rollNumber: '', error: 'Roll number is required' })
+          return
+        }
+        if (seenRolls.has(rollNumber.toLowerCase())) {
+          failedErrors.push({ index: idx, rollNumber, error: 'Duplicate roll number in import payload' })
+          return
+        }
+        if (st?.dob && !isValidCalendarDob(st.dob)) {
+          failedErrors.push({ index: idx, rollNumber, error: `Invalid calendar DOB: ${st.dob}` })
+          return
+        }
+        seenRolls.add(rollNumber.toLowerCase())
+        validStudents.push({ ...st, rollNumber })
+      })
+
+      if (validStudents.length === 0) {
+        return res.status(400).json({
+          error: 'No valid student rows to import',
+          inserted: 0,
+          failed: failedErrors.length,
+          errors: failedErrors,
+        })
+      }
+
       const BATCH_SIZE = 500
       const batches = []
-      for (let i = 0; i < students.length; i += BATCH_SIZE) {
-        batches.push(students.slice(i, i + BATCH_SIZE))
+      for (let i = 0; i < validStudents.length; i += BATCH_SIZE) {
+        batches.push(validStudents.slice(i, i + BATCH_SIZE))
       }
 
       let insertedCount = 0
@@ -393,7 +469,7 @@ export class AuthController {
           let paramIdx = 1
 
           for (const st of batch) {
-            const rollNumber = (st.rollNumber || st.roll_number || st.roll || `STU-${Math.random().toString(36).substring(2, 7)}`).trim()
+            const rollNumber = st.rollNumber
             const name = (st.name || st.fullName || 'Enrolled Student').trim()
             const email = (st.email || `${rollNumber.toLowerCase().replace(/[^a-z0-9]/g, '')}@demo.edu`).trim()
             const dob = String(st.dob || '01012005').trim().replace(/[-/.\s]/g, '')
@@ -427,6 +503,9 @@ export class AuthController {
       return res.status(201).json({
         success: true,
         message: `Successfully provisioned ${insertedCount} students in ${batches.length} atomic batches`,
+        inserted: insertedCount,
+        failed: failedErrors.length,
+        errors: failedErrors,
         totalProcessed: insertedCount,
         batchesProcessed: batches.length,
         batchSize: BATCH_SIZE

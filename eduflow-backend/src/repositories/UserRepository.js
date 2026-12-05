@@ -23,6 +23,10 @@ export class UserRepository {
     return result.rows[0]
   }
 
+  static async findByUsername(institutionId, identifier) {
+    return UserRepository.findByUsernameOrEmail(institutionId, identifier)
+  }
+
   static async findByEmail(institutionId, email) {
     return UserRepository.findByUsernameOrEmail(institutionId, email)
   }
@@ -32,12 +36,16 @@ export class UserRepository {
     return result.rows[0]
   }
 
-  static async createUser({ institutionId, role, email, passwordHash, firstName, lastName }) {
+  static async createUser({ institutionId, role, email, username, passwordHash, name, firstName, lastName }) {
+    const effectiveEmail = email || username
+    const fullName = name || [firstName, lastName].filter(Boolean).join(' ') || 'User'
+    const first = firstName || fullName
+    const last = lastName || ''
     const result = await pool.query(
       `INSERT INTO users (institution_id, role, email, password_hash, first_name, last_name)
        VALUES ($1, $2, $3, $4, $5, $6)
        RETURNING id, role, email, first_name, last_name`,
-      [institutionId, role, email, passwordHash, firstName, lastName]
+      [institutionId, role, effectiveEmail, passwordHash, first, last]
     )
     return result.rows[0]
   }
