@@ -740,23 +740,53 @@ export function createAdminRouter() {
 
   router.post('/exams', (req, res) => {
     const { course, date, time = '10:00 AM – 01:00 PM', hall = 'LH-101', maxMarks = 100 } = req.body || {}
-    if (!course || !date) return res.status(400).json({ error: 'Course and exam date are required' })
-    if (Number(maxMarks) <= 0) return res.status(400).json({ error: 'Maximum marks must be greater than zero' })
+    const trimmedCourse = typeof course === 'string' ? course.trim() : ''
+    const trimmedDate = typeof date === 'string' ? date.trim() : ''
+    if (!trimmedCourse || !trimmedDate) {
+      return res.status(400).json({ error: 'Course and exam date are required' })
+    }
+
+    const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmedDate)
+    if (!isoMatch) {
+      return res.status(400).json({ error: 'Invalid exam date format; expected YYYY-MM-DD' })
+    }
+    const parsedDate = new Date(Date.UTC(Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3])))
+    if (
+      parsedDate.getUTCFullYear() !== Number(isoMatch[1]) ||
+      parsedDate.getUTCMonth() + 1 !== Number(isoMatch[2]) ||
+      parsedDate.getUTCDate() !== Number(isoMatch[3])
+    ) {
+      return res.status(400).json({ error: 'Invalid calendar exam date' })
+    }
+
+    const parsedMaxMarks = Number(maxMarks)
+    if (!Number.isFinite(parsedMaxMarks) || parsedMaxMarks <= 0 || parsedMaxMarks > 1000) {
+      return res.status(400).json({ error: 'Maximum marks must be a finite number between 1 and 1000' })
+    }
+
+    const conflict = adminExams.some(
+      e => e.date === trimmedDate && (e.course.toLowerCase() === trimmedCourse.toLowerCase() || (e.hall === hall && e.time === time))
+    )
+    if (conflict) {
+      return res.status(409).json({ error: 'Exam schedule conflict for course or hall slot' })
+    }
 
     const newExam = {
       id: `EX${adminExams.length + 101}`,
-      course,
-      date,
+      course: trimmedCourse,
+      date: trimmedDate,
       time,
       hall,
-      maxMarks: Number(maxMarks)
+      maxMarks: parsedMaxMarks
     }
     adminExams.push(newExam)
     res.status(201).json({ success: true, exam: newExam })
   })
 
   router.delete('/exams/:id', (req, res) => {
-    adminExams = adminExams.filter(e => e.id !== req.params.id)
+    const idx = adminExams.findIndex(e => e.id === req.params.id)
+    if (idx === -1) return res.status(404).json({ error: 'Exam not found' })
+    adminExams.splice(idx, 1)
     res.json({ success: true, message: 'Exam cancelled successfully' })
   })
 

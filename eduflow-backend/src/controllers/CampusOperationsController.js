@@ -1,5 +1,59 @@
+import jwt from 'jsonwebtoken'
 import { pool } from '../db/pool.js'
 import { AIService } from '../services/AIService.js'
+import { JWT_SECRET } from '../middleware/auth.js'
+
+function validateMarksPayload(marks, subject) {
+  if (marks === undefined) return { ok: true, marks: undefined }
+  if (!marks || typeof marks !== 'object' || Array.isArray(marks)) {
+    return { ok: false, error: 'Marks must be a key-value map of student IDs to scores' }
+  }
+  const maxInt = Number(subject?.maxInternal ?? 30)
+  const maxExt = Number(subject?.maxExternal ?? 70)
+  const maxTotal = maxInt + maxExt
+
+  for (const [studentKey, entry] of Object.entries(marks)) {
+    if (entry === '' || entry === null || entry === undefined || entry === 'AB') continue
+    if (typeof entry === 'object') {
+      if (entry.internal !== undefined && entry.internal !== '' && entry.internal !== null) {
+        const val = Number(entry.internal)
+        if (!Number.isFinite(val) || val < 0 || val > maxInt) {
+          return { ok: false, error: `Internal marks for ${studentKey} must be between 0 and ${maxInt}` }
+        }
+      }
+      if (entry.external !== undefined && entry.external !== '' && entry.external !== null) {
+        const val = Number(entry.external)
+        if (!Number.isFinite(val) || val < 0 || val > maxExt) {
+          return { ok: false, error: `External marks for ${studentKey} must be between 0 and ${maxExt}` }
+        }
+      }
+      if (entry.score !== undefined && entry.score !== '' && entry.score !== null) {
+        const val = Number(entry.score)
+        if (!Number.isFinite(val) || val < 0 || val > maxTotal) {
+          return { ok: false, error: `Total marks for ${studentKey} must be between 0 and ${maxTotal}` }
+        }
+      }
+    } else {
+      const val = Number(entry)
+      if (!Number.isFinite(val) || val < 0 || val > maxTotal) {
+        return { ok: false, error: `Marks for ${studentKey} must be between 0 and ${maxTotal}` }
+      }
+    }
+  }
+  return { ok: true, marks }
+}
+
+function resolveOptionalUserRole(req) {
+  if (req.user?.role) return req.user.role
+  const authHeader = req.headers?.authorization || ''
+  if (!authHeader.startsWith('Bearer ')) return null
+  try {
+    const decoded = jwt.verify(authHeader.slice(7), JWT_SECRET)
+    return decoded?.role || null
+  } catch {
+    return null
+  }
+}
 
 // In-memory fallbacks for resilient memory-mode execution & testing
 const memoryGrievances = [
@@ -1652,13 +1706,15 @@ export class CampusOperationsController {
       const subjectCode = (req.query.subject || 'PHY101').toUpperCase()
       const subject = defaultSubjects.find(s => s.code === subjectCode) || defaultSubjects[0]
       const subjectData = memoryMarksStore[subject.code] || { published: false, marks: {} }
+      const callerRole = resolveOptionalUserRole(req)
+      const hideDraftMarks = callerRole === 'student' && !subjectData.published
 
       res.json({
         success: true,
         subject,
         subjects: defaultSubjects,
         students: defaultMarksStudents,
-        marks: subjectData.marks || {},
+        marks: hideDraftMarks ? {} : (subjectData.marks || {}),
         published: Boolean(subjectData.published),
         updatedAt: subjectData.updatedAt || null
       })
@@ -1670,21 +1726,25 @@ export class CampusOperationsController {
   static async saveMarks(req, res) {
     try {
       const { subjectCode, marks, published = false } = req.body || {}
-      if (!subjectCode) return res.status(400).json({ error: 'Subject code is required' })
+      const trimmedCode = typeof subjectCode === 'string' ? subjectCode.trim().toUpperCase() : ''
+      if (!trimmedCode) return res.status(400).json({ error: 'Subject code is required' })
 
-      const code = subjectCode.toUpperCase()
-      memoryMarksStore[code] = {
+      const subject = defaultSubjects.find(s => s.code === trimmedCode) || defaultSubjects[0]
+      const validation = validateMarksPayload(marks ?? {}, subject)
+      if (!validation.ok) return res.status(400).json({ error: validation.error })
+
+      memoryMarksStore[trimmedCode] = {
         published: Boolean(published),
-        marks: marks || {},
+        marks: validation.marks || {},
         updatedAt: new Date().toISOString()
       }
 
       res.json({
         success: true,
         message: published ? 'Marks published successfully' : 'Marks draft saved successfully',
-        subjectCode: code,
+        subjectCode: trimmedCode,
         published: Boolean(published),
-        marks: memoryMarksStore[code].marks
+        marks: memoryMarksStore[trimmedCode].marks
       })
     } catch (err) {
       res.status(500).json({ error: err.message })
@@ -1694,22 +1754,28 @@ export class CampusOperationsController {
   static async publishMarks(req, res) {
     try {
       const { subjectCode, marks } = req.body || {}
-      if (!subjectCode) return res.status(400).json({ error: 'Subject code is required' })
+      const trimmedCode = typeof subjectCode === 'string' ? subjectCode.trim().toUpperCase() : ''
+      if (!trimmedCode) return res.status(400).json({ error: 'Subject code is required' })
 
-      const code = subjectCode.toUpperCase()
-      const existing = memoryMarksStore[code] || { marks: {} }
-      memoryMarksStore[code] = {
+      const subject = defaultSubjects.find(s => s.code === trimmedCode) || defaultSubjects[0]
+      const existing = memoryMarksStore[trimmedCode] || { marks: {} }
+      if (marks !== undefined) {
+        const validation = validateMarksPayload(marks, subject)
+        if (!validation.ok) return res.status(400).json({ error: validation.error })
+      }
+
+      memoryMarksStore[trimmedCode] = {
         published: true,
-        marks: marks || existing.marks,
+        marks: marks !== undefined ? marks : existing.marks,
         updatedAt: new Date().toISOString()
       }
 
       res.json({
         success: true,
-        message: `Marks for ${code} published successfully to student portal`,
-        subjectCode: code,
+        message: `Marks for ${trimmedCode} published successfully to student portal`,
+        subjectCode: trimmedCode,
         published: true,
-        marks: memoryMarksStore[code].marks
+        marks: memoryMarksStore[trimmedCode].marks
       })
     } catch (err) {
       res.status(500).json({ error: err.message })

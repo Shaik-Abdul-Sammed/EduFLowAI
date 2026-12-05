@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { CampusOperationsController } from '../controllers/CampusOperationsController.js'
 import { ProctoringController } from '../controllers/ProctoringController.js'
+import { authMiddleware, requireRole } from '../middleware/auth.js'
 
 export function createCampusOperationsRouter() {
   const router = Router()
@@ -76,8 +77,8 @@ export function createCampusOperationsRouter() {
 
   // Phase 7: Academics & Continuous Assessment Marks Entry
   router.get('/academics/marks', CampusOperationsController.getMarks)
-  router.post('/academics/marks', CampusOperationsController.saveMarks)
-  router.post('/academics/marks/publish', CampusOperationsController.publishMarks)
+  router.post('/academics/marks', authMiddleware, requireRole(['faculty', 'admin', 'hod']), CampusOperationsController.saveMarks)
+  router.post('/academics/marks/publish', authMiddleware, requireRole(['faculty', 'admin', 'hod']), CampusOperationsController.publishMarks)
 
   // Phase 8: Assignments & Student Submissions
   router.get('/academics/assignments', CampusOperationsController.getAssignments)
