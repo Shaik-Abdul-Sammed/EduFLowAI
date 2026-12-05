@@ -43,5 +43,98 @@
     "Faculty workload auto-balancer",
     "Budget variance forecaster",
     "Bus fleet GPS dispatch"
+  ],
+  "endpointAudit": [
+    {
+      "page": "pages/public/LoginPage.jsx:226",
+      "route": "POST /api/auth/login",
+      "backend": "authRoutes.js:144",
+      "match": "YES",
+      "note": "Returns token + user role"
+    },
+    {
+      "page": "pages/admin/studentManagement.jsx:35",
+      "route": "GET /api/admin/students",
+      "backend": "adminRoutes.js:414",
+      "match": "YES",
+      "note": "Admin-only until faculty CRUD update"
+    },
+    {
+      "page": "pages/admin/studentManagement.jsx:75",
+      "route": "POST /api/admin/students",
+      "backend": "adminRoutes.js:441",
+      "match": "YES",
+      "note": "Admin-only until faculty CRUD update"
+    },
+    {
+      "page": "pages/admin/studentManagement.jsx:121",
+      "route": "DELETE /api/admin/students/:id",
+      "backend": "adminRoutes.js:469",
+      "match": "YES",
+      "note": "PUT & student photoUrl added in student-management task"
+    },
+    {
+      "page": "pages/faculty/attendanceEntry.jsx:76,273,367",
+      "route": "GET/POST /api/v1/attendance/*",
+      "backend": "attendanceRoutes.js:22,46,47",
+      "match": "YES",
+      "note": "App.jsx imports only pages/faculty/attendanceEntry"
+    },
+    {
+      "page": "pages/student/attendanceOverview.jsx:30",
+      "route": "GET /api/v1/attendance/student/:id",
+      "backend": "attendanceRoutes.js:39",
+      "match": "YES",
+      "note": "Student ownership enforced"
+    },
+    {
+      "page": "pages/faculty/marksEntry.jsx:38,81,106",
+      "route": "GET/POST /api/academics/marks*",
+      "backend": "campusOperationsRoutes.js:78-80",
+      "match": "YES",
+      "note": "Save & publish marks"
+    },
+    {
+      "page": "pages/admin/examSetup.jsx:37,104",
+      "route": "GET/POST /api/admin/exams",
+      "backend": "adminRoutes.js:562,566",
+      "match": "YES",
+      "note": "Admin exam schedule management"
+    },
+    {
+      "page": "pages/student/examSchedule.jsx:24",
+      "route": "GET /api/admin/exams",
+      "backend": "adminRoutes.js:72",
+      "match": "NO",
+      "note": "403 Forbidden for student role; hidden-from-demo"
+    },
+    {
+      "page": "pages/admin/BulkStudentImportPage.jsx:96",
+      "route": "POST /api/v1/auth/bulk-student-import",
+      "backend": "AuthController.js:427",
+      "match": "NO",
+      "note": "Frontend expects inserted/failed; backend returns totalProcessed"
+    },
+    {
+      "page": "pages/admin/feeCollection.jsx:39,95",
+      "route": "GET/POST /api/admin/fees",
+      "backend": "adminRoutes.js:513,518",
+      "match": "YES",
+      "note": "Admin fee collection & record"
+    },
+    {
+      "page": "pages/student/feeStatus.jsx:30",
+      "route": "GET /api/v1/payments/student-fees",
+      "backend": "paymentRoutes.js:254",
+      "match": "YES",
+      "note": "Student fee status & receipt history"
+    },
+    {
+      "page": "pages/admin/auditLogs.jsx:172",
+      "route": "GET /api/v1/admin/audit-logs",
+      "backend": "adminRoutes.js:251",
+      "match": "YES",
+      "note": "App.jsx imports only pages/admin/auditLogs"
+    }
   ]
 }
