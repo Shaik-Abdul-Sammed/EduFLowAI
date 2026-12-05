@@ -693,7 +693,9 @@ export function createAdminRouter() {
   router.post('/fees', (req, res) => {
     const { studentRoll, studentName, amount, mode = 'Online', term = 'Term Fee' } = req.body || {}
     const numAmount = Number(amount)
-    if (!numAmount || numAmount <= 0) return res.status(400).json({ error: 'Positive fee amount required' })
+    if (!Number.isFinite(numAmount) || numAmount <= 0 || numAmount > 10000000) {
+      return res.status(400).json({ error: 'Positive finite fee amount (<= 1,00,00,000) required' })
+    }
 
     const receipt = {
       id: `FEE00${adminFees.length + 1}`,

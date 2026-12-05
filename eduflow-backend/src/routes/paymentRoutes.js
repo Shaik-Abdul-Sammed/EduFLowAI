@@ -253,7 +253,11 @@ export function createPaymentRouter() {
    */
   router.get('/student-fees', optionalAuth, async (req, res) => {
     try {
-      const studentRoll = req.user?.roll_number || req.query.studentRoll || '1ST21CS001'
+      const authenticatedRoll = req.user?.rollNumber || req.user?.roll_number || '1ST21CS001'
+      if (req.user?.role === 'student' && req.query.studentRoll && req.query.studentRoll !== authenticatedRoll) {
+        return res.status(403).json({ error: 'Forbidden: Students may only access their own fee ledger' })
+      }
+      const studentRoll = req.query.studentRoll || authenticatedRoll
       
       // Query PostgreSQL student_fee_payments if available
       try {
@@ -300,19 +304,38 @@ export function createPaymentRouter() {
    */
   router.post('/remit-fee', optionalAuth, async (req, res) => {
     try {
-      const { amount, description = 'Term 2 Tuition Fee Remittance', method = 'Online UPI', studentRoll = '1ST21CS001', studentName = 'Aarav Sharma' } = req.body || {}
-      const remitAmount = Number(amount) || studentFeeLedger.pendingAmount || 40000
-      if (remitAmount <= 0) {
+      const {
+        amount,
+        description = 'Term 2 Tuition Fee Remittance',
+        method = 'Online UPI',
+        studentRoll = '1ST21CS001',
+        studentName = 'Aarav Sharma',
+        scholarshipWaiver = false
+      } = req.body || {}
+
+      const authenticatedRoll = req.user?.rollNumber || req.user?.roll_number || '1ST21CS001'
+      if (req.user?.role === 'student' && studentRoll && studentRoll !== authenticatedRoll) {
+        return res.status(403).json({ error: 'Forbidden: Students cannot remit fees on behalf of another student' })
+      }
+
+      const rawAmount = amount === undefined ? (studentFeeLedger.pendingAmount || 40000) : Number(amount)
+      if (!Number.isFinite(rawAmount) || rawAmount < 0 || (!scholarshipWaiver && rawAmount === 0)) {
         return res.status(400).json({ error: 'Valid positive remittance amount is required' })
       }
+      if (rawAmount > studentFeeLedger.pendingAmount) {
+        return res.status(400).json({
+          error: `Overpayment blocked: amount ₹${rawAmount} exceeds pending balance ₹${studentFeeLedger.pendingAmount}`
+        })
+      }
+      const remitAmount = rawAmount
 
       const receiptNo = `RCP-2026-${Math.floor(1000 + Math.random() * 9000)}`
       const newTxn = {
         id: `TXN${Date.now().toString().slice(-4)}`,
         date: new Date().toISOString().split('T')[0],
-        description,
+        description: scholarshipWaiver ? `${description} (100% Scholarship Waiver)` : description,
         amount: remitAmount,
-        method,
+        method: scholarshipWaiver ? 'Scholarship Waiver' : method,
         status: 'paid',
         receipt: receiptNo
       }
@@ -322,14 +345,18 @@ export function createPaymentRouter() {
         await pool.query(
           `INSERT INTO student_fee_payments (student_roll, student_name, term, amount, method, status, receipt_no)
            VALUES ($1, $2, $3, $4, $5, 'paid', $6)`,
-          [studentRoll, studentName, description, remitAmount, method, receiptNo]
+          [studentRoll, studentName, newTxn.description, remitAmount, newTxn.method, receiptNo]
         )
       } catch (dbErr) {
         logger.debug?.('Fee DB insert fallback:', dbErr.message)
       }
 
-      studentFeeLedger.paidAmount += remitAmount
-      studentFeeLedger.pendingAmount = Math.max(0, studentFeeLedger.pendingAmount - remitAmount)
+      if (scholarshipWaiver && remitAmount === 0) {
+        studentFeeLedger.pendingAmount = 0
+      } else {
+        studentFeeLedger.paidAmount += remitAmount
+        studentFeeLedger.pendingAmount = Math.max(0, studentFeeLedger.pendingAmount - remitAmount)
+      }
       studentFeeLedger.transactions.unshift(newTxn)
 
       res.status(201).json({
