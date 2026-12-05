@@ -1,5 +1,6 @@
 import { NavLink } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
+import { isHiddenInDemo } from '../config/demoMode'
 
 const roleColors = {
   student: { bg: '#2563EB', light: 'rgba(37,99,235,0.1)', text: '#2563EB', icon: '👨‍🎓' },
@@ -155,7 +156,7 @@ export default function Sidebar({ isOpen, setOpen }) {
                 { to: '/admin-dashboard/live-data', icon: '🌐', label: 'Live Regulatory Feeds' },
                 { to: '/finance-dashboard', icon: '📊', label: 'Finance Overview (Read-Only)' },
                 { to: '/admin-dashboard/audit-logs', icon: '📋', label: 'Audit Logs' },
-              ].map(item => (
+              ].filter(item => !isHiddenInDemo(item.to)).map(item => (
                 <NavLink
                   key={item.to}
                   to={item.to}
@@ -197,7 +198,7 @@ export default function Sidebar({ isOpen, setOpen }) {
                 { to: '/finance-dashboard#scholarships', icon: '🎓', label: 'Scholarships & Waivers' },
                 { to: '/officer/finance', icon: '🏛️', label: 'Financial Reports' },
                 { to: '/admin-dashboard/insights/finance', icon: '📈', label: 'Budget Tracking' },
-              ].map(item => (
+              ].filter(item => !isHiddenInDemo(item.to)).map(item => (
                 <NavLink
                   key={item.to}
                   to={item.to}
@@ -236,7 +237,7 @@ export default function Sidebar({ isOpen, setOpen }) {
                 { to: '/officer/timetable', icon: '🕒', label: 'Timetable Officer' },
                 { to: '/officer/student-success', icon: '🎯', label: 'At-Risk Students' },
                 { to: '/officers-dashboard', icon: '⚡', label: 'AI Officers' },
-              ].map(item => (
+              ].filter(item => !isHiddenInDemo(item.to)).map(item => (
                 <NavLink
                   key={item.to}
                   to={item.to}
@@ -275,7 +276,7 @@ export default function Sidebar({ isOpen, setOpen }) {
                 { to: '/officer/accreditation', icon: '🏛️', label: 'Accreditation' },
                 { to: '/officer/student-success', icon: '🎯', label: 'Student Success' },
                 { to: '/officers-dashboard', icon: '⚡', label: 'My Officers' },
-              ].map(item => (
+              ].filter(item => !isHiddenInDemo(item.to)).map(item => (
                 <NavLink
                   key={item.to}
                   to={item.to}
@@ -316,7 +317,7 @@ export default function Sidebar({ isOpen, setOpen }) {
                 { to: '/student-dashboard/timetable', icon: '📅', label: 'Class & Lab Timetable' },
                 { to: '/student-dashboard/subject-marks', icon: '📈', label: 'Grades & Transcript' },
                 { to: '/student-dashboard/capstone-project', icon: '🚀', label: 'Capstone Projects' },
-              ].map(item => (
+              ].filter(item => !isHiddenInDemo(item.to)).map(item => (
                 <NavLink
                   key={item.to}
                   to={item.to}
@@ -359,7 +360,7 @@ export default function Sidebar({ isOpen, setOpen }) {
                 { to: '/student-dashboard/fee-status', icon: '💳', label: 'Fee Clearance' },
                 { to: '/student-dashboard/dean-escalation', icon: '📢', label: 'Dean Escalation Desk' },
                 { to: '/student-dashboard/grievances', icon: '⚖️', label: 'Grievance Cell' },
-              ].map(item => (
+              ].filter(item => !isHiddenInDemo(item.to)).map(item => (
                 <NavLink
                   key={item.to}
                   to={item.to}
@@ -402,7 +403,7 @@ export default function Sidebar({ isOpen, setOpen }) {
                 { to: '/faculty-dashboard/marks-entry', icon: '📈', label: 'Marks & Gradebook' },
                 { to: '/faculty-dashboard/rubric-builder', icon: '📐', label: 'Rubric Builder' },
                 { to: '/faculty-dashboard/class-discussion-board', icon: '💬', label: 'Discussion Board' },
-              ].map(item => (
+              ].filter(item => !isHiddenInDemo(item.to)).map(item => (
                 <NavLink
                   key={item.to}
                   to={item.to}
@@ -441,7 +442,7 @@ export default function Sidebar({ isOpen, setOpen }) {
                 { to: '/faculty-dashboard/plagiarism-checker', icon: '🔍', label: 'Plagiarism Checker' },
                 { to: '/faculty-dashboard/podcast-studio', icon: '🎙️', label: 'Podcast Studio' },
                 { to: '/faculty-dashboard/wallet', icon: '💳', label: 'Faculty Wallet' },
-              ].map(item => (
+              ].filter(item => !isHiddenInDemo(item.to)).map(item => (
                 <NavLink
                   key={item.to}
                   to={item.to}
@@ -480,7 +481,7 @@ export default function Sidebar({ isOpen, setOpen }) {
                 { to: '/parent-dashboard/child-marks', icon: '📈', label: 'Academic Performance' },
                 { to: '/parent-dashboard/fee-status', icon: '💳', label: 'Fee Clearance' },
                 { to: '/parent-dashboard/leave-status', icon: '📝', label: 'Leave & Permissions' },
-              ].map(item => (
+              ].filter(item => !isHiddenInDemo(item.to)).map(item => (
                 <NavLink
                   key={item.to}
                   to={item.to}

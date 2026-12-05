@@ -1,5 +1,5 @@
 import { useState, Suspense } from 'react'
-import { Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Outlet, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Brain } from 'lucide-react'
 import NavBar from './NavBar'
 import Sidebar from './Sidebar'
@@ -10,6 +10,7 @@ import AITutorWidget from './AITutorWidget'
 import CommandPalette from './CommandPalette'
 import Breadcrumbs from './Breadcrumbs'
 import { useAuth } from '../hooks/useAuth'
+import { isHiddenInDemo } from '../config/demoMode'
 
 export default function Layout({ routes }) {
   const { user, isAuthenticated } = useAuth()
@@ -17,6 +18,10 @@ export default function Layout({ routes }) {
   const navigate = useNavigate()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [expertModalOpen, setExpertModalOpen] = useState(false)
+
+  if (isHiddenInDemo(location.pathname)) {
+    return <Navigate to="/demo-preview" state={{ from: location.pathname }} replace />
+  }
 
   const isDashboardRoot = [
     '/',

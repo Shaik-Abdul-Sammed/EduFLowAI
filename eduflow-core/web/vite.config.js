@@ -5,7 +5,9 @@ import { visualizer } from 'rollup-plugin-visualizer'
 // https://vite.dev/config/
 export default defineConfig({
   define: {
-    'process.env': {},
+    'process.env': {
+      VITE_DEMO_MODE: process.env.VITE_DEMO_MODE || 'false',
+    },
   },
   server: {
     port: 5173,
