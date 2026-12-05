@@ -18,8 +18,8 @@ router.get('/queue/metrics', AttendanceController.getQueueMetrics)
 
 // Session-bound rotating code to prevent proxy attendance (Faculty-only)
 router.post('/session/:sessionId/code', requireRole('faculty', 'admin', 'hod', 'teacher'), AttendanceController.generateSessionCode)
-router.get('/session/:sessionId/review-roster', AttendanceController.getSessionReviewRoster)
-router.post('/session/:sessionId/finalize', AttendanceController.finalizeAttendanceSession)
+router.get('/session/:sessionId/review-roster', requireRole('faculty', 'admin', 'hod', 'teacher', 'staff'), AttendanceController.getSessionReviewRoster)
+router.post('/session/:sessionId/finalize', requireRole('faculty', 'admin', 'hod', 'teacher', 'staff'), AttendanceController.finalizeAttendanceSession)
 
 // Per-room RSSI calibration
 router.post('/rooms/:roomId/calibrate', requireRole('admin', 'hod', 'staff'), AttendanceController.calibrateRoom)
@@ -43,7 +43,7 @@ router.post('/sync-now', requireRole('admin', 'hod'), AttendanceController.syncN
 router.post('/notify-parents', requireRole('admin', 'hod'), AttendanceController.notifyParents)
 router.post('/counseling-note', AttendanceController.logCounselingNote)
 router.get('/counseling-notes', AttendanceController.getCounselingNotes)
-router.post('/ble-sync', AttendanceController.bleSync)
-router.get('/ble-roster/:courseId', AttendanceController.getBleRoster)
+router.post('/ble-sync', requireRole('faculty', 'admin', 'hod', 'teacher', 'staff'), AttendanceController.bleSync)
+router.get('/ble-roster/:courseId', requireRole('faculty', 'admin', 'hod', 'teacher', 'staff'), AttendanceController.getBleRoster)
 
 export default router

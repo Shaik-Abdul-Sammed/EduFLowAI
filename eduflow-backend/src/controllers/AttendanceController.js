@@ -463,11 +463,27 @@ export class AttendanceController {
         }
       }
 
-      // Statutory validation: modifying attendance past 7-day window is rejected
+      // Statutory & calendar validation: reject malformed, rolled-over, future, or >7-day stale dates
       if (date) {
-        const recordDate = new Date(date)
+        const isoMatch = typeof date === 'string' && /^(\d{4})-(\d{2})-(\d{2})$/.exec(date.trim())
+        const recordDate = isoMatch
+          ? new Date(Date.UTC(Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3])))
+          : new Date(date)
+        if (
+          Number.isNaN(recordDate.getTime()) ||
+          (isoMatch && (
+            recordDate.getUTCFullYear() !== Number(isoMatch[1]) ||
+            recordDate.getUTCMonth() + 1 !== Number(isoMatch[2]) ||
+            recordDate.getUTCDate() !== Number(isoMatch[3])
+          ))
+        ) {
+          return res.status(400).json({ error: 'Invalid attendance date supplied' })
+        }
         const now = new Date()
         const diffDays = (now.getTime() - recordDate.getTime()) / (1000 * 60 * 60 * 24)
+        if (diffDays < -1) {
+          return res.status(400).json({ error: 'Cannot mark attendance for a future date' })
+        }
         if (diffDays > 7) {
           return res.status(400).json({ error: 'Modifying attendance past the 7-day statutory window is rejected' })
         }
