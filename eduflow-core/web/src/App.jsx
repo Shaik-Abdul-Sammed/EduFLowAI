@@ -86,6 +86,7 @@ const ScholarshipManagementPage = lazy(() => import('./pages/admin/ScholarshipMa
 const PlacementDrivesPage = lazy(() => import('./pages/admin/PlacementDrivesPage'))
 const StudentMockTestPage = lazy(() => import('./pages/student/StudentMockTestPage'))
 const BulkStudentImportPage = lazy(() => import('./pages/admin/BulkStudentImportPage'))
+const StudentManagementPage = lazy(() => import('./pages/admin/studentManagement'))
 const BulkDataImportPage = lazy(() => import('./pages/admin/BulkDataImportPage'))
 const CertificatePage = lazy(() => import('./pages/student/CertificatePage'))
 const DegreeAuditPage = lazy(() => import('./pages/admin/DegreeAuditPage'))
@@ -298,6 +299,7 @@ const explicitRoutePaths = new Set([
   '/student/certificates',
   '/faculty-dashboard',
   '/faculty-dashboard/attendance-entry',
+  '/faculty-dashboard/student-management',
   '/faculty-dashboard/attendance-analytics',
   '/faculty-dashboard/exam-question-generator',
   '/faculty-dashboard/student-escalations',
@@ -633,6 +635,16 @@ function App() {
             element={<DashboardHome role="faculty" routes={groupedRoutes.faculty || []} />}
           />
           <Route path="/faculty-dashboard/attendance-entry" element={<AttendanceEntryPage />} />
+          <Route
+            path="/faculty-dashboard/student-management"
+            element={
+              <ErrorBoundary>
+                <Suspense fallback={<div className="container py-4"><SkeletonLoader variant="card" /></div>}>
+                  <StudentManagementPage />
+                </Suspense>
+              </ErrorBoundary>
+            }
+          />
           <Route path="/faculty-dashboard/attendance-analytics" element={<AttendanceAnalyticsPage />} />
           <Route path="/faculty-dashboard/exam-question-generator" element={<ExamQuestionGeneratorPage />} />
           <Route path="/faculty-dashboard/student-escalations" element={<StudentEscalationsPage />} />

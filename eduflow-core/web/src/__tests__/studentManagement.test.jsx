@@ -149,4 +149,47 @@ describe('StudentManagement Component (Tier A Verified Flow)', () => {
     expect(await screen.findByTestId('student-api-error')).toBeInTheDocument()
     expect(screen.getByText(/Database connection failed/i)).toBeInTheDocument()
   })
+
+  it('edits an existing student with individual photoUrl and calls PUT API', async () => {
+    apiClient.get.mockResolvedValueOnce({
+      data: { success: true, data: mockStudents }
+    })
+    apiClient.put.mockResolvedValueOnce({
+      data: {
+        success: true,
+        student: {
+          ...mockStudents[0],
+          name: 'Aarav Sharma Updated',
+          phone: '9876543210',
+          photoUrl: 'https://example.edu/photos/aarav.jpg'
+        }
+      }
+    })
+
+    render(
+      <BrowserRouter>
+        <StudentManagementPage />
+      </BrowserRouter>
+    )
+
+    await waitFor(() => {
+      expect(screen.getByTestId('student-row-STU001')).toBeInTheDocument()
+    })
+
+    const editBtns = screen.getAllByRole('button', { name: /Edit/i })
+    fireEvent.click(editBtns[0])
+
+    fireEvent.change(screen.getByLabelText(/STUDENT FULL NAME/i), { target: { value: 'Aarav Sharma Updated' } })
+    fireEvent.change(screen.getByLabelText(/OR PHOTO URL/i), { target: { value: 'https://example.edu/photos/aarav.jpg' } })
+    fireEvent.submit(screen.getByTestId('create-student-form'))
+
+    await waitFor(() => {
+      expect(apiClient.put).toHaveBeenCalledWith('/admin/students/STU001', expect.objectContaining({
+        name: 'Aarav Sharma Updated',
+        photoUrl: 'https://example.edu/photos/aarav.jpg'
+      }))
+    })
+
+    expect(await screen.findByText('Aarav Sharma Updated')).toBeInTheDocument()
+  })
 })

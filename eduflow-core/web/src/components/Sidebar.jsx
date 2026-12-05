@@ -394,6 +394,7 @@ export default function Sidebar({ isOpen, setOpen }) {
               </div>
               {[
                 { to: '/faculty-dashboard/attendance-entry', icon: '📝', label: 'Take Attendance' },
+                { to: '/faculty-dashboard/student-management', icon: '👨‍🎓', label: 'Student Roster & Photos' },
                 { to: '/faculty-dashboard/attendance-analytics', icon: '📊', label: 'Attendance Analytics' },
                 { to: '/faculty-dashboard/student-escalations', icon: '📢', label: 'Student Escalations & AI' },
                 { to: '/faculty-dashboard/speed-grader', icon: '⚡', label: 'SpeedGrader AI' },

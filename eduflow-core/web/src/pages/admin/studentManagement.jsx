@@ -1,30 +1,40 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useContext } from 'react'
+import { useLocation } from 'react-router-dom'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import ConfirmationModal from '../../components/ConfirmationModal'
 import SkeletonLoader from '../../components/SkeletonLoader'
 import { exportToCSV } from '../../utils/exportToCSV'
 import { useAutoSave } from '../../hooks/useAutoSave'
 import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts'
+import { AuthContext } from '../../context/AuthContext'
 import apiClient from '../../services/apiClient'
 
 const PURPLE = '#7C3AED'
 const AMBER = '#F59E0B'
 const GREEN = '#10B981'
 const BLUE = '#2563EB'
+const MAX_PHOTO_BYTES = 512 * 1024
+const EMPTY_STUDENT_FORM = { name: '', roll: '', section: 'MPC-A', stream: 'MPC', year: 1, contact: '', photoUrl: '' }
 
 export default function Page() {
+  const location = useLocation()
+  const auth = useContext(AuthContext)
+  const resolvedRole = auth?.user?.role || (location.pathname.startsWith('/faculty-dashboard') ? 'faculty' : 'admin')
+  const roleLabel = resolvedRole === 'faculty' ? 'Faculty' : resolvedRole === 'hod' ? 'HOD' : 'Admin'
+
   const [students, setStudents] = useState([])
   const [loading, setLoading] = useState(true)
   const [apiError, setApiError] = useState(null)
   const [search, setSearch] = useState('')
   const [streamFilter, setStreamFilter] = useState('ALL')
   const [showForm, setShowForm] = useState(false)
+  const [editingId, setEditingId] = useState(null)
   const [selectedIds, setSelectedIds] = useState([])
   const [deleteModalOpen, setDeleteModalOpen] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [formError, setFormError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [form, setForm] = useState({ name: '', roll: '', section: 'MPC-A', stream: 'MPC', year: 1, contact: '' })
+  const [form, setForm] = useState(EMPTY_STUDENT_FORM)
 
   const { clearDraft } = useAutoSave('admin_student_form', form, setForm)
 
@@ -41,7 +51,8 @@ export default function Page() {
         section: s.section || 'SEC-A',
         stream: s.stream || s.department_code || 'MPC',
         year: s.year || 1,
-        contact: s.contact || s.phone || '9876543210'
+        contact: s.contact || s.phone || '9876543210',
+        photoUrl: s.photoUrl || s.photo_url || ''
       })))
     } catch (err) {
       console.error('[StudentManagement] Fetch error:', err)
@@ -55,7 +66,51 @@ export default function Page() {
     fetchStudents()
   }, [])
 
-  async function handleCreate(e) {
+  function openCreateForm() {
+    setEditingId(null)
+    setFormError('')
+    setForm(EMPTY_STUDENT_FORM)
+    setShowForm(true)
+  }
+
+  function openEditForm(student) {
+    setEditingId(student.id)
+    setFormError('')
+    setForm({
+      name: student.name || '',
+      roll: student.roll || '',
+      section: student.section || 'MPC-A',
+      stream: student.stream || 'MPC',
+      year: Number(student.year) || 1,
+      contact: student.contact || '',
+      photoUrl: student.photoUrl || ''
+    })
+    setShowForm(true)
+  }
+
+  function handlePhotoFileChange(e) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    const allowedTypes = ['image/png', 'image/jpeg', 'image/webp']
+    if (!allowedTypes.includes(file.type)) {
+      setFormError('Student profile photo must be a PNG, JPEG, or WEBP image.')
+      return
+    }
+    if (file.size > MAX_PHOTO_BYTES) {
+      setFormError('Student profile photo must be 512 KB or smaller.')
+      return
+    }
+    setFormError('')
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setForm(prev => ({ ...prev, photoUrl: reader.result }))
+      }
+    }
+    reader.readAsDataURL(file)
+  }
+
+  async function handleSaveStudent(e) {
     if (e?.preventDefault) e.preventDefault()
     setFormError('')
 
@@ -65,53 +120,81 @@ export default function Page() {
       return
     }
 
-    if (students.some(s => s.roll?.trim().toUpperCase() === form.roll?.trim().toUpperCase())) {
+    const duplicateRoll = students.some(
+      s => s.id !== editingId && s.roll?.trim().toUpperCase() === form.roll?.trim().toUpperCase()
+    )
+    if (duplicateRoll) {
       setFormError(`Roll number ${form.roll.toUpperCase()} is already assigned to an enrolled student.`)
       return
     }
 
+    const payload = {
+      name: form.name.trim(),
+      roll: form.roll.trim(),
+      stream: form.stream,
+      section: form.section,
+      year: form.year,
+      phone: cleanPhone,
+    }
+    if (form.photoUrl) {
+      payload.photoUrl = form.photoUrl.trim()
+    } else if (editingId) {
+      payload.photoUrl = ''
+    }
+
     setIsSubmitting(true)
     try {
-      const res = await apiClient.post('/admin/students', {
-        name: form.name.trim(),
-        roll: form.roll.trim(),
-        stream: form.stream,
-        year: form.year,
-        phone: cleanPhone
-      })
+      if (editingId) {
+        const res = await apiClient.put(`/admin/students/${editingId}`, payload)
+        const updated = res.data?.student || { id: editingId, ...form, contact: cleanPhone }
+        setStudents(prev => prev.map(s => (s.id === editingId ? {
+          id: updated.id || editingId,
+          name: updated.name ?? payload.name,
+          roll: updated.roll ?? payload.roll,
+          section: updated.section ?? form.section,
+          stream: updated.stream ?? form.stream,
+          year: updated.year ?? form.year,
+          contact: updated.phone ?? cleanPhone,
+          photoUrl: updated.photoUrl ?? form.photoUrl
+        } : s)))
+      } else {
+        const res = await apiClient.post('/admin/students', payload)
+        const newStudent = res.data?.student || {
+          ...form,
+          contact: cleanPhone,
+          id: `S00${students.length + 1}`
+        }
 
-      const newStudent = res.data?.student || {
-        ...form,
-        contact: cleanPhone,
-        id: `S00${students.length + 1}`
+        setStudents(prev => [...prev, {
+          id: newStudent.id,
+          name: newStudent.name,
+          roll: newStudent.roll,
+          section: newStudent.section || form.section,
+          stream: newStudent.stream || form.stream,
+          year: newStudent.year || form.year,
+          contact: cleanPhone,
+          photoUrl: newStudent.photoUrl ?? form.photoUrl ?? ''
+        }])
       }
 
-      setStudents(prev => [...prev, {
-        id: newStudent.id,
-        name: newStudent.name,
-        roll: newStudent.roll,
-        section: form.section,
-        stream: newStudent.stream || form.stream,
-        year: newStudent.year || form.year,
-        contact: cleanPhone
-      }])
-
       setShowForm(false)
-      setForm({ name: '', roll: '', section: 'MPC-A', stream: 'MPC', year: 1, contact: '' })
+      setEditingId(null)
+      setForm(EMPTY_STUDENT_FORM)
       clearDraft()
     } catch (err) {
-      console.error('[StudentManagement] Create error:', err)
-      setFormError(err.response?.data?.error || err.message || 'Failed to create student on server')
+      console.error('[StudentManagement] Save error:', err)
+      setFormError(err.response?.data?.error || err.message || 'Failed to save student on server')
     } finally {
       setIsSubmitting(false)
     }
   }
 
   useKeyboardShortcuts({
-    onNew: () => setShowForm(true),
-    onSubmit: handleCreate,
+    onNew: openCreateForm,
+    onSubmit: handleSaveStudent,
     onEscape: () => {
       setShowForm(false)
+      setEditingId(null)
       setDeleteModalOpen(false)
     }
   })
@@ -167,7 +250,7 @@ export default function Page() {
   })
 
   return (
-    <RolePageTemplate role="Admin" title="Student Management" description="Register new students, assign streams, group classrooms, and maintain directories.">
+    <RolePageTemplate role={roleLabel} title="Student Management" description="Register new students, upload ID portraits, update rosters, and maintain directories.">
       <div style={{ display: 'grid', gap: '1.25rem' }}>
 
         {apiError && (
@@ -246,7 +329,7 @@ export default function Page() {
             <button
               type="button"
               className="btn btn-primary"
-              onClick={() => setShowForm(true)}
+              onClick={openCreateForm}
               style={{ fontWeight: 700, borderRadius: '0.75rem' }}
               data-testid="enroll-student-btn"
             >
@@ -255,13 +338,15 @@ export default function Page() {
           </div>
         </div>
 
-        {/* Inline enrollment modal */}
+        {/* Inline enrollment / edit modal */}
         {showForm && (
           <div className="card border-0 shadow-sm" style={{ borderRadius: '1.25rem', border: `2px dashed ${PURPLE}50` }} data-testid="student-form-card">
             <div className="card-body p-4">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
-                <h2 style={{ fontSize: '1.1rem', fontWeight: 800, margin: 0 }}>Enroll New Student Profile</h2>
-                <button type="button" className="btn-close" onClick={() => setShowForm(false)} />
+                <h2 style={{ fontSize: '1.1rem', fontWeight: 800, margin: 0 }}>
+                  {editingId ? 'Edit Student Profile & ID Photo' : 'Enroll New Student Profile'}
+                </h2>
+                <button type="button" className="btn-close" aria-label="Close form" onClick={() => { setShowForm(false); setEditingId(null) }} />
               </div>
 
               {formError && (
@@ -270,7 +355,7 @@ export default function Page() {
                 </div>
               )}
 
-              <form onSubmit={handleCreate} style={{ display: 'grid', gap: '1rem' }} data-testid="create-student-form">
+              <form onSubmit={handleSaveStudent} style={{ display: 'grid', gap: '1rem' }} data-testid="create-student-form">
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem' }}>
                   <div>
                     <label htmlFor="student-full-name" style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748b', display: 'block', marginBottom: '0.35rem' }}>STUDENT FULL NAME *</label>
@@ -307,6 +392,9 @@ export default function Page() {
                       <option value="MPC">MPC (Maths, Physics, Chem)</option>
                       <option value="BIPC">BIPC (Biology, Physics, Chem)</option>
                       <option value="MBIPC">MBIPC (Maths + Bio integrated)</option>
+                      <option value="CSE">CSE</option>
+                      <option value="ECE">ECE</option>
+                      <option value="MECH">MECH</option>
                     </select>
                   </div>
                   <div>
@@ -329,6 +417,8 @@ export default function Page() {
                     >
                       <option value={1}>1st Year (Junior Intermediate)</option>
                       <option value={2}>2nd Year (Senior Intermediate)</option>
+                      <option value={3}>3rd Year</option>
+                      <option value={4}>4th Year</option>
                     </select>
                   </div>
                   <div>
@@ -343,14 +433,54 @@ export default function Page() {
                       onChange={e => setForm(p => ({ ...p, contact: e.target.value }))}
                     />
                   </div>
+                  <div>
+                    <label htmlFor="student-photo-file" style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748b', display: 'block', marginBottom: '0.35rem' }}>STUDENT ID PHOTO (PNG/JPEG/WEBP, MAX 512 KB)</label>
+                    <input
+                      id="student-photo-file"
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      className="form-control"
+                      data-testid="student-photo-input"
+                      onChange={handlePhotoFileChange}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="student-photo-url" style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748b', display: 'block', marginBottom: '0.35rem' }}>OR PHOTO URL (OPTIONAL)</label>
+                    <div className="d-flex gap-2 align-items-center">
+                      <input
+                        id="student-photo-url"
+                        type="url"
+                        className="form-control"
+                        placeholder="https://example.edu/photos/student.jpg"
+                        value={form.photoUrl}
+                        onChange={e => setForm(p => ({ ...p, photoUrl: e.target.value }))}
+                      />
+                      {form.photoUrl && (
+                        <>
+                          <img
+                            src={form.photoUrl}
+                            alt="Student preview"
+                            style={{ width: 38, height: 38, borderRadius: '50%', objectFit: 'cover', border: '1px solid #cbd5e1' }}
+                          />
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-outline-secondary"
+                            onClick={() => setForm(p => ({ ...p, photoUrl: '' }))}
+                          >
+                            Clear
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.5rem' }}>
-                  <button type="button" className="btn btn-outline-secondary" onClick={() => setShowForm(false)} disabled={isSubmitting}>
+                  <button type="button" className="btn btn-outline-secondary" onClick={() => { setShowForm(false); setEditingId(null) }} disabled={isSubmitting}>
                     Cancel
                   </button>
                   <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
-                    {isSubmitting ? 'Registering...' : '💾 Register & Enroll Student'}
+                    {isSubmitting ? 'Saving...' : editingId ? '💾 Save Student Changes' : '💾 Register & Enroll Student'}
                   </button>
                 </div>
               </form>
@@ -384,7 +514,7 @@ export default function Page() {
                         }}
                       />
                     </th>
-                    {['Student ID', 'Full Name', 'Roll Number', 'Section', 'Stream', 'Year', 'Parent Contact', 'Action'].map(h => (
+                    {['Student ID', 'Photo', 'Full Name', 'Roll Number', 'Section', 'Stream', 'Year', 'Parent Contact', 'Action'].map(h => (
                       <th key={h} style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: '#64748b', whiteSpace: 'nowrap' }}>{h}</th>
                     ))}
                   </tr>
@@ -392,7 +522,7 @@ export default function Page() {
                 <tbody>
                   {filtered.length === 0 ? (
                     <tr>
-                      <td colSpan="9" className="text-center py-5 text-muted" data-testid="empty-students">
+                      <td colSpan="10" className="text-center py-5 text-muted" data-testid="empty-students">
                         <div style={{ fontSize: '2rem', marginBottom: '0.5rem' }}>🔍</div>
                         <div className="fw-semibold">No students found</div>
                         <div className="small">Try adjusting your search query or stream filter.</div>
@@ -419,6 +549,33 @@ export default function Page() {
                             />
                           </td>
                           <td style={{ fontSize: '0.82rem', color: '#64748b', fontWeight: 700 }}>{s.id}</td>
+                          <td>
+                            {s.photoUrl ? (
+                              <img
+                                src={s.photoUrl}
+                                alt={`${s.name} portrait`}
+                                style={{ width: 34, height: 34, borderRadius: '50%', objectFit: 'cover', border: '1px solid #cbd5e1' }}
+                              />
+                            ) : (
+                              <div
+                                aria-label={`${s.name} initials`}
+                                style={{
+                                  width: 34,
+                                  height: 34,
+                                  borderRadius: '50%',
+                                  background: '#e2e8f0',
+                                  color: '#475569',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  fontWeight: 700,
+                                  fontSize: '0.8rem'
+                                }}
+                              >
+                                {s.name?.charAt(0)?.toUpperCase() || 'S'}
+                              </div>
+                            )}
+                          </td>
                           <td style={{ fontSize: '0.875rem', fontWeight: 700 }}>{s.name}</td>
                           <td style={{ fontSize: '0.875rem', fontWeight: 600, color: BLUE }}>{s.roll}</td>
                           <td><span className="badge text-bg-light" style={{ border: '1px solid var(--border-color)' }}>{s.section}</span></td>
@@ -426,18 +583,29 @@ export default function Page() {
                           <td style={{ fontWeight: 700 }}>Year {s.year}</td>
                           <td style={{ fontSize: '0.82rem', color: '#64748b' }}>📞 {s.contact}</td>
                           <td>
-                            <button
-                              type="button"
-                              className="btn btn-sm btn-outline-danger"
-                              onClick={() => {
-                                setDeleteTarget({ isBulk: false, id: s.id, name: s.name })
-                                setDeleteModalOpen(true)
-                              }}
-                              style={{ fontSize: '0.72rem' }}
-                              title="Dismiss student profile"
-                            >
-                              Dismiss 🗑️
-                            </button>
+                            <div className="d-flex gap-1">
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-outline-primary"
+                                onClick={() => openEditForm(s)}
+                                style={{ fontSize: '0.72rem' }}
+                                title="Edit student profile and photo"
+                              >
+                                Edit ✏️
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-outline-danger"
+                                onClick={() => {
+                                  setDeleteTarget({ isBulk: false, id: s.id, name: s.name })
+                                  setDeleteModalOpen(true)
+                                }}
+                                style={{ fontSize: '0.72rem' }}
+                                title="Dismiss student profile"
+                              >
+                                Dismiss 🗑️
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       )

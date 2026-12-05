@@ -69,6 +69,252 @@ export function createAdminRouter() {
   router.post('/reset-demo-data', handleResetDemoData)
 
   router.use(authMiddleware)
+
+  // In-memory student roster store shared across admin, faculty, and HOD roles
+  let studentSeq = 4
+  let adminStudents = [
+    { id: 'STU001', name: 'Aarav Sharma', roll: '1ST21CS001', section: 'CSE-A', stream: 'CSE', year: 3, cgpa: 8.92, phone: '9876500011', email: 'aarav.sharma@eduflow.edu', photoUrl: '', status: 'Enrolled' },
+    { id: 'STU002', name: 'Diya Patel', roll: '1ST21CS002', section: 'CSE-A', stream: 'CSE', year: 3, cgpa: 9.15, phone: '9876500012', email: 'diya.patel@eduflow.edu', photoUrl: '', status: 'Enrolled' },
+    { id: 'STU003', name: 'Rohan Verma', roll: '1ST21EC014', section: 'ECE-B', stream: 'ECE', year: 3, cgpa: 7.84, phone: '9876500013', email: 'rohan.v@eduflow.edu', photoUrl: '', status: 'Enrolled' },
+    { id: 'STU004', name: 'Sneha Kulkarni', roll: '1ST22ME005', section: 'MECH-A', stream: 'MECH', year: 2, cgpa: 8.41, phone: '9876500014', email: 'sneha.k@eduflow.edu', photoUrl: '', status: 'Enrolled' }
+  ]
+  const dismissedStudents = []
+
+  // Standard student ID card avatar URL only — zero biometric template extraction or facial matching
+  function sanitizeStudentPhotoUrl(rawUrl) {
+    if (rawUrl === undefined || rawUrl === null || rawUrl === '') return { ok: true, value: '' }
+    if (typeof rawUrl !== 'string') return { ok: false, error: 'photoUrl must be a string' }
+    const trimmed = rawUrl.trim()
+    if (!trimmed) return { ok: true, value: '' }
+    const lower = trimmed.toLowerCase()
+    if (lower.includes('<svg') || lower.startsWith('javascript:') || lower.startsWith('vbscript:') || lower.startsWith('data:text')) {
+      return { ok: false, error: 'Invalid photoUrl: only PNG/JPEG/WEBP images or safe HTTPS URLs are allowed' }
+    }
+    if (lower.startsWith('data:image/')) {
+      if (trimmed.length > 700000) {
+        return { ok: false, error: 'Student photo exceeds 512 KB upload limit' }
+      }
+      if (!/^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
+        return { ok: false, error: 'Invalid data URL: only base64 PNG, JPEG, or WEBP images are allowed' }
+      }
+      return { ok: true, value: trimmed }
+    }
+    if (trimmed.length > 512 || /[\s"'<>]/.test(trimmed)) {
+      return { ok: false, error: 'Invalid photoUrl format' }
+    }
+    if (/^(https?:\/\/|\/assets\/|\/uploads\/)/i.test(trimmed)) {
+      return { ok: true, value: trimmed }
+    }
+    return { ok: false, error: 'Invalid photoUrl: only PNG/JPEG/WEBP data URLs or safe HTTP(S)/asset URLs are allowed' }
+  }
+
+  const rosterRoles = requireRole(['admin', 'faculty', 'hod'])
+
+  // --- Students CRUD (Admin, Faculty, HOD) ---
+  router.get('/students', rosterRoles, (req, res) => {
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1)
+    const limit = Math.min(Math.max(1, parseInt(req.query.limit, 10) || 50), 500)
+    const offset = (page - 1) * limit
+    const includeDismissed = req.query.includeDismissed === 'true'
+    const search = String(req.query.search || '').trim().slice(0, 200).toLowerCase()
+
+    const pool = includeDismissed ? [...adminStudents, ...dismissedStudents] : adminStudents
+    const filtered = search
+      ? pool.filter(s =>
+          s.name?.toLowerCase().includes(search) ||
+          s.roll?.toLowerCase().includes(search) ||
+          s.stream?.toLowerCase().includes(search) ||
+          s.section?.toLowerCase().includes(search)
+        )
+      : pool
+
+    const total = filtered.length
+    const data = filtered.slice(offset, offset + limit)
+    res.json({
+      success: true,
+      count: total,
+      total,
+      data,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    })
+  })
+
+  router.post('/students', rosterRoles, (req, res) => {
+    const {
+      name,
+      roll,
+      stream = 'CSE',
+      section,
+      year = 1,
+      phone,
+      contact,
+      email = '',
+      cgpa = 8.0,
+      photoUrl = ''
+    } = req.body || {}
+
+    const trimmedName = typeof name === 'string' ? name.trim() : ''
+    const trimmedRoll = typeof roll === 'string' ? roll.trim() : String(roll ?? '').trim()
+    if (!trimmedName || !trimmedRoll) {
+      return res.status(400).json({ error: 'Name and Roll number are required' })
+    }
+    if (trimmedName.length > 120 || trimmedRoll.length > 40 || /[<>]/.test(trimmedName) || /[<>]/.test(trimmedRoll)) {
+      return res.status(400).json({ error: 'Invalid Name or Roll format' })
+    }
+
+    const rawPhone = phone ?? contact ?? ''
+    const cleanPhone = String(rawPhone).replace(/\D/g, '')
+    if (cleanPhone.length !== 10 || !/^[6-9]/.test(cleanPhone)) {
+      return res.status(400).json({ error: 'Valid 10-digit Indian phone number required' })
+    }
+
+    const parsedYear = Number(year)
+    const parsedCgpa = Number(cgpa)
+    if (!Number.isFinite(parsedYear) || parsedYear < 1 || parsedYear > 6) {
+      return res.status(400).json({ error: 'Year must be between 1 and 6' })
+    }
+    if (!Number.isFinite(parsedCgpa) || parsedCgpa < 0 || parsedCgpa > 10) {
+      return res.status(400).json({ error: 'CGPA must be between 0 and 10' })
+    }
+
+    const trimmedEmail = String(email || '').trim()
+    if (trimmedEmail && !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(trimmedEmail)) {
+      return res.status(400).json({ error: 'Invalid email address' })
+    }
+
+    const photoCheck = sanitizeStudentPhotoUrl(photoUrl)
+    if (!photoCheck.ok) {
+      return res.status(400).json({ error: photoCheck.error })
+    }
+
+    if (adminStudents.some(s => s.roll.toLowerCase() === trimmedRoll.toLowerCase())) {
+      return res.status(409).json({ error: 'Roll number already exists' })
+    }
+
+    studentSeq += 1
+    const cleanStream = String(stream || 'CSE').trim().slice(0, 30) || 'CSE'
+    const newStudent = {
+      id: `STU${String(studentSeq).padStart(3, '0')}`,
+      name: trimmedName,
+      roll: trimmedRoll,
+      section: typeof section === 'string' && section.trim() ? section.trim().slice(0, 30) : `${cleanStream}-A`,
+      stream: cleanStream,
+      year: parsedYear,
+      phone: cleanPhone,
+      email: trimmedEmail || `${trimmedRoll.toLowerCase()}@eduflow.edu`,
+      cgpa: parsedCgpa,
+      photoUrl: photoCheck.value,
+      status: 'Enrolled',
+      updatedAt: new Date().toISOString(),
+      updatedBy: req.user?.email || req.user?.role || 'staff',
+    }
+    adminStudents.push(newStudent)
+    res.status(201).json({ success: true, student: newStudent })
+  })
+
+  router.put('/students/:id', rosterRoles, (req, res) => {
+    const { id } = req.params
+    const student = adminStudents.find(s => s.id === id || s.roll === id)
+    if (!student) return res.status(404).json({ error: 'Student not found' })
+
+    const body = req.body || {}
+    if (body.name !== undefined) {
+      const nextName = String(body.name).trim()
+      if (!nextName || nextName.length > 120 || /[<>]/.test(nextName)) {
+        return res.status(400).json({ error: 'Invalid student name' })
+      }
+      student.name = nextName
+    }
+    if (body.roll !== undefined) {
+      const nextRoll = String(body.roll).trim()
+      if (!nextRoll || nextRoll.length > 40 || /[<>]/.test(nextRoll)) {
+        return res.status(400).json({ error: 'Invalid roll number' })
+      }
+      const duplicate = adminStudents.some(
+        s => s.id !== student.id && s.roll.toLowerCase() === nextRoll.toLowerCase()
+      )
+      if (duplicate) return res.status(409).json({ error: 'Roll number already exists' })
+      student.roll = nextRoll
+    }
+    if (body.stream !== undefined) {
+      student.stream = String(body.stream).trim().slice(0, 30) || student.stream
+    }
+    if (body.section !== undefined) {
+      student.section = String(body.section).trim().slice(0, 30) || student.section
+    }
+    if (body.year !== undefined) {
+      const parsedYear = Number(body.year)
+      if (!Number.isFinite(parsedYear) || parsedYear < 1 || parsedYear > 6) {
+        return res.status(400).json({ error: 'Year must be between 1 and 6' })
+      }
+      student.year = parsedYear
+    }
+    if (body.cgpa !== undefined) {
+      const parsedCgpa = Number(body.cgpa)
+      if (!Number.isFinite(parsedCgpa) || parsedCgpa < 0 || parsedCgpa > 10) {
+        return res.status(400).json({ error: 'CGPA must be between 0 and 10' })
+      }
+      student.cgpa = parsedCgpa
+    }
+    if (body.phone !== undefined || body.contact !== undefined) {
+      const cleanPhone = String(body.phone ?? body.contact ?? '').replace(/\D/g, '')
+      if (cleanPhone.length !== 10 || !/^[6-9]/.test(cleanPhone)) {
+        return res.status(400).json({ error: 'Valid 10-digit Indian phone number required' })
+      }
+      student.phone = cleanPhone
+    }
+    if (body.email !== undefined) {
+      const nextEmail = String(body.email).trim()
+      if (nextEmail && !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(nextEmail)) {
+        return res.status(400).json({ error: 'Invalid email address' })
+      }
+      student.email = nextEmail || student.email
+    }
+    if (body.photoUrl !== undefined) {
+      const photoCheck = sanitizeStudentPhotoUrl(body.photoUrl)
+      if (!photoCheck.ok) return res.status(400).json({ error: photoCheck.error })
+      student.photoUrl = photoCheck.value
+    }
+    if (body.status !== undefined && ['Enrolled', 'On Leave', 'Suspended'].includes(body.status)) {
+      student.status = body.status
+    }
+
+    student.updatedAt = new Date().toISOString()
+    student.updatedBy = req.user?.email || req.user?.role || 'staff'
+    res.json({ success: true, student })
+  })
+
+  router.post('/students/:id/photo', rosterRoles, (req, res) => {
+    const { id } = req.params
+    const student = adminStudents.find(s => s.id === id || s.roll === id)
+    if (!student) return res.status(404).json({ error: 'Student not found' })
+
+    const photoCheck = sanitizeStudentPhotoUrl(req.body?.photoUrl ?? '')
+    if (!photoCheck.ok) return res.status(400).json({ error: photoCheck.error })
+
+    student.photoUrl = photoCheck.value
+    student.updatedAt = new Date().toISOString()
+    student.updatedBy = req.user?.email || req.user?.role || 'staff'
+    res.json({ success: true, student })
+  })
+
+  router.delete('/students/:id', rosterRoles, (req, res) => {
+    const { id } = req.params
+    const idx = adminStudents.findIndex(s => s.id === id || s.roll === id)
+    if (idx === -1) return res.status(404).json({ error: 'Student not found' })
+    const removed = adminStudents.splice(idx, 1)[0]
+    const archived = {
+      ...removed,
+      status: 'Dismissed',
+      deletedAt: new Date().toISOString(),
+      deletedBy: req.user?.email || req.user?.role || 'staff',
+    }
+    dismissedStudents.push(archived)
+    res.json({ success: true, message: `Student ${removed.name} successfully dismissed`, removed: archived })
+  })
+
   router.use(requireRole(['admin'])) // Restrict all admin routes to admin role
 
   /**
@@ -362,13 +608,6 @@ export function createAdminRouter() {
   // -------------------------------------------------------------
 
   // In-memory persistent stores with factory seeder fallback
-  let adminStudents = [
-    { id: 'STU001', name: 'Aarav Sharma', roll: '1ST21CS001', stream: 'CSE', year: 3, cgpa: 8.92, phone: '9876500011', email: 'aarav.sharma@eduflow.edu', status: 'Enrolled' },
-    { id: 'STU002', name: 'Diya Patel', roll: '1ST21CS002', stream: 'CSE', year: 3, cgpa: 9.15, phone: '9876500012', email: 'diya.patel@eduflow.edu', status: 'Enrolled' },
-    { id: 'STU003', name: 'Rohan Verma', roll: '1ST21EC014', stream: 'ECE', year: 3, cgpa: 7.84, phone: '9876500013', email: 'rohan.v@eduflow.edu', status: 'Enrolled' },
-    { id: 'STU004', name: 'Sneha Kulkarni', roll: '1ST22ME005', stream: 'MECH', year: 2, cgpa: 8.41, phone: '9876500014', email: 'sneha.k@eduflow.edu', status: 'Enrolled' }
-  ]
-
   let adminFaculty = [
     { id: 'FAC001', name: 'Dr. Ramesh Kumar', department: 'CSE', designation: 'Professor & HOD', email: 'ramesh.kumar@eduflow.edu', phone: '9876543210', workloadHours: 16, active: true },
     { id: 'FAC002', name: 'Dr. Sunita Rao', department: 'ECE', designation: 'Associate Professor', email: 'sunita.rao@eduflow.edu', phone: '9876543211', workloadHours: 14, active: true },
@@ -409,70 +648,6 @@ export function createAdminRouter() {
     { id: 'TS01', day: 'Monday', time: '09:00 - 10:00 AM', room: 'LH-101', course: 'CS301', faculty: 'Dr. Ramesh Kumar', section: 'CSE 3A' },
     { id: 'TS02', day: 'Monday', time: '10:00 - 11:00 AM', room: 'LH-102', course: 'EC201', faculty: 'Dr. Sunita Rao', section: 'ECE 2B' }
   ]
-
-  // --- Students CRUD ---
-  router.get('/students', (req, res) => {
-    const page = parseInt(req.query.page) || 1
-    const limit = Math.min(parseInt(req.query.limit) || 50, 500)
-    const offset = (page - 1) * limit
-    const search = (req.query.search || '').toLowerCase()
-
-    const filtered = search
-      ? adminStudents.filter(s =>
-          s.name?.toLowerCase().includes(search) ||
-          s.roll?.toLowerCase().includes(search) ||
-          s.stream?.toLowerCase().includes(search)
-        )
-      : adminStudents
-
-    const total = filtered.length
-    const data = filtered.slice(offset, offset + limit)
-    res.json({
-      success: true,
-      count: total,
-      total,
-      data,
-      page,
-      limit,
-      totalPages: Math.ceil(total / limit),
-    })
-  })
-
-  router.post('/students', (req, res) => {
-    const { name, roll, stream = 'CSE', year = 1, phone = '', email = '', cgpa = 8.0 } = req.body || {}
-    if (!name || !roll) return res.status(400).json({ error: 'Name and Roll number are required' })
-
-    const cleanPhone = String(phone).replace(/\D/g, '')
-    if (cleanPhone.length !== 10 || !/^[6-9]/.test(cleanPhone)) {
-      return res.status(400).json({ error: 'Valid 10-digit Indian phone number required' })
-    }
-
-    if (adminStudents.some(s => s.roll.toLowerCase() === roll.trim().toLowerCase())) {
-      return res.status(409).json({ error: 'Roll number already exists' })
-    }
-
-    const newStudent = {
-      id: `STU00${adminStudents.length + 1}`,
-      name: name.trim(),
-      roll: roll.trim(),
-      stream,
-      year: Number(year),
-      phone: cleanPhone,
-      email: email.trim() || `${roll.toLowerCase()}@eduflow.edu`,
-      cgpa: Number(cgpa),
-      status: 'Enrolled'
-    }
-    adminStudents.push(newStudent)
-    res.status(201).json({ success: true, student: newStudent })
-  })
-
-  router.delete('/students/:id', (req, res) => {
-    const { id } = req.params
-    const idx = adminStudents.findIndex(s => s.id === id || s.roll === id)
-    if (idx === -1) return res.status(404).json({ error: 'Student not found' })
-    const removed = adminStudents.splice(idx, 1)[0]
-    res.json({ success: true, message: `Student ${removed.name} successfully dismissed`, removed })
-  })
 
   // --- Faculty CRUD ---
   router.get('/faculty', (_req, res) => {
