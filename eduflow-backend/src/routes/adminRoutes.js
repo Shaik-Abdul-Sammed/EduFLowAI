@@ -747,6 +747,9 @@ export function createAdminRouter() {
     if (!trimmedCourse || !trimmedDate) {
       return res.status(400).json({ error: 'Course and exam date are required' })
     }
+    if (/[<>]/.test(trimmedCourse) || /[<>]/.test(String(hall || ''))) {
+      return res.status(400).json({ error: 'Invalid characters in exam course or hall' })
+    }
 
     const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmedDate)
     if (!isoMatch) {

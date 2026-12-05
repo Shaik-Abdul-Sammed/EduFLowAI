@@ -136,5 +136,47 @@
       "match": "YES",
       "note": "App.jsx imports only pages/admin/auditLogs"
     }
+  ],
+  "taskCHardening": [
+    {
+      "test": "Stored XSS tags & unsafe photo URIs",
+      "suite": "tests/integration/input-hardening.test.js",
+      "status": "verified-by-test"
+    },
+    {
+      "test": "Path traversal & missing IDs (404, never 500)",
+      "suite": "tests/integration/input-hardening.test.js",
+      "status": "verified-by-test"
+    },
+    {
+      "test": "Malformed JSON & stack trace redaction",
+      "suite": "tests/integration/input-hardening.test.js",
+      "status": "verified-by-test"
+    },
+    {
+      "test": "Oversized >2MB payload rejection",
+      "suite": "tests/integration/input-hardening.test.js",
+      "status": "verified-by-test"
+    },
+    {
+      "test": "Empty student search pagination",
+      "suite": "tests/integration/empty-states.test.js",
+      "status": "verified-by-test"
+    },
+    {
+      "test": "Zero BLE hashes sync",
+      "suite": "tests/integration/empty-states.test.js",
+      "status": "verified-by-test"
+    },
+    {
+      "test": "Empty marks & empty bulk import",
+      "suite": "tests/integration/empty-states.test.js",
+      "status": "verified-by-test"
+    },
+    {
+      "test": "Empty student fee history lookup",
+      "suite": "tests/integration/empty-states.test.js",
+      "status": "verified-by-test"
+    }
   ]
 }
