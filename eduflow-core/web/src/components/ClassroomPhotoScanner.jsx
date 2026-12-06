@@ -1,8 +1,36 @@
 import { useState, useEffect, useCallback } from 'react'
+import { Link } from 'react-router-dom'
 import { Camera, AlertTriangle, CheckCircle2, Clock, Trash2, Edit3, ShieldAlert } from 'lucide-react'
 import apiClient from '../services/apiClient'
 
-const MAX_CLASSROOM_IMAGE_BYTES = 5 * 1024 * 1024
+const MAX_CLASSROOM_IMAGE_BYTES = 8 * 1024 * 1024
+
+function downscaleLargeClassroomPhoto(dataUrl, rawSizeBytes) {
+  return new Promise((resolve) => {
+    if (rawSizeBytes <= 2.5 * 1024 * 1024 || typeof document === 'undefined' || typeof Image === 'undefined') {
+      return resolve(dataUrl)
+    }
+    const img = new Image()
+    img.onload = () => {
+      const maxDim = 2200
+      const w = img.naturalWidth || img.width
+      const h = img.naturalHeight || img.height
+      if (!w || !h || (w <= maxDim && h <= maxDim && rawSizeBytes <= 4 * 1024 * 1024)) {
+        return resolve(dataUrl)
+      }
+      const scale = Math.min(1, maxDim / Math.max(w, h))
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.max(1, Math.round(w * scale))
+      canvas.height = Math.max(1, Math.round(h * scale))
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return resolve(dataUrl)
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+      resolve(canvas.toDataURL('image/jpeg', 0.88))
+    }
+    img.onerror = () => resolve(dataUrl)
+    img.src = dataUrl
+  })
+}
 
 export default function ClassroomPhotoScanner({
   courseCode,
@@ -46,14 +74,17 @@ export default function ClassroomPhotoScanner({
       return
     }
     if (file.size > MAX_CLASSROOM_IMAGE_BYTES) {
-      setScanError('Classroom photo exceeds 5 MB limit.')
+      setScanError('Classroom photo exceeds 8 MB limit.')
       return
     }
     setScanError('')
     const reader = new FileReader()
     reader.onload = () => {
-      if (typeof reader.result === 'string') {
+      if (typeof reader.result !== 'string') return
+      if (file.size <= 2.5 * 1024 * 1024) {
         setImagePreview(reader.result)
+      } else {
+        downscaleLargeClassroomPhoto(reader.result, file.size).then(setImagePreview)
       }
     }
     reader.readAsDataURL(file)
@@ -167,10 +198,11 @@ export default function ClassroomPhotoScanner({
           <div>
             <h2 className="h6 fw-bold mb-1 d-flex align-items-center gap-2">
               <Camera size={18} className="text-primary" />
-              Classroom Computer Vision Photo Attendance
+              Whole-Class Computer Vision Photo Attendance
             </h2>
             <p className="text-muted small mb-0">
-              Capture or upload a single photo of the entire classroom. OpenCV YuNet + SFace + Hungarian 1-to-1 matching marks enrolled consented students for <strong>{periodLabel}</strong>, alerts faculty on any unknown or wrong-section person, and erases classroom photos after <strong>90 days</strong> or semester completion.
+              Upload one wide photograph of the entire classroom. OpenCV YuNet + SFace + Hungarian 1-to-1 matching detects every face, matches students against ID portraits from{' '}
+              <Link to="/faculty-dashboard/student-management" className="fw-semibold text-decoration-underline">Student Roster &amp; Photos</Link>, marks <strong>{periodLabel}</strong> attendance, alerts faculty on any unknown or wrong-section person, and erases raw photos after <strong>90 days</strong> or semester completion.
             </p>
           </div>
           <span className="badge bg-primary bg-opacity-10 text-primary border border-primary">
@@ -206,11 +238,73 @@ export default function ClassroomPhotoScanner({
 
         {imagePreview && (
           <div className="mb-3">
-            <img
-              src={imagePreview}
-              alt="Classroom capture preview"
-              style={{ maxHeight: 180, borderRadius: '0.75rem', border: '1px solid #cbd5e1', objectFit: 'contain' }}
-            />
+            <div style={{ position: 'relative', display: 'inline-block', maxWidth: '100%' }}>
+              <img
+                src={imagePreview}
+                alt="Whole classroom capture preview"
+                style={{ maxHeight: 280, maxWidth: '100%', display: 'block', borderRadius: '0.75rem', border: '1px solid #cbd5e1', objectFit: 'contain' }}
+              />
+              {activeSession?.imageWidth && activeSession?.imageHeight && (
+                <svg
+                  viewBox={`0 0 ${activeSession.imageWidth} ${activeSession.imageHeight}`}
+                  preserveAspectRatio="none"
+                  data-testid="cv-annotated-overlay"
+                  style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}
+                >
+                  {(activeSession.records || [])
+                    .filter(r => r.faceBox && r.status === 'PRESENT')
+                    .map(r => (
+                      <g key={`box-${r.rollNumber}`}>
+                        <rect
+                          x={r.faceBox.x}
+                          y={r.faceBox.y}
+                          width={r.faceBox.w}
+                          height={r.faceBox.h}
+                          fill="none"
+                          stroke="#10B981"
+                          strokeWidth={Math.max(3, activeSession.imageWidth * 0.004)}
+                        />
+                        <text
+                          x={r.faceBox.x}
+                          y={Math.max(18, r.faceBox.y - 6)}
+                          fill="#10B981"
+                          fontSize={Math.max(14, Math.round(activeSession.imageHeight * 0.032))}
+                          fontWeight="bold"
+                        >
+                          {r.rollNumber} ({Math.round((r.matchConfidence || 0) * 100)}%)
+                        </text>
+                      </g>
+                    ))}
+                  {(activeSession.nonClassAlerts || [])
+                    .filter(a => a.faceBox)
+                    .map(a => {
+                      const strokeColor = a.classification === 'WRONG_CLASS_STUDENT' ? '#F59E0B' : '#EF4444'
+                      return (
+                        <g key={`box-${a.id}`}>
+                          <rect
+                            x={a.faceBox.x}
+                            y={a.faceBox.y}
+                            width={a.faceBox.w}
+                            height={a.faceBox.h}
+                            fill="none"
+                            stroke={strokeColor}
+                            strokeWidth={Math.max(3, activeSession.imageWidth * 0.004)}
+                          />
+                          <text
+                            x={a.faceBox.x}
+                            y={Math.max(18, a.faceBox.y - 6)}
+                            fill={strokeColor}
+                            fontSize={Math.max(14, Math.round(activeSession.imageHeight * 0.032))}
+                            fontWeight="bold"
+                          >
+                            {a.matchedRoll || 'UNKNOWN'}
+                          </text>
+                        </g>
+                      )
+                    })}
+                </svg>
+              )}
+            </div>
           </div>
         )}
 

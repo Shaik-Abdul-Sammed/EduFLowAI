@@ -26,13 +26,15 @@ describe('ClassroomPhotoScanner & Student Period Portal Integration', () => {
       periodLabel: 'Period 2: 10:00 - 11:00 AM',
       sessionDate: '2026-12-05',
       semesterCode: '2026-EVEN',
+      imageWidth: 1120,
+      imageHeight: 340,
       photoExpiresAt: '2027-03-05T00:00:00.000Z',
       imageErased: false,
       detectedFacesCount: 2,
       matchedCount: 1,
       unknownPersonCount: 1,
       records: [
-        { rollNumber: '22CV001', name: 'Aarav CSE', status: 'PRESENT', matchConfidence: 0.78 },
+        { rollNumber: '22CV001', name: 'Aarav CSE', status: 'PRESENT', matchConfidence: 0.78, faceBox: { x: 40, y: 58, w: 220, h: 220 } },
         { rollNumber: '22CV005', name: 'Ishaan Absent', status: 'ABSENT', matchConfidence: 0 },
       ],
       nonClassAlerts: [
@@ -41,6 +43,7 @@ describe('ClassroomPhotoScanner & Student Period Portal Integration', () => {
           classification: 'UNREGISTERED_PERSON',
           message: 'Unrecognized person detected in CSE-6A classroom photo',
           cropDataUrl: 'data:image/jpeg;base64,AAAA',
+          faceBox: { x: 310, y: 58, w: 220, h: 220 },
           resolutionStatus: 'OPEN',
         },
       ],
@@ -73,14 +76,16 @@ describe('ClassroomPhotoScanner & Student Period Portal Integration', () => {
     }
 
     render(
-      <ClassroomPhotoScanner
-        courseCode="CS301"
-        courseName="Operating Systems"
-        section="CSE-6A"
-        periodLabel="Period 2: 10:00 - 11:00 AM"
-        sessionDate="2026-12-05"
-        onScanSynced={onScanSynced}
-      />
+      <MemoryRouter>
+        <ClassroomPhotoScanner
+          courseCode="CS301"
+          courseName="Operating Systems"
+          section="CSE-6A"
+          periodLabel="Period 2: 10:00 - 11:00 AM"
+          sessionDate="2026-12-05"
+          onScanSynced={onScanSynced}
+        />
+      </MemoryRouter>
     )
 
     const fileInput = screen.getByTestId('classroom-photo-input')
@@ -90,6 +95,7 @@ describe('ClassroomPhotoScanner & Student Period Portal Integration', () => {
     await waitFor(() => {
       expect(screen.getByTestId('cv-non-class-alerts')).toBeInTheDocument()
     })
+    expect(screen.getByTestId('cv-annotated-overlay')).toBeInTheDocument()
     expect(onScanSynced).toHaveBeenCalledWith(mockSession)
 
     // Delayed CRUD update on ABSENT student

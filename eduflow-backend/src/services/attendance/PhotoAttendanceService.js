@@ -46,8 +46,8 @@ function validateSafeImage(dataUrl) {
   if (lower.includes('<svg') || lower.startsWith('javascript:') || lower.startsWith('data:text')) {
     return { ok: false, error: 'Unsupported or unsafe image URI' }
   }
-  if (trimmed.length > 8 * 1024 * 1024) {
-    return { ok: false, error: 'Classroom photo exceeds 6 MB maximum limit' }
+  if (trimmed.length > 12 * 1024 * 1024) {
+    return { ok: false, error: 'Classroom photo exceeds 8 MB maximum limit' }
   }
   const isDataUrl = /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)
   const isSafeUrl = /^(https?:\/\/|\/)/i.test(trimmed) && !/[\s"'<>]/.test(trimmed)
@@ -288,6 +288,8 @@ export class PhotoAttendanceService {
       erasedAt: null,
       erasureReason: null,
       engine: cvResult.engine,
+      imageWidth: cvResult.imageWidth || null,
+      imageHeight: cvResult.imageHeight || null,
       processingMs: cvResult.processingMs,
       detectedFacesCount: cvResult.detectedFacesCount,
       matchedCount: cvResult.matchedCount,

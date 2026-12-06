@@ -34,8 +34,8 @@ MODEL_DIR = os.path.abspath(
 YUNET_PATH = os.path.join(MODEL_DIR, "face_detection_yunet_2023mar.onnx")
 SFACE_PATH = os.path.join(MODEL_DIR, "face_recognition_sface_2021dec.onnx")
 
-MAX_IMAGE_BYTES = 6 * 1024 * 1024
-MAX_DIM = 1600
+MAX_IMAGE_BYTES = 8 * 1024 * 1024
+MAX_DIM = 2400
 
 
 def decode_image(source: str):
@@ -116,14 +116,18 @@ def detect_faces_multiscale(detector, bgr_img: np.ndarray):
 
     # Tiled high-density scan helps detect small rear-bench faces on wide classroom frames
     if w >= 900 and h >= 600:
-        mid_x, mid_y = w // 2, h // 2
+        cols = 3 if w >= 1400 else 2
+        rows = 2
         pad_x, pad_y = int(w * 0.08), int(h * 0.08)
-        tiles = [
-            (0, 0, mid_x + pad_x, mid_y + pad_y),
-            (max(0, mid_x - pad_x), 0, w, mid_y + pad_y),
-            (0, max(0, mid_y - pad_y), mid_x + pad_x, h),
-            (max(0, mid_x - pad_x), max(0, mid_y - pad_y), w, h),
-        ]
+        tile_w, tile_h = w // cols, h // rows
+        tiles = []
+        for r in range(rows):
+            for c in range(cols):
+                tx1 = max(0, c * tile_w - pad_x)
+                ty1 = max(0, r * tile_h - pad_y)
+                tx2 = min(w, (c + 1) * tile_w + pad_x)
+                ty2 = min(h, (r + 1) * tile_h + pad_y)
+                tiles.append((tx1, ty1, tx2, ty2))
         for tx1, ty1, tx2, ty2 in tiles:
             crop = bgr_img[ty1:ty2, tx1:tx2]
             ch, cw = crop.shape[:2]
@@ -210,8 +214,10 @@ def run_matching(payload: dict) -> dict:
     if classroom_img is None:
         return {"success": False, "error": img_err or "Invalid classroom image"}
 
-    detector = cv2.FaceDetectorYN.create(YUNET_PATH, "", (320, 320), 0.58, 0.35, 200)
+    detector = cv2.FaceDetectorYN.create(YUNET_PATH, "", (320, 320), 0.50, 0.35, 300)
     recognizer = cv2.FaceRecognizerSF.create(SFACE_PATH, "")
+
+    orig_h, orig_w = classroom_img.shape[:2]
 
     work_img, scale = resize_for_inference(classroom_img, MAX_DIM)
     detected_rows = detect_faces_multiscale(detector, work_img)
@@ -455,6 +461,8 @@ def run_matching(payload: dict) -> dict:
     return {
         "success": True,
         "engine": "OpenCV-YuNet-SFace-Hungarian",
+        "imageWidth": int(orig_w),
+        "imageHeight": int(orig_h),
         "detectedFacesCount": len(detected_faces),
         "matchedCount": len(matched_students),
         "absentCount": len(absent_students),
