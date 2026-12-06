@@ -69,5 +69,18 @@ export class BaseProvider {
   safeJsonParse(text, fallback = null) {
     return BaseProvider.safeJsonParse(text, fallback)
   }
+
+  /**
+   * Provider readiness probe (overridden by live network providers).
+   * @returns {Promise<{provider:string, ok:boolean, configured?:boolean, model?:string, reason?:string}>}
+   */
+  async healthCheck() {
+    return {
+      provider: this.name || this.constructor.name,
+      ok: true,
+      configured: true,
+      model: this.model || this.modelName || 'deterministic',
+    }
+  }
 }
 

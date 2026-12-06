@@ -2,10 +2,25 @@ import Anthropic from '@anthropic-ai/sdk'
 import { BaseProvider } from './BaseProvider.js'
 
 export class ClaudeProvider extends BaseProvider {
-  constructor() {
+  constructor(options = {}) {
     super()
-    this.client = new Anthropic({ apiKey: process.env.AI_API_KEY })
-    this.model = process.env.AI_MODEL || 'claude-3-5-sonnet-20241022'
+    this.name = 'ClaudeProvider'
+    const genericKey = process.env.AI_API_KEY || ''
+    const isExplicitClaude = (process.env.AI_PROVIDER || '').toLowerCase() === 'claude' || genericKey.startsWith('sk-ant-')
+    this.apiKey = options.apiKey || process.env.ANTHROPIC_API_KEY || process.env.CLAUDE_API_KEY || (isExplicitClaude ? genericKey : '')
+    if (!this.apiKey) throw new Error('ANTHROPIC_API_KEY (or CLAUDE_API_KEY) is required for ClaudeProvider')
+    this.timeoutMs = Number(options.timeoutMs || process.env.AI_TIMEOUT_MS) || 15000
+    this.client = new Anthropic({ apiKey: this.apiKey, timeout: this.timeoutMs, maxRetries: 0 })
+    this.model = options.model || process.env.ANTHROPIC_MODEL || process.env.CLAUDE_MODEL || process.env.AI_MODEL || 'claude-3-5-sonnet-20241022'
+  }
+
+  async healthCheck() {
+    return {
+      provider: this.name,
+      ok: Boolean(this.apiKey),
+      configured: Boolean(this.apiKey),
+      model: this.model,
+    }
   }
 
   async chat(messages, systemPrompt = '', options = {}) {
@@ -19,7 +34,19 @@ export class ClaudeProvider extends BaseProvider {
       system: systemPrompt || undefined,
       messages: claudeMessages,
     })
-    return res.content[0].text
+    return res.content?.[0]?.text || ''
+  }
+
+  async *chatStream(messages, systemPrompt = '', options = {}) {
+    const reply = await this.chat(messages, systemPrompt, options)
+    const tokens = reply.split(/(\s+)/)
+    const delay = process.env.NODE_ENV === 'test' ? 0 : 8
+    for (const tok of tokens) {
+      if (tok) {
+        yield tok
+        if (delay > 0) await new Promise(r => setTimeout(r, delay))
+      }
+    }
   }
 
   async extractStructured(text, schema) {

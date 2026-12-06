@@ -29,8 +29,18 @@ export function attachInstitutionContext(req, res, next) {
     (String(req.user?.institutionId || req.user?.institution_id).toUpperCase() === 'ALL')
   const bypassRls = Boolean(isSuperadminAll)
 
-  const rawInstId = req.user?.institutionId || req.user?.institution_id || req.headers?.['x-institution-id'] || req.query?.institutionId || 1
-  const institutionId = bypassRls ? 'ALL' : Number(rawInstId) || 1
+  const verifiedInst = req.user?.institutionId || req.user?.institution_id
+  let institutionId
+  if (bypassRls) {
+    institutionId = 'ALL'
+  } else if (verifiedInst !== undefined && verifiedInst !== null && String(verifiedInst).trim() !== '') {
+    institutionId = String(verifiedInst).trim()
+  } else if (!req.user) {
+    const rawInstId = req.headers?.['x-institution-id'] || req.query?.institutionId || '1'
+    institutionId = String(rawInstId).trim() || '1'
+  } else {
+    institutionId = '1'
+  }
 
   institutionContext.run({ institutionId, bypassRls }, () => {
     next()
@@ -279,6 +289,19 @@ export const pool = {
   setSessionInstitution(institutionId, bypassRls = false) {
     if (memoryPool.setSessionInstitution) {
       memoryPool.setSessionInstitution(institutionId, bypassRls)
+    }
+  },
+
+  getPoolStats() {
+    if (useMemoryOnly || activeFallbackToMemory || !realPool) {
+      return { mode: 'memory', totalCount: 0, idleCount: 0, waitingCount: 0, max: 0 }
+    }
+    return {
+      mode: 'postgres',
+      totalCount: realPool.totalCount,
+      idleCount: realPool.idleCount,
+      waitingCount: realPool.waitingCount,
+      max: realPoolConfig.max,
     }
   },
 

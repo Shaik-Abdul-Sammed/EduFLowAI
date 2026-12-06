@@ -1684,44 +1684,72 @@ You can ask me to:
 }
 
 /**
- * Returns the configured AI provider based on AI_PROVIDER env variable.
- * Supports: gemini | openai | claude | ollama | lmstudio | fallback | mock
- * Never throws in production: safely wraps with MockProvider fallback chain.
+ * Inspects which LLM providers have valid independent credentials configured.
+ * Avoids passing a single provider's key blindly across incompatible APIs.
  */
-export function createAIProvider() {
-  const providerName = (process.env.AI_PROVIDER || 'fallback').toLowerCase()
-  const apiKey = process.env.AI_API_KEY || process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY
+export function getProviderInventory() {
+  const genericKey = process.env.AI_API_KEY || ''
+  const hasGemini = Boolean(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || genericKey.startsWith('AIza'))
+  const hasClaude = Boolean(process.env.ANTHROPIC_API_KEY || process.env.CLAUDE_API_KEY || genericKey.startsWith('sk-ant-'))
+  const hasOpenAI = Boolean(
+    process.env.OPENAI_API_KEY ||
+    process.env.OPENAI_BASE_URL ||
+    (genericKey.startsWith('sk-') && !genericKey.startsWith('sk-ant-'))
+  )
+  const hasOllama = process.env.OLLAMA_ENABLED !== 'false'
+
+  return {
+    gemini: { configured: hasGemini, model: process.env.GEMINI_MODEL || process.env.AI_MODEL || 'gemini-2.5-flash' },
+    openai: { configured: hasOpenAI, model: process.env.OPENAI_MODEL || process.env.AI_MODEL || 'gpt-4o' },
+    claude: { configured: hasClaude, model: process.env.ANTHROPIC_MODEL || process.env.CLAUDE_MODEL || process.env.AI_MODEL || 'claude-3-5-sonnet-20241022' },
+    ollama: { configured: hasOllama, model: process.env.OLLAMA_MODEL || process.env.AI_MODEL || 'llama3' },
+    mock: { configured: true, model: 'deterministic-template-fallback' },
+  }
+}
+
+/**
+ * Returns the configured AI provider based on AI_PROVIDER env variable.
+ * Supports: gemini | openai | claude | ollama | vllm | lmstudio | fallback | mock
+ * Canonical fallback chain: Gemini (2.5-flash) -> OpenAI (gpt-4o) -> Claude (3.5-sonnet) -> Ollama -> MockProvider
+ */
+export function createAIProvider(options = {}) {
+  const providerName = (options.provider || process.env.AI_PROVIDER || 'fallback').toLowerCase()
 
   if (providerName === 'mock') {
     return new MockProvider()
   }
 
   const mock = new MockProvider()
+  const inv = getProviderInventory()
   let primary = null
 
   try {
     switch (providerName) {
       case 'gemini':
-        if (apiKey) primary = new GeminiProvider()
+        if (inv.gemini.configured || process.env.AI_API_KEY) primary = new GeminiProvider(options)
         break
       case 'openai':
-        if (apiKey) primary = new OpenAIProvider()
+        if (inv.openai.configured || process.env.AI_API_KEY) primary = new OpenAIProvider(options)
         break
       case 'claude':
-        if (apiKey) primary = new ClaudeProvider()
+        if (inv.claude.configured || process.env.AI_API_KEY) primary = new ClaudeProvider(options)
         break
       case 'ollama':
-        primary = new OllamaProvider()
+        primary = new OllamaProvider(options)
         break
       case 'vllm':
-        process.env.AI_BASE_URL = process.env.AI_BASE_URL || process.env.VLLM_BASE_URL || 'http://localhost:8000/v1'
-        process.env.AI_API_KEY = process.env.AI_API_KEY || process.env.VLLM_API_KEY || 'vllm-local'
-        primary = new OpenAIProvider()
+        primary = new OpenAIProvider({
+          ...options,
+          baseURL: options.baseURL || process.env.VLLM_BASE_URL || process.env.AI_BASE_URL || 'http://localhost:8000/v1',
+          apiKey: options.apiKey || process.env.VLLM_API_KEY || process.env.AI_API_KEY || 'vllm-local',
+        })
         break
       case 'lmstudio':
-        process.env.AI_BASE_URL = process.env.AI_BASE_URL || 'http://localhost:1234/v1'
-        process.env.AI_API_KEY = process.env.AI_API_KEY || 'lm-studio'
-        primary = new OpenAIProvider()
+        primary = new OpenAIProvider({
+          ...options,
+          baseURL: options.baseURL || process.env.AI_BASE_URL || 'http://localhost:1234/v1',
+          apiKey: options.apiKey || process.env.AI_API_KEY || 'lm-studio',
+        })
         break
       default:
         break
@@ -1732,17 +1760,24 @@ export function createAIProvider() {
 
   if (providerName === 'fallback') {
     const providers = []
-    if (apiKey) {
-      try { providers.push(new OpenAIProvider()) } catch (e) { /* ignore */ }
-      try { providers.push(new GeminiProvider()) } catch (e) { /* ignore */ }
+    if (inv.gemini.configured) {
+      try { providers.push(new GeminiProvider(options)) } catch { /* skip uncredentialed */ }
     }
-    try { providers.push(new OllamaProvider()) } catch (e) { /* ignore */ }
+    if (inv.openai.configured) {
+      try { providers.push(new OpenAIProvider(options)) } catch { /* skip uncredentialed */ }
+    }
+    if (inv.claude.configured) {
+      try { providers.push(new ClaudeProvider(options)) } catch { /* skip uncredentialed */ }
+    }
+    if (inv.ollama.configured) {
+      try { providers.push(new OllamaProvider(options)) } catch { /* ignore */ }
+    }
     providers.push(mock)
-    return new FallbackProvider(providers)
+    return new FallbackProvider(providers, options)
   }
 
   if (primary) {
-    return new FallbackProvider([primary, mock])
+    return new FallbackProvider([primary, mock], options)
   }
 
   return mock

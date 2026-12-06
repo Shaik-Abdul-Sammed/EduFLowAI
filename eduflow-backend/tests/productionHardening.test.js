@@ -75,7 +75,7 @@ describe('Production Hardening & Rate Limiting Verification', () => {
       const res = await fetch(`${baseUrl}/api/v1/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: 'test@demo.edu', password: 'password123' }),
+        body: JSON.stringify({ email: `ratelimit-${i}@demo.edu`, password: 'password123' }),
       })
 
       if (res.status === 429) {
@@ -90,6 +90,19 @@ describe('Production Hardening & Rate Limiting Verification', () => {
     assert.ok(retryAfterHeader, 'Should have Retry-After header')
     assert.strictEqual(responseBody.error, 'Too many requests. Please try again later.')
     assert.ok(typeof responseBody.retryAfter === 'number')
+  })
+
+  it('E.1 Auth Lockout: repeated bad attempts set Retry-After header alongside 429', async () => {
+    let lockRes = null
+    for (let i = 0; i < 6; i++) {
+      lockRes = await fetch(`${baseUrl}/api/v1/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'lockout-check@demo.edu', password: 'wrong' }),
+      })
+    }
+    assert.strictEqual(lockRes.status, 429)
+    assert.ok(lockRes.headers.get('retry-after'), 'Auth lockout 429 should include Retry-After header')
   })
 
   it('E.1 Rate Limiting: /api/health and /api/health/db must not be rate-limited even after limit is reached', async () => {

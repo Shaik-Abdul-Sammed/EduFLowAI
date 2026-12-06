@@ -2,13 +2,33 @@ import OpenAI from 'openai'
 import { BaseProvider } from './BaseProvider.js'
 
 export class OpenAIProvider extends BaseProvider {
-  constructor() {
+  constructor(options = {}) {
     super()
+    this.name = 'OpenAIProvider'
+    const genericKey = process.env.AI_API_KEY || ''
+    const isExplicitOpenAI = (process.env.AI_PROVIDER || '').toLowerCase() === 'openai' ||
+      (genericKey.startsWith('sk-') && !genericKey.startsWith('sk-ant-'))
+    this.apiKey = options.apiKey || process.env.OPENAI_API_KEY || (isExplicitOpenAI ? genericKey : '')
+    if (!this.apiKey && !options.baseURL && !process.env.OPENAI_BASE_URL && !process.env.AI_BASE_URL) {
+      throw new Error('OPENAI_API_KEY (or OpenAI AI_API_KEY) is required for OpenAIProvider')
+    }
+    this.timeoutMs = Number(options.timeoutMs || process.env.AI_TIMEOUT_MS) || 15000
     this.client = new OpenAI({
-      apiKey: process.env.AI_API_KEY,
-      baseURL: process.env.AI_BASE_URL || undefined,
+      apiKey: this.apiKey || 'local-endpoint',
+      baseURL: options.baseURL || process.env.OPENAI_BASE_URL || process.env.AI_BASE_URL || undefined,
+      timeout: this.timeoutMs,
+      maxRetries: 0,
     })
-    this.model = process.env.AI_MODEL || 'gpt-4o'
+    this.model = options.model || process.env.OPENAI_MODEL || process.env.AI_MODEL || 'gpt-4o'
+  }
+
+  async healthCheck() {
+    return {
+      provider: this.name,
+      ok: Boolean(this.apiKey),
+      configured: Boolean(this.apiKey),
+      model: this.model,
+    }
   }
 
   async chat(messages, systemPrompt = '', options = {}) {

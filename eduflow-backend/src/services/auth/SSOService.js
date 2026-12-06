@@ -160,9 +160,12 @@ export class SSOService {
 
     try {
       const verifyKey = options.secretOrPublicKey || process.env.OIDC_JWT_SECRET || ''
+      const verifyOpts = {}
+      if (options.issuer || process.env.OIDC_ISSUER) verifyOpts.issuer = options.issuer || process.env.OIDC_ISSUER
+      if (options.audience || process.env.OIDC_AUDIENCE) verifyOpts.audience = options.audience || process.env.OIDC_AUDIENCE
       let decoded
       if (verifyKey) {
-        decoded = jwt.verify(idToken, verifyKey)
+        decoded = jwt.verify(idToken, verifyKey, verifyOpts)
       } else if (process.env.NODE_ENV === 'production' && options.allowUnverified !== true) {
         throw new Error('OIDC signature verification key is required in production')
       } else {
@@ -192,6 +195,10 @@ export class SSOService {
   static async verifyLDAPCredentials(username, password, ldapConfig = {}) {
     if (!username || !password) {
       throw new Error('LDAP username and password cannot be empty')
+    }
+
+    if (process.env.NODE_ENV === 'production' && process.env.ALLOW_MOCK_LDAP !== 'true' && !ldapConfig.verifiedBind) {
+      throw new Error('LDAP live LDAPS bind configuration is required in production')
     }
 
     // Mock LDAP bind for unit test or development
