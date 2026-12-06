@@ -98,8 +98,17 @@ function invokePythonMatcher(payload) {
 
 function syncStudentPeriodIndex(session) {
   for (const rec of session.records) {
+    const rosterMatch = adminStudents.find(
+      s => s.id === rec.studentId || String(s.roll || '').toLowerCase() === String(rec.rollNumber || '').toLowerCase()
+    )
     const keys = new Set(
-      [rec.studentId, rec.rollNumber, String(rec.rollNumber || '').toLowerCase()]
+      [
+        rec.studentId,
+        rec.rollNumber,
+        String(rec.rollNumber || '').toLowerCase(),
+        rosterMatch?.email,
+        rec.name ? `name:${String(rec.name).trim().toLowerCase()}` : null,
+      ]
         .filter(Boolean)
         .map(String)
     )

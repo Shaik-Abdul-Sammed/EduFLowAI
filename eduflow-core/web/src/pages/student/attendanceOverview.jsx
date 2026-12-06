@@ -26,7 +26,20 @@ export default function Page() {
     let mounted = true
     async function loadLiveAttendance() {
       try {
-        const studentId = (typeof localStorage !== 'undefined' && (localStorage.getItem('studentId') || localStorage.getItem('userId'))) || '1'
+        let authUser = null
+        if (typeof localStorage !== 'undefined') {
+          try {
+            authUser = JSON.parse(localStorage.getItem('eduflow-ai-auth') || '{}')?.user || null
+          } catch {
+            authUser = null
+          }
+        }
+        const studentId =
+          authUser?.rollNumber ||
+          authUser?.rollNo ||
+          authUser?.id ||
+          (typeof localStorage !== 'undefined' && (localStorage.getItem('studentId') || localStorage.getItem('userId'))) ||
+          '1'
         const token = typeof localStorage !== 'undefined' ? (localStorage.getItem('accessToken') || localStorage.getItem('token')) : null
         const res = await wakeUpFetch(`/api/v1/attendance/student/${studentId}`, {
           headers: token ? { Authorization: `Bearer ${token}` } : {}

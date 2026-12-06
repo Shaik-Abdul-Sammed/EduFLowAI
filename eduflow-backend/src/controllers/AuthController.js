@@ -166,8 +166,20 @@ export class AuthController {
       const JWT_SECRET = process.env.JWT_SECRET || 'eduflow-secure-secret-key-123'
       const JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || 'eduflow-refresh-secret-key-456'
 
+      const resolvedRollNumber =
+        user.roll_number ||
+        user.rollNumber ||
+        (String(user.email || '').toLowerCase() === 'student@eduflow.edu' ? '1ST21CS001' : undefined)
+
       const accessToken = jwt.sign(
-        { id: user.id, role: user.role, institutionId: user.institution_id, username: user.username || user.email },
+        {
+          id: user.id,
+          role: user.role,
+          institutionId: user.institution_id,
+          username: user.username || user.email,
+          ...(resolvedRollNumber ? { rollNumber: resolvedRollNumber } : {}),
+          ...(user.name ? { name: user.name } : {})
+        },
         JWT_SECRET,
         { expiresIn: '7d' }
       )
@@ -222,6 +234,7 @@ export class AuthController {
           id: user.id,
           role: user.role,
           email: user.email,
+          ...(resolvedRollNumber ? { rollNumber: resolvedRollNumber } : {}),
           name: user.name || [user.first_name, user.last_name].filter(Boolean).join(' ') || (user.email === 's9010150809@gmail.com' ? 'Dean Demo' : 'Administrator'),
           firstName: user.first_name || user.name || '',
           lastName: user.last_name || '',

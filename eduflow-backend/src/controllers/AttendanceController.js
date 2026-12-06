@@ -2,6 +2,7 @@ import { AttendanceIngestionService } from '../services/attendance/AttendanceIng
 import { AttendanceAnalysis } from '../services/attendance/AttendanceAnalysis.js'
 import { AttendanceQueueService } from '../services/attendance/AttendanceQueueService.js'
 import { PhotoAttendanceService } from '../services/attendance/PhotoAttendanceService.js'
+import { adminStudents } from '../services/studentRosterStore.js'
 import {
   classifyPresence,
   computeCalibration,
@@ -315,12 +316,20 @@ export class AttendanceController {
         }
       }
 
+      const matchedRoster = adminStudents.find(
+        s => s.id === studentId || String(s.roll || '').toLowerCase() === String(studentId).toLowerCase()
+      )
       const periodRecords = PhotoAttendanceService.getStudentPeriodRecords([
         studentId,
         req.user?.id,
         req.user?.studentId,
         req.user?.rollNo,
         req.user?.rollNumber,
+        req.user?.username,
+        req.user?.email,
+        matchedRoster?.id,
+        matchedRoster?.roll,
+        req.user?.name ? `name:${String(req.user.name).trim().toLowerCase()}` : null,
       ])
 
       try {
@@ -423,11 +432,27 @@ export class AttendanceController {
       }
     } catch {}
 
+    const liveRosterEntries = adminStudents
+      .filter(s => s.status !== 'Dismissed' && (!section || s.section === section || s.stream === section.split('-')[0]))
+      .map(s => ({
+        id: s.id,
+        rollNumber: s.roll,
+        name: s.name,
+        department: s.stream || 'CSE',
+        section: s.section || section || 'CSE-6A',
+        historicalAttendance: 88.0,
+        photoUrl: s.photoUrl || '',
+      }))
+
     if (section && defaultRostersBySection[section]) {
-      return defaultRostersBySection[section]
+      const seenRolls = new Set(liveRosterEntries.map(r => r.rollNumber.toLowerCase()))
+      const combined = [...liveRosterEntries, ...defaultRostersBySection[section].filter(r => !seenRolls.has(r.rollNumber.toLowerCase()))]
+      return combined
     }
 
-    return defaultRostersBySection['CSE-6A']
+    const baseDefault = defaultRostersBySection['CSE-6A']
+    const seen = new Set(liveRosterEntries.map(r => r.rollNumber.toLowerCase()))
+    return [...liveRosterEntries, ...baseDefault.filter(r => !seen.has(r.rollNumber.toLowerCase()))]
   }
 
   /**

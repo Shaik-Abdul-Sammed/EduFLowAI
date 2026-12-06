@@ -322,4 +322,58 @@ describe('Critical Scenarios: Classroom CV Photo Attendance, Alerts, Delayed CRU
     })
     assert.equal(delMissing.status, 404)
   })
+
+  it('connects real login + faculty roster photo enrollment + classroom photo scan + student portal period display end-to-end', async () => {
+    const facultyLogin = await fetch(`${baseUrl}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'faculty@eduflow.edu', password: 'Demo@2026' }),
+    })
+    assert.equal(facultyLogin.status, 200)
+    const { token: facultyJwt } = await facultyLogin.json()
+
+    // Faculty attaches real face ID photo to Aarav Sharma (1ST21CS001) in Student Management
+    const photoUpdate = await fetch(`${baseUrl}/api/admin/students/STU001/photo`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${facultyJwt}` },
+      body: JSON.stringify({ photoUrl: fixtures.refA }),
+    })
+    assert.equal(photoUpdate.status, 200)
+    await fetch(`${baseUrl}/api/admin/students/STU001`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${facultyJwt}` },
+      body: JSON.stringify({ dpdpConsent: true }),
+    })
+
+    // Faculty captures classroom photo containing Aarav Sharma
+    const scanRes = await fetch(`${baseUrl}/api/v1/attendance/photo-scan`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${facultyJwt}` },
+      body: JSON.stringify({
+        classroomImage: fixtures.classroomPhoto,
+        courseCode: 'CS301',
+        section: 'CSE-6A',
+        periodLabel: 'Period 1: 09:00 - 10:00 AM',
+      }),
+    })
+    assert.equal(scanRes.status, 201)
+
+    // Real Student (student@eduflow.edu) logs in and checks Student Portal attendance endpoint
+    const studentLogin = await fetch(`${baseUrl}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'student@eduflow.edu', password: 'Demo@2026' }),
+    })
+    assert.equal(studentLogin.status, 200)
+    const { token: studentJwt, user: studentUser } = await studentLogin.json()
+
+    const portalRes = await fetch(`${baseUrl}/api/v1/attendance/student/${studentUser.id}`, {
+      headers: { Authorization: `Bearer ${studentJwt}` },
+    })
+    assert.equal(portalRes.status, 200)
+    const portalData = await portalRes.json()
+    assert.ok(portalData.periodRecords.length >= 1, 'Logged-in student must immediately see live CV period attendance')
+    assert.equal(portalData.periodRecords[0].period, 'Period 1: 09:00 - 10:00 AM')
+    assert.equal(portalData.periodRecords[0].status, 'PRESENT')
+  })
 })

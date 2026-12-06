@@ -74,7 +74,10 @@ export default function AttendanceEntryPage() {
 
   useEffect(() => {
     let mounted = true
-    wakeUpFetch(`/api/v1/attendance/ble-roster/${selectedCourse}?section=${selectedSection}`)
+    const token = typeof localStorage !== 'undefined' ? (localStorage.getItem('accessToken') || localStorage.getItem('token')) : null
+    wakeUpFetch(`/api/v1/attendance/ble-roster/${selectedCourse}?section=${selectedSection}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {}
+    })
       .then(res => res.json())
       .then(data => {
         if (mounted && data?.students && data.students.length > 0) {
