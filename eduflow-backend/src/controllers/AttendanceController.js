@@ -433,7 +433,7 @@ export class AttendanceController {
     } catch {}
 
     const liveRosterEntries = adminStudents
-      .filter(s => s.status !== 'Dismissed' && (!section || s.section === section || s.stream === section.split('-')[0]))
+      .filter(s => s.status !== 'Dismissed' && Boolean(s.photoUrl) && (!section || s.section === section || s.stream === section.split('-')[0]))
       .map(s => ({
         id: s.id,
         rollNumber: s.roll,
