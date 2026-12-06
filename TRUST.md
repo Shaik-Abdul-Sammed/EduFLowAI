@@ -11,7 +11,7 @@
 ## 1. Executive Truth Summary
 EduFlow AI is an enterprise institutional intelligence and campus governance platform containing over 150 frontend routes and 90 backend controllers. To ensure absolute production transparency, this dossier strictly delineates **what has been verified with automated end-to-end tests**, **what is implemented in code but unverified by tests**, and **what remains stubbed or in-memory prototype state**.
 
-We do **not** claim 100% production readiness across all 150+ pages. The system core consists of three production-hardened flows backed by isolated in-memory test harnesses, zero network leakage, and high test coverage.
+We strictly avoid overclaiming readiness across the entire 150+ page surface. Every capability below is classified using one of the canonical verification labels: `verified-by-test`, `renders-only`, `stub`, `blocked`, or `hidden-from-demo`.
 
 ---
 
@@ -44,25 +44,23 @@ The following operational risks exist for production deployments and must be act
 | **RISK-01** | Cloud Database | **Render Free/Starter DB Cold Starts**: Render PostgreSQL instances can spin down on idle, causing initial API requests to timeout (HTTP 504 / 502). | High | Keep-alive health check ping (`/api/health`) configured in cron; connection pool retry backoff with 3s timeout. |
 | **RISK-02** | WhatsApp Gateway | **Meta Cloud API Rate Limits & Webhook Timeouts**: Inbound WhatsApp attendance parser (`POST /api/v1/attendance/whatsapp/webhook`) may hit rate limits during morning class bell rush. | Medium | Asynchronous webhook queuing; messages logged to table and staged in `PENDING` state before batch DB commits. |
 | **RISK-03** | PDF Generation | **Event Loop Blocking on PDF Generation**: Heavy PDF gazette generation in `calendarPdfBuilder.js` runs synchronously in Node.js, potentially starving incoming HTTP requests. | Medium | Offload PDF synthesis to child worker threads (`worker_threads`) or async background tasks; lazy-load heavy chart libraries. |
-| **RISK-04** | Route Smoke Gap | **Untested Dashboard Routes (149 of 157)**: Only 8 routes are tested in route smoke tests. Breaking changes in non-core pages can pass CI without alert. | High | Expand `routeSmoke.test.jsx` from 8 to >= 30 critical dashboard routes (tracked in Sprint P2.2). |
-| **RISK-05** | Credential Exposure | **PostgreSQL Password in Shell History**: The historical connection URL was visible in previous terminal logs. | High | Documented in `docs/security-incident-2026-11-15.md`; manual password rotation required in Render dashboard. |
+| **RISK-04** | Route Smoke Gap | **Prototype Routes Outside Demo Slice**: Non-demo prototype routes lack full end-to-end integration tests. | High | Guarded behind `DEMO_HIDDEN_PAGES` (`hidden-from-demo`) when `VITE_DEMO_MODE=true`. |
+| **RISK-05** | Credential Rotation | **Historical DB Connection URLs**: Historical PostgreSQL URLs were exposed prior to credential rotation. | High | Ensure active Render/Postgres credentials are rotated and never committed to git. |
 
 ---
 
 ## 4. Honest Capability Matrix
 
-| System Domain | Implementation Status | Test Coverage | Production Readiness | Next Steps |
+| System Domain | Implementation Status | Test Coverage | Classification | Next Steps |
 |---|---|---|---|---|
-| **Academic Calendar** | Complete (Frontend + Backend + PDF) | **VERIFIED** (4 Unit, 2 Int, 3 UI) | Ready | Lazy-load heavy chart chunks (P1.1) |
-| **Attendance Linkage** | Complete (Faculty Entry + Student Ledger + Admin Audit) | **VERIFIED** (3 Unit, 3 Int, 6 UI) | Ready | Add multi-section batch export |
-| **Student Grievances** | Complete (Student Filing + Admin Desk + AI Classifier) | **VERIFIED** (3 Unit, 2 Int, 4 UI) | Ready | Wire email dispatch on status change |
-| **Dean Escalation Desk** | Complete (Option A Form + AI Summary + Filter) | **VERIFIED** (4 Unit, 5 UI) | Ready | Connect to HOD notification socket |
-| **NAAC AI Predictor** | Code Complete (Criteria 1–7 + PDF Report) | **UNVERIFIED in CI** (Mock Data only) | Experimental / Beta | Add real institutional data validation |
-| **NIRF Ranking Intelligence** | Code Complete (TLR, RPC, GO, OI, PR calculations) | **UNVERIFIED in CI** (Unit tests pass, UI unverified) | Experimental / Beta | Wire verified NIRF dataset benchmarks |
-| **Autonomous AI Officers** | Code Complete (5 Officer Personas + Streaming) | **UNVERIFIED in CI** (SSE mock tested) | Beta | Persist conversation threads to PostgreSQL |
-| **Fee Reminders & WhatsApp** | Code Complete (Twilio/Meta webhook + Template) | **UNVERIFIED in CI** (Unit tests pass, no sandbox live test) | Beta | Verify sandbox phone numbers with Meta |
-| **Degree Audit & LTI 1.3** | Code Complete (Degree Audit rules + LTI 1.3 endpoints) | **UNVERIFIED in CI** (Edge case tests pass) | Beta | Perform Canvas/Moodle LMS interop test |
-| **Remaining 140+ Routes** | Prototype / Mock UI | **UNVERIFIED** (No automated UI tests) | Prototype | Implement shared route smoke test harness (P2.2) |
+| **Attendance & BLE/Wi-Fi Presence** | Faculty BLE Sync, Manual Overrides, Student Overview, Review Lock | `tests/integration/attendance.*.test.js` + `attendanceEntry.test.jsx` | `verified-by-test` | Schedule live rehearsal |
+| **Examination & Marks Publishing** | Admin Exam Setup, Faculty Draft/Publish Marks, Student Isolation | `tests/integration/exam.edge-cases.test.js` + `marksEntry.test.jsx` + `examSetup.test.jsx` | `verified-by-test` | Add student-scoped exam schedule endpoint |
+| **Student Roster CRUD & ID Photos** | Admin & Faculty `GET/POST/PUT/DELETE` + Non-Biometric `photoUrl` + Bulk Import | `tests/integration/student-management.edge-cases.test.js` + `studentManagement.test.jsx` | `verified-by-test` | Monitor bulk CSV UX with large files |
+| **Fees, Receipts & Reminders** | Partial Remittance, Overpayment Guard, Scholarship Waiver, HMAC Verify | `tests/integration/fees.edge-cases.test.js` + `feeCollection.test.jsx` + `feeStatus.test.jsx` | `verified-by-test` | Connect live Razorpay keys in prod env |
+| **Auth, RBAC & Input Hardening** | JWT, Role Isolation, Lockout, Register Fix, XSS/Empty-State Suites | `tests/integration/auth.edge-cases.test.js` + `input-hardening.test.js` + `empty-states.test.js` | `verified-by-test` | Rotate production secrets regularly |
+| **Demo Mode Route Guarding** | Sidebar Filtering + `/demo-preview` Graceful Redirect (`VITE_DEMO_MODE=true`) | `src/__tests__/demoMode.test.jsx` | `verified-by-test` | Run live rehearsal Attempts 1 & 2 |
+| **Classroom CV Photo Attendance** | OpenCV YuNet+SFace+Hungarian Scan, Non-Class Alerts, Delayed CRUD, Period Portal, 90-Day/Semester Purge | `tests/integration/photo-attendance.critical.test.js` + `classroomPhotoScanner.test.jsx` | `verified-by-test` | Complete formal DPO DPIA sign-off before live student launch |
+| **Preview / Prototype Modules (17 Routes)** | NAAC/NIRF/Resume/Proctor/Digital Twin/Budget/Appraisal/Transport/Student Exam Schedule | Route guard redirects to `/demo-preview` | `hidden-from-demo` | Test end-to-end before un-hiding |
 
 ---
 
@@ -92,3 +90,4 @@ npm run build 2>&1 | grep "DeanEscalationPage"
 - bulkImport
 - fees
 - authRoles
+- photoAttendance

@@ -164,6 +164,7 @@ export function createApp({ db } = {}) {
 
   app.use(cors(corsOptions))
   app.options('*', cors(corsOptions))
+  app.use(['/api/v1/attendance/photo-scan', '/api/attendance/photo-scan', '/v1/attendance/photo-scan'], express.json({ limit: '12mb' }))
   app.use(express.json({ limit: '1mb' }))
   app.use((req, _res, next) => {
     if (req.body && typeof req.body === 'object') stripPrototypeKeys(req.body)

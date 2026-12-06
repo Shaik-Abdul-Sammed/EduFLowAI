@@ -48,6 +48,11 @@ export function createProductionRateLimiter(overrides = {}) {
   return rateLimit({
     windowMs: rlWindowMs,
     ...(useRedisStore ? { store: new DistributedRedisRateLimitStore() } : {}),
+    keyGenerator: (req) => {
+      const authHeader = req.headers.authorization || ''
+      const hasAuth = authHeader.startsWith('Bearer ') && authHeader.length > 10
+      return `${req.ip || 'unknown'}:${hasAuth ? 'auth' : 'anon'}`
+    },
     limit: (req) => {
       const authHeader = req.headers.authorization || ''
       const hasAuth = authHeader.startsWith('Bearer ') && authHeader.length > 10

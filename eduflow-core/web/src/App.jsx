@@ -9,6 +9,7 @@ import Layout from './components/Layout'
 import { ToastProvider } from './components/ToastProvider'
 import ErrorBoundary from './components/ErrorBoundary'
 import SkeletonLoader from './components/SkeletonLoader'
+import { isDemoMode as checkDemoMode, isHiddenInDemo } from './config/demoMode'
 
 const EntryPage = lazy(() => import('./pages/public/EntryPage'))
 const LoginPage = lazy(() => import('./pages/public/LoginPage'))
@@ -86,6 +87,8 @@ const ScholarshipManagementPage = lazy(() => import('./pages/admin/ScholarshipMa
 const PlacementDrivesPage = lazy(() => import('./pages/admin/PlacementDrivesPage'))
 const StudentMockTestPage = lazy(() => import('./pages/student/StudentMockTestPage'))
 const BulkStudentImportPage = lazy(() => import('./pages/admin/BulkStudentImportPage'))
+const DemoPreviewPage = lazy(() => import('./pages/public/DemoPreviewPage'))
+const StudentManagementPage = lazy(() => import('./pages/admin/studentManagement'))
 const BulkDataImportPage = lazy(() => import('./pages/admin/BulkDataImportPage'))
 const CertificatePage = lazy(() => import('./pages/student/CertificatePage'))
 const DegreeAuditPage = lazy(() => import('./pages/admin/DegreeAuditPage'))
@@ -116,7 +119,7 @@ const FacultyWalletPage = lazy(() => import('./pages/faculty/FacultyWalletPage')
 const CurriculumMappingPage = lazy(() => import('./pages/admin/CurriculumMappingPage'))
 const ResearchWorkspacePage = lazy(() => import('./pages/common/ResearchWorkspacePage'))
 
-const isDemoMode = import.meta.env.VITE_DEMO_MODE === 'true'
+const isDemoMode = import.meta.env.VITE_DEMO_MODE === 'true' || checkDemoMode()
 
 const instituteName = 'EduFlow'
 
@@ -298,6 +301,7 @@ const explicitRoutePaths = new Set([
   '/student/certificates',
   '/faculty-dashboard',
   '/faculty-dashboard/attendance-entry',
+  '/faculty-dashboard/student-management',
   '/faculty-dashboard/attendance-analytics',
   '/faculty-dashboard/exam-question-generator',
   '/faculty-dashboard/student-escalations',
@@ -483,7 +487,24 @@ function App() {
       <ToastProvider>
         <Routes>
           <Route path="/ai-terminal" element={<ErrorBoundary><Suspense fallback={<div className="container py-4"><SkeletonLoader variant="card" /></div>}><AITerminal /></Suspense></ErrorBoundary>} />
-          <Route path="/digital-twin" element={<ErrorBoundary><Suspense fallback={<div className="container py-4"><SkeletonLoader variant="card" /></div>}><DigitalTwinManager /></Suspense></ErrorBoundary>} />
+          <Route
+            path="/digital-twin"
+            element={
+              isDemoMode
+                ? <Navigate to="/demo-preview" state={{ from: '/digital-twin' }} replace />
+                : <ErrorBoundary><Suspense fallback={<div className="container py-4"><SkeletonLoader variant="card" /></div>}><DigitalTwinManager /></Suspense></ErrorBoundary>
+            }
+          />
+          <Route
+            path="/demo-preview"
+            element={
+              <ErrorBoundary>
+                <Suspense fallback={<div className="container py-4"><SkeletonLoader variant="card" /></div>}>
+                  <DemoPreviewPage />
+                </Suspense>
+              </ErrorBoundary>
+            }
+          />
           <Route path="/build-manager" element={<ErrorBoundary><Suspense fallback={<div className="container py-4"><SkeletonLoader variant="card" /></div>}><BuildManager /></Suspense></ErrorBoundary>} />
           <Route path="/officers-dashboard" element={<ErrorBoundary><Suspense fallback={<div className="container py-4"><SkeletonLoader variant="card" /></div>}><OfficersDashboard /></Suspense></ErrorBoundary>} />
           <Route
@@ -633,6 +654,16 @@ function App() {
             element={<DashboardHome role="faculty" routes={groupedRoutes.faculty || []} />}
           />
           <Route path="/faculty-dashboard/attendance-entry" element={<AttendanceEntryPage />} />
+          <Route
+            path="/faculty-dashboard/student-management"
+            element={
+              <ErrorBoundary>
+                <Suspense fallback={<div className="container py-4"><SkeletonLoader variant="card" /></div>}>
+                  <StudentManagementPage />
+                </Suspense>
+              </ErrorBoundary>
+            }
+          />
           <Route path="/faculty-dashboard/attendance-analytics" element={<AttendanceAnalyticsPage />} />
           <Route path="/faculty-dashboard/exam-question-generator" element={<ExamQuestionGeneratorPage />} />
           <Route path="/faculty-dashboard/student-escalations" element={<StudentEscalationsPage />} />
@@ -853,7 +884,7 @@ function App() {
         <Route path="/officers-dashboard/finance" element={<Navigate to="/officer/finance" replace />} />
 
         {generatedRoutes
-          .filter((route) => !explicitRoutePaths.has(route.routePath))
+          .filter((route) => !explicitRoutePaths.has(route.routePath) && !isHiddenInDemo(route.routePath, isDemoMode))
           .map((route) => (
             <Route key={route.role + route.routePath} element={<ProtectedRoute role={route.role} />}>
               <Route

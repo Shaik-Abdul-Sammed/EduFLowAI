@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect } from 'react'
-import { CheckCircle2, XCircle, Clock, Award, Bluetooth, QrCode, Search, Download, Save, ShieldAlert, Users, RefreshCw, X, AlertTriangle } from 'lucide-react'
+import { CheckCircle2, XCircle, Bluetooth, QrCode, Search, Download, Save, ShieldAlert, RefreshCw, AlertTriangle } from 'lucide-react'
 import RolePageTemplate from '../../components/RolePageTemplate'
+import ClassroomPhotoScanner from '../../components/ClassroomPhotoScanner'
 import { wakeUpFetch } from '../../utils/wakeUpHandler'
 
 const engineeringDepartments = [
@@ -73,7 +74,10 @@ export default function AttendanceEntryPage() {
 
   useEffect(() => {
     let mounted = true
-    wakeUpFetch(`/api/v1/attendance/ble-roster/${selectedCourse}?section=${selectedSection}`)
+    const token = typeof localStorage !== 'undefined' ? (localStorage.getItem('accessToken') || localStorage.getItem('token')) : null
+    wakeUpFetch(`/api/v1/attendance/ble-roster/${selectedCourse}?section=${selectedSection}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {}
+    })
       .then(res => res.json())
       .then(data => {
         if (mounted && data?.students && data.students.length > 0) {
@@ -205,8 +209,35 @@ export default function AttendanceEntryPage() {
 
   const presentCount = sectionStudents.filter(s => attendance[s.roll] === 'P' || attendance[s.roll] === 'L').length
   const absentCount = sectionStudents.filter(s => attendance[s.roll] === 'A').length
-  const odCount = sectionStudents.filter(s => attendance[s.roll] === 'OD').length
   const attendanceRate = sectionStudents.length ? Math.round((presentCount / sectionStudents.length) * 100) : 0
+
+  const handleCvScanSynced = (session) => {
+    if (!session?.records) return
+    const statusMap = { PRESENT: 'P', ABSENT: 'A', LATE: 'L', OD: 'OD' }
+    setAttendance(prev => {
+      const next = { ...prev }
+      for (const rec of session.records) {
+        if (rec.rollNumber && statusMap[rec.status]) {
+          next[rec.rollNumber] = statusMap[rec.status]
+        }
+      }
+      return next
+    })
+    setReviewStates(prev => {
+      const next = { ...prev }
+      for (const rec of session.records) {
+        if (rec.rollNumber) {
+          next[rec.rollNumber] = {
+            state: rec.needsReview ? 'needs_review' : 'auto_present',
+            confidence: rec.matchConfidence >= 0.45 ? 'high' : 'low',
+            reason: rec.overrideReason || 'cv_classroom_scan'
+          }
+        }
+      }
+      return next
+    })
+    setSaved(true)
+  }
 
   const handleSetStatus = (roll, status) => {
     setSaved(false)
@@ -530,6 +561,25 @@ export default function AttendanceEntryPage() {
             </div>
           </div>
 
+          {showQrModal && (
+            <div className="alert alert-info d-flex justify-content-between align-items-center mt-2 mb-0 small" data-testid="projected-qr-banner">
+              <div>
+                <strong>Projected Session QR:</strong> <code>{qrPayload}</code> &bull; Expires: {new Date(codeExpiresAt).toLocaleTimeString()}
+              </div>
+              <button type="button" className="btn-close" aria-label="Close QR" onClick={() => setShowQrModal(false)} />
+            </div>
+          )}
+
+          {/* Classroom Computer Vision Photo Attendance + Non-Class Alerts + Delayed CRUD */}
+          <ClassroomPhotoScanner
+            courseCode={selectedCourse}
+            courseName={(engineeringCourses[selectedDept] || []).find(c => c.code === selectedCourse)?.name || selectedCourse}
+            section={selectedSection}
+            periodLabel={sessionPeriod}
+            sessionDate={sessionDate}
+            onScanSynced={handleCvScanSynced}
+          />
+
           {/* Uncalibrated Room Warning Banner (P1.1) */}
           {!isRoomCalibrated && (
             <div data-testid="uncalibrated-room-banner" className="alert alert-warning d-flex align-items-center gap-2 mt-3 mb-0 py-2 px-3 border border-warning">
@@ -820,7 +870,6 @@ export default function AttendanceEntryPage() {
                       autoMarkedStudents.map((s, idx) => {
                         const currentStatus = attendance[s.roll] || 'P'
                         const isRisk = s.historicalAttendance < 75
-                        const revState = reviewStates[s.roll]?.state || 'auto_present'
                         return (
                           <tr key={s.roll}>
                             <td className="text-muted small">{idx + 1}</td>

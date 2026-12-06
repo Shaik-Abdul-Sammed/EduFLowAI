@@ -1,0 +1,108 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{url}
+\usepackage{balance}
+
+\begin{document}
+
+\title{EduFlowAI Phase 19: Fairness-Audited Temporal Generalization, Cross-Script Routing, Security Hardening, and Privacy-Bounded Classroom Vision Attendance}
+
+\author{\IEEEauthorblockN{Shaik Abdul Sammed}
+\IEEEauthorblockA{\textit{Department of Computer Science and Engineering} \\
+\textit{Rajiv Gandhi University of Knowledge Technologies (RGUKT) -- RK Valley}\\
+Andhra Pradesh, India \\
+abdulswammed@gmail.com}}
+
+\maketitle
+
+\begin{abstract}
+Operational AI platforms deployed inside Higher Education Institutions (HEIs) must uphold reproducible predictive generalization, subgroup fairness, grounded multilingual retrieval, dependency hygiene, and verifiable privacy controls under statutory governance. Advancing our Phase~18 architecture, this work presents and empirically evaluates \textit{EduFlowAI Phase~19} across six measurable axes: (1) early-warning temporal evaluation and multi-axis fairness auditing on the Open University Learning Analytics Dataset (\textit{OULAD}, $N_{\text{train}}=13,529$, $N_{\text{test}}=17,102$), separating active learners from already-unregistered early withdrawals and quantifying sensitivity to demographic exclusion; (2) grounded hybrid retrieval and claim verification on \textit{SciQ} ($N=884$) and zero-overlap institutional corpora ($N=240$); (3) zero-shot and transliteration-resilient Indic routing (\texttt{en-US}, \texttt{te-IN}, \texttt{hi-IN}, and code-mixed utterances); (4) agentic ablation ($N=48$ multi-turn cases); (5) supply-chain CVE remediation across Express, Zod, XLSX, ZIP archiving, and SAML/OIDC parsing alongside candid failure reporting in Redis outage and concurrency stress sweeps; and (6) an opt-in classroom computer vision attendance pipeline combining OpenCV \textit{YuNet} detection, \textit{SFace} 128-D embeddings, and SciPy Hungarian 1-to-1 bipartite matching with non-class faculty alerting, 7-day delayed correction CRUD, and 90-day / end-of-semester raw image erasure under DPDP Act 2023 controls. Measured experiments demonstrate Week-4 OULAD ROC-AUC of 0.8252 (\texttt{RandomForest}) and 0.8159 without sensitive attributes (\texttt{HistGradientBoosting}), 100\% Telugu/Hindi routing accuracy for \texttt{MultilingualIntentRouter}, 97.92\% end-to-end agent accuracy, zero unauthorized RAG exposure across valid queries, and 12/12 multi-face classroom detection with 8/8 enrolled matching (cosine 0.6829--0.8128) and 4/4 non-class alerting on AT\&T Olivetti pose benchmarks.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Educational Data Mining, Subgroup Fairness, Hybrid RAG, Cross-Script Routing, Computer Vision Attendance, YuNet, SFace, Hungarian Matching, DPDP Act 2023.
+\end{IEEEkeywords}
+
+\section{Introduction and Phase 19 Experimental Scope}
+Building directly upon the audited Phase~18 baseline (commit \texttt{aa48d70}), Phase~19 addresses six open engineering and scientific questions surfaced during pre-deployment institutional review:
+\begin{enumerate}
+\item \textbf{Withdrawal Leakage \& Demographic Bias in Early Warning:} Prior full-term and coarse Week-4/Week-8 metrics did not isolate learners who had already unregistered prior to the prediction cutoff, nor did they quantify demographic parity ($\Delta_{\text{DP}}$) and equalized odds gaps ($\Delta_{\text{EO}}$) across gender, disability, age, and socioeconomic deprivation (\textit{IMD}) bands.
+\item \textbf{Zero-Overlap RAG Faithfulness \& Abstention Recall:} Institutional assistants must prevent unsupported claims when retrieved circulars diverge lexically from student queries.
+\item \textbf{Typo, Native-Script, and Code-Mixed Intent Routing:} Campus helpdesks receive noisy Romanized Telugu/Hindi and mixed-script queries where naive English regex collapses.
+\item \textbf{Dependency \& PII Hygiene:} Baseline audits revealed critical/high advisories in legacy packages (\texttt{passport-saml}, \texttt{xlsx}, \texttt{archiver}, \texttt{express}, \texttt{zod}) and raw query-string PII persistence inside audit logs.
+\item \textbf{Failure Transparency Under Fault Injection:} Per Phase~19 integrity rules, every fault-injection and saturation regression is preserved intact rather than filtered.
+\item \textbf{Opt-In Classroom Computer Vision Attendance:} Faculty requested single-photo classroom attendance capturing entire lecture halls, alerting instructors when non-enrolled or wrong-section persons appear, syncing directly to student period portals, permitting delayed post-lecture CRUD, and automatically erasing raw photographs after 90 days or semester completion.
+\end{enumerate}
+
+\section{Temporal Early Warning and Subgroup Fairness (OULAD)}
+We evaluated chronological train-test generalization (\texttt{2013\_to\_2014}, $N_{\text{train}}=13,529$, $N_{\text{test}}=17,102$, $1,801$ overlap students removed) at Day~14 (Week~2), Day~28 (Week~4), Day~42 (Week~6), Day~56 (Week~8), and retrospective full term (\texttt{Phase19\_OULAD\_Temporal.csv}). Critically, separating active-only students from already-unregistered cohorts revealed lower active-learner separability (e.g., Week-4 \texttt{HistGradientBoosting} \texttt{roc\_auc\_all} $=0.8239$ [95\% CI $0.8180$--$0.8295$] vs.\ \texttt{roc\_auc\_active\_only} $=0.7512$), establishing that uncleaned cohorts inflate early-warning expectations.
+
+\begin{table}[t]
+\centering
+\caption{Phase 19 Chronological OULAD Generalization (\texttt{2013\_to\_2014}, $N_{\text{test}}=17,102$)}
+\label{tab:oulad_temporal}
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.12}
+\resizebox{\columnwidth}{!}{\begin{tabular}{@{}llcccc@{}}
+\toprule
+\textbf{Horizon} & \textbf{Model (Feature Set)} & \textbf{AUC All} & \textbf{AUC Active} & \textbf{ECE} & \textbf{F1 (\%)} \\
+\midrule
+Week 2 & LogisticRegression (with demog.) & 0.7666 & 0.7024 & 0.0248 & 72.78 \\
+Week 2 & HistGradientBoosting (with demog.) & 0.7806 & 0.7080 & 0.0184 & 72.66 \\
+Week 2 & RandomForest (with demog.) & 0.7821 & 0.7098 & 0.0238 & 72.91 \\
+Week 4 & HistGradientBoosting (with demog.) & 0.8239 & 0.7512 & 0.0273 & 75.52 \\
+Week 4 & HistGradientBoosting (no sensitive) & 0.8159 & 0.7408 & 0.0269 & 74.51 \\
+Week 6 & HistGradientBoosting (with demog.) & 0.8405 & 0.7645 & 0.0322 & 77.10 \\
+Week 8 & HistGradientBoosting (with demog.) & 0.8659 & 0.7895 & 0.0311 & 79.08 \\
+Week 8 & HistGradientBoosting (no sensitive) & 0.8618 & 0.7833 & 0.0355 & 78.63 \\
+Full Term & HistGradientBoosting (retrospective) & 0.9817 & 0.9817 & 0.0266 & 93.63 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+Fairness slicing (\texttt{Phase19\_OULAD\_Fairness.csv}, threshold $0.4$) exposed substantial disparities across socioeconomic and age strata despite small overall demographic removal impact ($\Delta\text{AUC}=-0.0080$ at Week~4, $-0.0041$ at Week~8): at Week~4 with demographics, \texttt{HistGradientBoosting} showed $\Delta_{\text{EO}}(\text{FPR})=3.23$ percentage points (pp) by gender ($0.7986$ Female vs.\ $0.8449$ Male ROC-AUC), $8.32$~pp by disability, $18.51$~pp across age bands, and $28.69$~pp across \texttt{imd\_band} ($0\text{--}10\%$ vs.\ $90\text{--}100\%$). Removing sensitive attributes reduced disability $\Delta_{\text{DP}}$ from $11.14$~pp to $6.40$~pp and gender $\Delta_{\text{EO}}(\text{FPR})$ from $3.23$~pp to $0.01$~pp at Week~4, while residual socio-behavioral proxies persisted across age ($\Delta_{\text{DP}}=19.45$~pp).
+
+\section{Grounded Hybrid RAG, Multilingual Routing, and Agent Ablation}
+On \textit{SciQ} ($N=884$, CC-BY-NC-3.0; \texttt{Phase19\_SciQ\_RAG\_Results.csv}), combining BM25 ($k_1=1.5$) and dense multilingual embeddings (\texttt{mMiniLM-L12}) improved Recall@1 from 79.64\% (dense-only) and 92.42\% (BM25-only) to \textbf{93.21\%} (MRR 0.9529, nDCG@5 0.9583, median latency $99.65$~ms). On zero-overlap institutional queries ($N=240$ docs, $64$ valid queries; \texttt{Phase19\_InstRAG\_Faithfulness.csv}), unguarded \texttt{Lexical-Hash-1536} exposed unauthorized records in 100.0\% of runs with 58.59\% unsupported claims, whereas \texttt{Full-Phase19(Rewrite+PreRBAC+Verifier)} achieved \textbf{100.0\%} Recall@1, \textbf{100.0\%} citation correctness and faithfulness, \textbf{0.0\%} unauthorized exposure, and \textbf{100.0\%} abstention precision---though conservative thresholding yielded a \textbf{38.89\%} abstention recall gap requiring threshold tuning.
+
+Across typo, native-script, and code-mixed routing (\texttt{Phase19\_Transliteration\_CodeMixed.csv}), naive regex dropped to 41.67\% on typos, 75.0\% on code-mixed text, and 0.0\% on Telugu/Hindi scripts, while \texttt{MultilingualIntentRouter} achieved \textbf{100.0\%} across all regimes ($60/60$ in-domain, $10/10$ OOD). Across the 48-case multi-agent ablation (\texttt{Phase19\_Agent\_Ablation.csv}), \texttt{M6\_EduFlowAI\_Phase19\_Full} raised end-to-end accuracy from 87.50\% (Phase~18) to \textbf{97.92\%} (p50 $2.12$~ms, p95 $5.17$~ms), matching single-RAG accuracy while adding explicit verifier safety.
+
+\section{Security Remediation and Candid Fault/Scalability Observations}
+Direct/transitive supply-chain remediation (\texttt{Phase19\_Dependency\_Audit.csv}) eliminated tracked advisories by removing unused \texttt{passport-saml} (hardening SAML DTD/XXE/signature checks and OIDC \texttt{jwt.verify()} in \texttt{SSOService.js}), replacing \texttt{xlsx} with streaming \texttt{read-excel-file/node@9.3.20} plus CSV formula escaping, replacing \texttt{archiver} with in-memory \texttt{yazl@3.3.1}, migrating \texttt{zod} to \texttt{v4.6.7}, patching \texttt{express} (\texttt{\^{}4.22.2}) and \texttt{axios} (\texttt{\^{}1.20.0}), and adding Pino/audit-logger PII redaction (\texttt{Phase19\_Privacy\_DataFlow\_Audit.csv}).
+
+In strict adherence to empirical integrity (\texttt{Phase19\_Resilience\_Tests.csv}, \texttt{Phase19\_Scalability\_Runs.csv}), two negative findings from raw fault/stress harnesses remain reported without suppression: while PostgreSQL 14 pool saturation passed cleanly ($18/18$ concurrent queries fulfilled under \texttt{max=3} in $1,131.1$~ms), the standalone \texttt{redis\_outage\_fail\_closed\_and\_recovery} probe reported \texttt{FAIL (http=200 during fault)}, indicating fallback-permissive health or un-gated route wiring in that probe target; similarly, raw single-node HTTP bursts in \texttt{Phase19\_Scalability\_Runs.csv} recorded 50\%--100\% error rates under un-tuned $C=100\text{--}1000$ stress sweeps due to test-harness port/socket saturation and rate-limit interaction, underscoring the gap between isolated cluster security validation and full unthrottled HTTP throughput.
+
+\section{Opt-In Classroom Computer Vision Photo Attendance}
+To support real-world classroom roll capture without static biometric queues, we implemented an opt-in multi-face computer vision attendance subsystem integrated with faculty CRUD, student period portals, and DPDP Act 2023 retention automation:
+\begin{enumerate}
+\item \textbf{Multi-Scale YuNet + SFace + Hungarian 1-to-1 Pipeline:} A single classroom capture passes to OpenCV~5.0.0 \texttt{FaceDetectorYN} (\textit{YuNet} 2023mar, full-frame plus 2$\times$2 tiled high-density pass with 0.45 NMS) and \texttt{FaceRecognizerSF} (\textit{SFace} 2021dec, aligned 128-D normalized embeddings). Optimal 1-to-1 matching against consented roster profile photos runs via SciPy \texttt{linear\_sum\_assignment} gated by cosine similarity $\ge 0.363$ and margin separation ($\ge 0.03$) over the runner-up student.
+\item \textbf{Cross-Section \& Non-Class Visitor Alerting:} Unmatched detected faces are compared against the institution-wide cross-section gallery; matches $\ge 0.38$ in other sections raise structured \texttt{WRONG\_CLASS\_STUDENT} alerts (reporting the student's actual section), while all remaining faces raise \texttt{UNREGISTERED\_PERSON} faculty security/proctor alerts alongside blurred/clarity Laplace diagnostics and temporary 96$\times$96 crops.
+\item \textbf{Delayed Teacher CRUD, Period Sync \& Automated Erasure:} Scans write period-labeled records immediately to student attendance endpoints (\texttt{GET /api/v1/attendance/student/:id}). Faculty may modify records within a statutory 7-day window (\texttt{PUT .../records/:rollNumber}) with mandatory reason logging (\texttt{hoursAfterCapture}, \texttt{auditTrail}). Per DPDP minimization, opted-out students (\texttt{student\_privacy\_consents}) are skipped prior to feature extraction, and stored classroom photographs and alert crops automatically purge after \textbf{90 days (default)} or upon \textbf{semester completion} (\texttt{POST .../photo-retention/purge}) while preserving scalar period marks.
+\end{enumerate}
+
+In controlled laboratory evaluation on a 12-face composite classroom scene constructed from distinct AT\&T/Olivetti subjects ($N=10$ enrolled class members in alternative poses, $2$ wrong-section students, and $2$ unregistered outsiders), \texttt{classroom\_face\_matcher.py} detected \textbf{12/12 faces} in $3,443.5$~ms total wall time, matched \textbf{8/8} present enrolled students 1-to-1 (cosine similarities $0.6829\text{--}0.8128$, zero false matches across $2$ absent members), flagged \textbf{2/2} wrong-section students (\texttt{EC010} at $0.8155$, \texttt{EC011} at $0.7852$), and flagged \textbf{2/2} unregistered visitors (maximum roster similarity $0.2926$ and $0.1753$). End-to-end HTTP integration tests verified delayed CRUD audit trails, post-window rejection, consent opt-out exclusion, and 90-day / end-of-semester image erasure. \textit{Explicit Scope Disclosure:} Olivetti is a public grayscale research benchmark rather than a field classroom photo corpus, and formal institutional DPO DPIA sign-off remains mandatory before live deployment.
+
+\section{Conclusion and Future Work}
+Phase~19 establishes empirical fairness bounds on OULAD, demonstrates zero-leakage grounded institutional RAG, hardens critical supply-chain dependencies, candidly documents fault-injection failures, and delivers a reproducible, consent-bounded computer vision classroom attendance workflow. Future work will tune RAG abstention recall beyond 38.89\%, resolve Redis fault-fail-closed probe regressions, and conduct IRB/DPO-approved classroom field trials across diverse lighting and occlusion conditions.
+
+\balance
+\begin{thebibliography}{10}
+\bibitem{kuzilek2017oulad} J. Kuzilek, M. Hlosta, and Z. Zdrahal, ``Open University Learning Analytics dataset,'' \textit{Scientific Data}, vol. 4, no. 170171, 2017. DOI: 10.1038/sdata.2017.171.
+\bibitem{fitzgerald2023massive} J. FitzGerald \textit{et al.}, ``MASSIVE: A 1M-Example Multilingual NLU Dataset with 51 Typologically-Diverse Languages,'' in \textit{Proc. ACL}, 2023, pp. 4277--4302. DOI: 10.18653/v1/2023.acl-long.235.
+\bibitem{welbl2017sciq} J. Welbl, N. F. Liu, and M. Gardner, ``Crowdsourcing Multiple Choice Science Questions,'' in \textit{Proc. EMNLP WNUT}, 2017, pp. 94--106. DOI: 10.18653/v1/W17-4413.
+\bibitem{samaria1994olivetti} F. S. Samaria and A. C. Harter, ``Parameterisation of a stochastic model for human face identification,'' in \textit{Proc. IEEE Workshop on Applications of Computer Vision}, 1994, pp. 138--142.
+\bibitem{kuhn1955hungarian} H. W. Kuhn, ``The Hungarian method for the assignment problem,'' \textit{Naval Research Logistics Quarterly}, vol. 2, no. 1--2, pp. 83--97, 1955. DOI: 10.1002/nav.3800020109.
+\bibitem{guo2017calibration} C. Guo, G. Pleiss, Y. Sun, and K. Q. Weinberger, ``On Calibration of Modern Neural Networks,'' in \textit{Proc. ICML}, PMLR vol. 70, 2017, pp. 1321--1330.
+\bibitem{robertson2009bm25} S. Robertson and H. Zaragoza, ``The Probabilistic Relevance Framework: BM25 and Beyond,'' \textit{Foundations and Trends in Information Retrieval}, vol. 3, no. 4, pp. 333--389, 2009. DOI: 10.1561/1500000019.
+\bibitem{rose2020zerotrust} S. Rose, O. Borchert, S. Mitchell, and S. Connelly, ``NIST Special Publication 800-207: Zero Trust Architecture,'' NIST, 2020. DOI: 10.6028/NIST.SP.800-207.
+\bibitem{dpdp2023india} Ministry of Electronics and Information Technology, Government of India, ``The Digital Personal Data Protection Act, 2023,'' Act No. 22 of 2023.
+\end{thebibliography}
+
+\end{document}

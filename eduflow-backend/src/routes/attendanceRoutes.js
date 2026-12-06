@@ -18,8 +18,8 @@ router.get('/queue/metrics', AttendanceController.getQueueMetrics)
 
 // Session-bound rotating code to prevent proxy attendance (Faculty-only)
 router.post('/session/:sessionId/code', requireRole('faculty', 'admin', 'hod', 'teacher'), AttendanceController.generateSessionCode)
-router.get('/session/:sessionId/review-roster', AttendanceController.getSessionReviewRoster)
-router.post('/session/:sessionId/finalize', AttendanceController.finalizeAttendanceSession)
+router.get('/session/:sessionId/review-roster', requireRole('faculty', 'admin', 'hod', 'teacher', 'staff'), AttendanceController.getSessionReviewRoster)
+router.post('/session/:sessionId/finalize', requireRole('faculty', 'admin', 'hod', 'teacher', 'staff'), AttendanceController.finalizeAttendanceSession)
 
 // Per-room RSSI calibration
 router.post('/rooms/:roomId/calibrate', requireRole('admin', 'hod', 'staff'), AttendanceController.calibrateRoom)
@@ -43,7 +43,16 @@ router.post('/sync-now', requireRole('admin', 'hod'), AttendanceController.syncN
 router.post('/notify-parents', requireRole('admin', 'hod'), AttendanceController.notifyParents)
 router.post('/counseling-note', AttendanceController.logCounselingNote)
 router.get('/counseling-notes', AttendanceController.getCounselingNotes)
-router.post('/ble-sync', AttendanceController.bleSync)
-router.get('/ble-roster/:courseId', AttendanceController.getBleRoster)
+router.post('/ble-sync', requireRole('faculty', 'admin', 'hod', 'teacher', 'staff'), AttendanceController.bleSync)
+router.get('/ble-roster/:courseId', requireRole('faculty', 'admin', 'hod', 'teacher', 'staff'), AttendanceController.getBleRoster)
+
+// Classroom Computer Vision Photo Attendance, Non-Class Alerts, Delayed CRUD & Retention Purge
+router.post('/photo-scan', requireRole('faculty', 'admin', 'hod', 'teacher', 'staff'), AttendanceController.scanClassroomPhoto)
+router.get('/photo-sessions', requireRole('faculty', 'admin', 'hod', 'teacher', 'staff'), AttendanceController.listPhotoSessions)
+router.get('/photo-session/:sessionId', requireRole('faculty', 'admin', 'hod', 'teacher', 'staff'), AttendanceController.getPhotoSession)
+router.put('/photo-session/:sessionId/records/:rollNumber', requireRole('faculty', 'admin', 'hod', 'teacher', 'staff'), AttendanceController.updatePhotoSessionRecord)
+router.patch('/photo-session/:sessionId/alerts/:alertId', requireRole('faculty', 'admin', 'hod', 'teacher', 'staff'), AttendanceController.resolveUnknownAlert)
+router.delete('/photo-session/:sessionId', requireRole('faculty', 'admin', 'hod', 'teacher', 'staff'), AttendanceController.deletePhotoSession)
+router.post('/photo-retention/purge', requireRole('faculty', 'admin', 'hod'), AttendanceController.purgePhotoRetention)
 
 export default router

@@ -20,9 +20,10 @@
 | `bulkImport` | `verified-by-test` | tests/integration/student-management.edge-cases.test.js |
 | `fees` | `verified-by-test` | tests/integration/fees.edge-cases.test.js |
 | `authRoles` | `verified-by-test` | tests/integration/auth.edge-cases.test.js |
+| `photoAttendance` | `verified-by-test` | tests/integration/photo-attendance.critical.test.js |
 
-## 3. Preview & In-Development Modules
-The following advanced modules are accessible as previews in the demo environment:
+## 3. Preview & Hidden Modules (`hidden-from-demo` when `VITE_DEMO_MODE=true`)
+The following modules are guarded by `DEMO_HIDDEN_PAGES` and redirect to `/demo-preview` in demo builds:
 - NAAC Criteria 1–7 SSR engine
 - NIRF rank simulator
 - CareerForge ATS resume builder
@@ -36,6 +37,6 @@ The following advanced modules are accessible as previews in the demo environmen
 - Bus fleet GPS dispatch
 
 ## 4. Verification Summary
-- **Verified by Test:** 6 flows
+- **Verified by Test:** 7 flows
 - **Preview Modules:** 11 modules
-- **Hidden from Demo:** 0 flows
+- **Hidden from Demo:** 17 routes (via `DEMO_HIDDEN_PAGES`)

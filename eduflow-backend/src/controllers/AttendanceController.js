@@ -1,6 +1,8 @@
 import { AttendanceIngestionService } from '../services/attendance/AttendanceIngestionService.js'
 import { AttendanceAnalysis } from '../services/attendance/AttendanceAnalysis.js'
 import { AttendanceQueueService } from '../services/attendance/AttendanceQueueService.js'
+import { PhotoAttendanceService } from '../services/attendance/PhotoAttendanceService.js'
+import { adminStudents } from '../services/studentRosterStore.js'
 import {
   classifyPresence,
   computeCalibration,
@@ -314,6 +316,22 @@ export class AttendanceController {
         }
       }
 
+      const matchedRoster = adminStudents.find(
+        s => s.id === studentId || String(s.roll || '').toLowerCase() === String(studentId).toLowerCase()
+      )
+      const periodRecords = PhotoAttendanceService.getStudentPeriodRecords([
+        studentId,
+        req.user?.id,
+        req.user?.studentId,
+        req.user?.rollNo,
+        req.user?.rollNumber,
+        req.user?.username,
+        req.user?.email,
+        matchedRoster?.id,
+        matchedRoster?.roll,
+        req.user?.name ? `name:${String(req.user.name).trim().toLowerCase()}` : null,
+      ])
+
       try {
         const { pool } = await import('../db/pool.js')
         const result = await pool.query(
@@ -321,12 +339,13 @@ export class AttendanceController {
           [studentId, instId]
         )
         if (result.rows && result.rows.length > 0) {
-          const total = result.rows.length
-          const present = result.rows.filter(r => r.status === 'PRESENT').length
+          const combined = [...periodRecords, ...result.rows]
+          const total = combined.length
+          const present = combined.filter(r => r.status === 'PRESENT' || r.status === 'LATE').length
           const percentage = total > 0 ? Math.round((present / total) * 100 * 10) / 10 : 0
-          const recordsWithBadge = result.rows.map(r => ({
+          const recordsWithBadge = combined.map(r => ({
             ...r,
-            badge: r.review_state === 'faculty_override' ? 'Marked by faculty' : null
+            badge: r.badge || (r.review_state === 'faculty_override' ? 'Marked by faculty' : null)
           }))
           return res.status(200).json({
             success: true,
@@ -334,23 +353,31 @@ export class AttendanceController {
             totalClasses: total,
             presentClasses: present,
             attendancePercentage: percentage,
+            periodRecords,
             records: recordsWithBadge
           })
         }
       } catch {}
 
+      const fallbackRecords = [
+        ...periodRecords,
+        { date: '2026-11-01', status: 'PRESENT', course_code: 'CS501', review_state: 'faculty_override', badge: 'Marked by faculty' },
+        { date: '2026-11-02', status: 'PRESENT', course_code: 'CS502', review_state: 'auto_present', badge: null },
+        { date: '2026-11-03', status: 'ABSENT', course_code: 'CS503', review_state: 'auto_absent', badge: null },
+        { date: '2026-11-04', status: 'PRESENT', course_code: 'CS504', review_state: 'faculty_override', badge: 'Marked by faculty' }
+      ]
+      const extraPresent = periodRecords.filter(r => r.status === 'PRESENT' || r.status === 'LATE').length
+      const totalClasses = 60 + periodRecords.length
+      const presentClasses = 51 + extraPresent
+
       return res.status(200).json({
         success: true,
         studentId,
-        totalClasses: 60,
-        presentClasses: 51,
-        attendancePercentage: 85.0,
-        records: [
-          { date: '2026-11-01', status: 'PRESENT', course_code: 'CS501', review_state: 'faculty_override', badge: 'Marked by faculty' },
-          { date: '2026-11-02', status: 'PRESENT', course_code: 'CS502', review_state: 'auto_present', badge: null },
-          { date: '2026-11-03', status: 'ABSENT', course_code: 'CS503', review_state: 'auto_absent', badge: null },
-          { date: '2026-11-04', status: 'PRESENT', course_code: 'CS504', review_state: 'faculty_override', badge: 'Marked by faculty' }
-        ]
+        totalClasses,
+        presentClasses,
+        attendancePercentage: Math.round((presentClasses / totalClasses) * 100 * 10) / 10,
+        periodRecords,
+        records: fallbackRecords
       })
     } catch {
       return res.status(500).json({ error: 'Failed to fetch student attendance' })
@@ -405,11 +432,27 @@ export class AttendanceController {
       }
     } catch {}
 
+    const liveRosterEntries = adminStudents
+      .filter(s => s.status !== 'Dismissed' && Boolean(s.photoUrl) && (!section || s.section === section || s.stream === section.split('-')[0]))
+      .map(s => ({
+        id: s.id,
+        rollNumber: s.roll,
+        name: s.name,
+        department: s.stream || 'CSE',
+        section: s.section || section || 'CSE-6A',
+        historicalAttendance: 88.0,
+        photoUrl: s.photoUrl || '',
+      }))
+
     if (section && defaultRostersBySection[section]) {
-      return defaultRostersBySection[section]
+      const seenRolls = new Set(liveRosterEntries.map(r => r.rollNumber.toLowerCase()))
+      const combined = [...liveRosterEntries, ...defaultRostersBySection[section].filter(r => !seenRolls.has(r.rollNumber.toLowerCase()))]
+      return combined
     }
 
-    return defaultRostersBySection['CSE-6A']
+    const baseDefault = defaultRostersBySection['CSE-6A']
+    const seen = new Set(liveRosterEntries.map(r => r.rollNumber.toLowerCase()))
+    return [...liveRosterEntries, ...baseDefault.filter(r => !seen.has(r.rollNumber.toLowerCase()))]
   }
 
   /**
@@ -463,11 +506,27 @@ export class AttendanceController {
         }
       }
 
-      // Statutory validation: modifying attendance past 7-day window is rejected
+      // Statutory & calendar validation: reject malformed, rolled-over, future, or >7-day stale dates
       if (date) {
-        const recordDate = new Date(date)
+        const isoMatch = typeof date === 'string' && /^(\d{4})-(\d{2})-(\d{2})$/.exec(date.trim())
+        const recordDate = isoMatch
+          ? new Date(Date.UTC(Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3])))
+          : new Date(date)
+        if (
+          Number.isNaN(recordDate.getTime()) ||
+          (isoMatch && (
+            recordDate.getUTCFullYear() !== Number(isoMatch[1]) ||
+            recordDate.getUTCMonth() + 1 !== Number(isoMatch[2]) ||
+            recordDate.getUTCDate() !== Number(isoMatch[3])
+          ))
+        ) {
+          return res.status(400).json({ error: 'Invalid attendance date supplied' })
+        }
         const now = new Date()
         const diffDays = (now.getTime() - recordDate.getTime()) / (1000 * 60 * 60 * 24)
+        if (diffDays < -1) {
+          return res.status(400).json({ error: 'Cannot mark attendance for a future date' })
+        }
         if (diffDays > 7) {
           return res.status(400).json({ error: 'Modifying attendance past the 7-day statutory window is rejected' })
         }
@@ -1219,6 +1278,110 @@ export class AttendanceController {
       })
     } catch (err) {
       return res.status(500).json({ error: 'Failed to fetch privacy consent' })
+    }
+  }
+
+  /**
+   * POST /api/v1/attendance/photo-scan
+   * Processes a full-classroom photo via OpenCV YuNet + SFace + Hungarian matching,
+   * updates period-wise student records, and raises non-class faculty alerts.
+   */
+  static async scanClassroomPhoto(req, res) {
+    try {
+      const session = await PhotoAttendanceService.scanClassroomPhoto(req.body || {}, req.user || {})
+      return res.status(201).json({
+        success: true,
+        message: session.unknownPersonCount > 0
+          ? `Classroom scanned: ${session.matchedCount} present, ${session.unknownPersonCount} non-class alert(s) flagged for faculty review`
+          : `Classroom scanned cleanly: ${session.matchedCount} present, 0 unknown persons`,
+        session,
+      })
+    } catch (err) {
+      logger.error(`Error in scanClassroomPhoto: ${err.message}`)
+      return res.status(err.status || 500).json({ error: err.message || 'Classroom CV photo scan failed' })
+    }
+  }
+
+  static async listPhotoSessions(req, res) {
+    try {
+      const sessions = PhotoAttendanceService.listPhotoSessions({
+        courseCode: req.query?.courseCode,
+        section: req.query?.section,
+        date: req.query?.date,
+      })
+      return res.status(200).json({ success: true, count: sessions.length, sessions })
+    } catch (err) {
+      return res.status(500).json({ error: 'Failed to list classroom photo sessions' })
+    }
+  }
+
+  static async getPhotoSession(req, res) {
+    try {
+      const session = PhotoAttendanceService.getPhotoSession(req.params.sessionId)
+      if (!session) return res.status(404).json({ error: 'Photo attendance session not found' })
+      return res.status(200).json({ success: true, session })
+    } catch (err) {
+      return res.status(500).json({ error: 'Failed to fetch classroom photo session' })
+    }
+  }
+
+  static async updatePhotoSessionRecord(req, res) {
+    try {
+      const { sessionId, rollNumber } = req.params
+      const { status, reason, simulatedNow } = req.body || {}
+      const nowMs = simulatedNow ? new Date(simulatedNow).getTime() : undefined
+      const result = await PhotoAttendanceService.updateStudentRecord(
+        sessionId,
+        rollNumber,
+        { status, reason },
+        req.user || {},
+        { nowMs }
+      )
+      return res.status(200).json({
+        success: true,
+        message: `Updated ${rollNumber} to ${result.record.status}`,
+        ...result,
+      })
+    } catch (err) {
+      return res.status(err.status || 500).json({ error: err.message || 'Failed to update session attendance record' })
+    }
+  }
+
+  static async resolveUnknownAlert(req, res) {
+    try {
+      const { sessionId, alertId } = req.params
+      const result = PhotoAttendanceService.resolveUnknownAlert(
+        sessionId,
+        alertId,
+        req.body || {},
+        req.user || {}
+      )
+      return res.status(200).json({
+        success: true,
+        message: `Alert ${alertId} marked ${result.alert.resolutionStatus}`,
+        ...result,
+      })
+    } catch (err) {
+      return res.status(err.status || 500).json({ error: err.message || 'Failed to resolve unknown person alert' })
+    }
+  }
+
+  static async deletePhotoSession(req, res) {
+    try {
+      const removed = PhotoAttendanceService.deletePhotoSession(req.params.sessionId)
+      if (!removed) return res.status(404).json({ error: 'Photo attendance session not found' })
+      return res.status(200).json({ success: true, message: `Session ${removed.sessionId} deleted` })
+    } catch (err) {
+      return res.status(500).json({ error: 'Failed to delete photo session' })
+    }
+  }
+
+  static async purgePhotoRetention(req, res) {
+    try {
+      const result = PhotoAttendanceService.purgeExpiredSessionPhotos(req.body || {})
+      return res.status(200).json(result)
+    } catch (err) {
+      return res.status(500).json({ error: 'Failed to execute photo retention purge' })
     }
   }
 }
