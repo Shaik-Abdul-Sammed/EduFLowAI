@@ -87,7 +87,7 @@ export default function Page() {
           student_name: 'Ananya Sharma'
         })
       }).catch(() => null)
-    } catch {}
+    } catch { /* ignored */ }
   }
 
   function incrementPractice(chapName) {
@@ -108,7 +108,7 @@ export default function Page() {
           priority: 'low'
         })
       }).catch(() => null)
-    } catch {}
+    } catch { /* ignored */ }
   }
 
   const subjectList = ['Mathematics', 'Physics', 'Chemistry']

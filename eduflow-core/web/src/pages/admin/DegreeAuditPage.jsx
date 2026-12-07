@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { GraduationCap, Search, CheckCircle2, AlertCircle, Clock, BookOpen, Award } from 'lucide-react'
+import { GraduationCap, Search, CheckCircle2, Clock, BookOpen } from 'lucide-react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import { getFullApiUrl } from '../../config/apiConfig'
 import { safeJson } from '../../utils/wakeUpHandler'

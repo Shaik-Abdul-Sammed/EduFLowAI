@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { BookOpen, Play, CheckCircle2, RefreshCw } from 'lucide-react'
+import { BookOpen, Play, CheckCircle2 } from 'lucide-react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import { getFullApiUrl } from '../../utils/apiConfig'
 

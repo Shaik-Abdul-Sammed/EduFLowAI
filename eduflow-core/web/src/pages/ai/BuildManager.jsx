@@ -110,7 +110,7 @@ export default function BuildManager() {
       a.click()
       document.body.removeChild(a)
       URL.revokeObjectURL(url)
-    } catch (_e) {}
+    } catch (_e) { /* ignored */ }
     setTimeout(() => setStatusMsg(null), 3500)
   }
 

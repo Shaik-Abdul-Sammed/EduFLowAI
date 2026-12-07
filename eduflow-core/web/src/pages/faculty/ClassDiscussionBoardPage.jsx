@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Pin, Send, Plus, RefreshCw, AlertCircle, MessageSquare } from 'lucide-react'
+import { Pin, Send, RefreshCw, AlertCircle, MessageSquare } from 'lucide-react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import { wakeUpFetch } from '../../utils/wakeUpHandler'
 import { useToast } from '../../context/ToastContext'

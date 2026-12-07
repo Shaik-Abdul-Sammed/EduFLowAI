@@ -138,7 +138,7 @@ export default function AttendanceIntegrationPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newEntry)
       })
-    } catch {}
+    } catch { /* ignored */ }
     addToast({ title: 'AP Mapped', message: `BSSID ${newEntry.apBssid} mapped to ${newEntry.roomId}`, type: 'success' })
   }
 
@@ -173,7 +173,7 @@ export default function AttendanceIntegrationPage() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ mappings: newEntries })
         })
-      } catch {}
+      } catch { /* ignored */ }
       addToast({ title: 'Bulk AP Import', message: `Imported ${newEntries.length} AP-to-Room mappings`, type: 'success' })
     }
   }

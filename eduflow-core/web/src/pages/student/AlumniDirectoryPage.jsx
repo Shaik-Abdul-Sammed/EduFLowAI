@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Users, Briefcase, MapPin, Search, Calendar, MessageSquare, CheckCircle2 } from 'lucide-react'
+import { Briefcase, MapPin, Search, Calendar } from 'lucide-react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import { getFullApiUrl } from '../../utils/apiConfig'
 
@@ -83,7 +83,7 @@ export default function AlumniDirectoryPage() {
           priority: 'medium'
         })
       })
-    } catch {}
+    } catch { /* ignored */ }
     setTimeout(() => setRequestedId(null), 4000)
   }
 

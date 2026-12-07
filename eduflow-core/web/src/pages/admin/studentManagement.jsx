@@ -1,5 +1,6 @@
-import { useState, useEffect, useContext } from 'react'
+import { useState, useEffect, useContext, useRef, useCallback } from 'react'
 import { useLocation } from 'react-router-dom'
+import { Camera, VideoOff } from 'lucide-react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import ConfirmationModal from '../../components/ConfirmationModal'
 import SkeletonLoader from '../../components/SkeletonLoader'
@@ -35,6 +36,61 @@ export default function Page() {
   const [formError, setFormError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [form, setForm] = useState(EMPTY_STUDENT_FORM)
+  const [idCameraOpen, setIdCameraOpen] = useState(false)
+  const idVideoRef = useRef(null)
+  const idStreamRef = useRef(null)
+
+  const stopIdCamera = useCallback(() => {
+    if (idStreamRef.current) {
+      idStreamRef.current.getTracks().forEach((t) => t.stop())
+      idStreamRef.current = null
+    }
+    if (idVideoRef.current) idVideoRef.current.srcObject = null
+    setIdCameraOpen(false)
+  }, [])
+
+  useEffect(() => () => stopIdCamera(), [stopIdCamera])
+
+  async function handleOpenIdCamera() {
+    if (typeof navigator === 'undefined' || !navigator?.mediaDevices?.getUserMedia) {
+      setFormError('Live camera access is unavailable in this browser; upload a PNG/JPEG portrait instead.')
+      return
+    }
+    setFormError('')
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'user' }, width: { ideal: 640 }, height: { ideal: 480 } },
+        audio: false,
+      })
+      idStreamRef.current = stream
+      setIdCameraOpen(true)
+      setTimeout(() => {
+        if (idVideoRef.current && idStreamRef.current) {
+          idVideoRef.current.srcObject = idStreamRef.current
+          Promise.resolve(idVideoRef.current.play?.()).catch(() => {})
+        }
+      }, 0)
+    } catch (err) {
+      stopIdCamera()
+      setFormError(err?.message ? `Camera permission failed: ${err.message}` : 'Camera permission denied.')
+    }
+  }
+
+  function handleCaptureIdPhoto() {
+    const video = idVideoRef.current
+    if (!video || typeof document === 'undefined') return
+    const vw = video.videoWidth || 480
+    const vh = video.videoHeight || 360
+    const scale = Math.min(1, 360 / Math.max(vw, vh))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(vw * scale))
+    canvas.height = Math.max(1, Math.round(vh * scale))
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
+    setForm((prev) => ({ ...prev, photoUrl: canvas.toDataURL('image/jpeg', 0.85) }))
+    stopIdCamera()
+  }
 
   const { clearDraft } = useAutoSave('admin_student_form', form, setForm)
 
@@ -435,14 +491,44 @@ export default function Page() {
                   </div>
                   <div>
                     <label htmlFor="student-photo-file" style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748b', display: 'block', marginBottom: '0.35rem' }}>STUDENT ID PHOTO (PNG/JPEG/WEBP, MAX 512 KB)</label>
-                    <input
-                      id="student-photo-file"
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp"
-                      className="form-control"
-                      data-testid="student-photo-input"
-                      onChange={handlePhotoFileChange}
-                    />
+                    <div className="d-flex gap-2">
+                      <input
+                        id="student-photo-file"
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        capture="user"
+                        className="form-control"
+                        data-testid="student-photo-input"
+                        onChange={handlePhotoFileChange}
+                      />
+                      {!idCameraOpen ? (
+                        <button
+                          type="button"
+                          onClick={handleOpenIdCamera}
+                          data-testid="student-open-camera-btn"
+                          className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1 flex-shrink-0"
+                        >
+                          <Camera size={14} /> Camera
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={stopIdCamera}
+                          data-testid="student-close-camera-btn"
+                          className="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1 flex-shrink-0"
+                        >
+                          <VideoOff size={14} /> Stop
+                        </button>
+                      )}
+                    </div>
+                    {idCameraOpen && (
+                      <div className="mt-2 p-2 rounded border bg-dark text-white">
+                        <video ref={idVideoRef} autoPlay playsInline muted style={{ width: '100%', maxHeight: 160, borderRadius: 6, objectFit: 'cover' }} />
+                        <button type="button" onClick={handleCaptureIdPhoto} data-testid="student-capture-photo-btn" className="btn btn-success btn-sm w-100 mt-2">
+                          Capture ID Portrait
+                        </button>
+                      </div>
+                    )}
                   </div>
                   <div>
                     <label htmlFor="student-photo-url" style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748b', display: 'block', marginBottom: '0.35rem' }}>OR PHOTO URL (OPTIONAL)</label>

@@ -90,7 +90,7 @@ export default function DueAlertsPage() {
           priority: 'high'
         })
       })
-    } catch (_err) {}
+    } catch (_err) { /* ignored */ }
 
     // Update local state
     if (selectedItemToPay) {

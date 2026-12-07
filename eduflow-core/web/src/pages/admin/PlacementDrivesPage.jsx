@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Briefcase, CheckCircle, AlertCircle, RefreshCw, Calendar, Users, Award } from 'lucide-react'
+import { Briefcase, CheckCircle, AlertCircle, RefreshCw } from 'lucide-react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import { getFullApiUrl } from '../../config/apiConfig'
 

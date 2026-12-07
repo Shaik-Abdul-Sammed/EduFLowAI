@@ -90,7 +90,7 @@ export default function DailyHomeworkPage() {
           message: `Parent verified and signed off homework: "${asm.title}" with note: "${parentNote || 'Checked at home.'}"`
         })
       })
-    } catch (_err) {}
+    } catch (_err) { /* ignored */ }
 
     setAcknowledged(prev => ({ ...prev, [asm.id]: parentNote ? `Signed: "${parentNote}"` : true }))
     setStatusMsg(`Verified & acknowledged: ${asm.title}`)

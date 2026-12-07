@@ -114,7 +114,7 @@ export default function ChildTracking() {
       socket.on('user_location_update', (data) => {
         if (data && data.name) setChildData(prev => ({ ...prev, ...data }))
       })
-    } catch (_e) {}
+    } catch (_e) { /* ignored */ }
 
     return () => {
       if (socket) socket.disconnect()

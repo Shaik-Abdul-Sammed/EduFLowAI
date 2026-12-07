@@ -185,7 +185,7 @@ export default function UserTracking() {
           })
         }
       })
-    } catch (_e) {}
+    } catch (_e) { /* ignored */ }
 
     return () => {
       if (socket) socket.disconnect()

@@ -70,7 +70,7 @@ Generated via EduFlow AI Financial Portal
       a.click()
       document.body.removeChild(a)
       URL.revokeObjectURL(url)
-    } catch (_e) {}
+    } catch (_e) { /* ignored */ }
   }
 
   useEffect(() => {

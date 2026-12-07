@@ -1,8 +1,7 @@
 import { useState } from 'react'
-import { FlaskConical, Atom, Play, CheckCircle2, Sliders, RefreshCw, Award } from 'lucide-react'
+import { FlaskConical, Atom, CheckCircle2, Sliders } from 'lucide-react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import { getFullApiUrl } from '../../config/apiConfig'
-import { safeJson } from '../../utils/wakeUpHandler'
 
 export default function VirtualLabsPage() {
   const [selectedLab, setSelectedLab] = useState('physics')

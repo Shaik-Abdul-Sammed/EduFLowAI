@@ -60,7 +60,7 @@ export default function Page() {
           priority: 'low'
         })
       })
-    } catch {}
+    } catch { /* ignored */ }
 
     setShowGroup(false)
     setGroupName('')

@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react'
-import { QrCode, BookOpen, UserCheck, CheckCircle2, ArrowRight } from 'lucide-react'
+import { useState, useEffect, useRef, useCallback } from 'react'
+import { QrCode, BookOpen, UserCheck, CheckCircle2, ArrowRight, Video, VideoOff, Search } from 'lucide-react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 
 const defaultCatalog = [
@@ -26,6 +26,81 @@ export default function LibraryScannerPage() {
   const [issueSuccess, setIssueSuccess] = useState(false)
   const [recentTransactions, setRecentTransactions] = useState([])
   const [submitting, setSubmitting] = useState(false)
+  const [cameraActive, setCameraActive] = useState(false)
+  const [manualRollInput, setManualRollInput] = useState('')
+  const qrVideoRef = useRef(null)
+  const qrStreamRef = useRef(null)
+  const scanTimerRef = useRef(null)
+
+  const stopQrCamera = useCallback(() => {
+    if (scanTimerRef.current) {
+      clearInterval(scanTimerRef.current)
+      scanTimerRef.current = null
+    }
+    if (qrStreamRef.current) {
+      qrStreamRef.current.getTracks().forEach((t) => t.stop())
+      qrStreamRef.current = null
+    }
+    if (qrVideoRef.current) qrVideoRef.current.srcObject = null
+    setCameraActive(false)
+    setIsScanning(false)
+  }, [])
+
+  useEffect(() => () => stopQrCamera(), [stopQrCamera])
+
+  const applyScannedRoll = (rollText) => {
+    const clean = String(rollText || '').trim().toUpperCase()
+    if (!clean) return
+    setScannedStudent((prev) => ({
+      ...prev,
+      rollNumber: clean,
+      name: prev.rollNumber === clean ? prev.name : `Verified ID (${clean})`,
+      department: 'University Registry Verified',
+      semester: 'Active Enrollment',
+      activeBorrowings: recentTransactions.filter((t) => t.roll === clean && t.status === 'ISSUED').length,
+      fineDue: '₹0.00',
+    }))
+  }
+
+  const handleOpenLiveQrCamera = async () => {
+    if (typeof navigator === 'undefined' || !navigator?.mediaDevices?.getUserMedia) {
+      setError('Camera QR scanning requires a live browser camera device; use roll lookup below.')
+      return
+    }
+    setError(null)
+    setIsScanning(true)
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' } },
+        audio: false,
+      })
+      qrStreamRef.current = stream
+      setCameraActive(true)
+      setTimeout(() => {
+        if (qrVideoRef.current && qrStreamRef.current) {
+          qrVideoRef.current.srcObject = qrStreamRef.current
+          Promise.resolve(qrVideoRef.current.play?.()).catch(() => {})
+        }
+      }, 0)
+
+      if (typeof window !== 'undefined' && 'BarcodeDetector' in window) {
+        const detector = new window.BarcodeDetector({ formats: ['qr_code', 'code_128', 'code_39'] })
+        scanTimerRef.current = setInterval(async () => {
+          if (!qrVideoRef.current || qrVideoRef.current.readyState < 2) return
+          try {
+            const codes = await detector.detect(qrVideoRef.current)
+            if (codes?.length && codes[0].rawValue) {
+              applyScannedRoll(codes[0].rawValue)
+              stopQrCamera()
+            }
+          } catch { /* ignore transient frame read errors */ }
+        }, 450)
+      }
+    } catch (err) {
+      stopQrCamera()
+      setError(err?.message ? `Camera access failed: ${err.message}` : 'Camera permission denied.')
+    }
+  }
 
   const fetchLibraryData = async () => {
     try {
@@ -179,14 +254,61 @@ export default function LibraryScannerPage() {
                 Replaces high-maintenance physical RFID turnstiles with ubiquitous smartphone and webcam optical barcode processing.
               </p>
             </div>
+            <div className="d-flex flex-wrap gap-2">
+              {!cameraActive ? (
+                <button
+                  type="button"
+                  className="btn btn-light btn-sm d-flex align-items-center gap-2"
+                  onClick={handleOpenLiveQrCamera}
+                  data-testid="library-open-camera-btn"
+                  aria-label="Open Live Camera QR Scanner"
+                >
+                  <Video size={16} className="text-success" />
+                  <span>Open Live Camera</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-danger btn-sm d-flex align-items-center gap-2"
+                  onClick={stopQrCamera}
+                  data-testid="library-stop-camera-btn"
+                >
+                  <VideoOff size={16} />
+                  <span>Stop Camera</span>
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn-outline-light btn-sm d-flex align-items-center gap-2"
+                onClick={handleSimulateQRScan}
+                disabled={isScanning && !cameraActive}
+                aria-label="Trigger Digital Camera QR Scan"
+              >
+                <QrCode size={16} />
+                <span>{isScanning && !cameraActive ? 'Reading ID...' : 'Quick Sample ID'}</span>
+              </button>
+            </div>
+          </div>
+          {cameraActive && (
+            <div className="px-4 pb-3">
+              <video ref={qrVideoRef} autoPlay playsInline muted style={{ width: '100%', maxHeight: 220, borderRadius: '0.75rem', background: '#000', objectFit: 'cover' }} />
+            </div>
+          )}
+          <div className="px-4 pb-3 d-flex gap-2 align-items-center">
+            <input
+              type="text"
+              className="form-control form-control-sm"
+              style={{ maxWidth: 260 }}
+              placeholder="Or type/scan Roll No (e.g. 2024-CSE-042)"
+              value={manualRollInput}
+              onChange={(e) => setManualRollInput(e.target.value)}
+            />
             <button
-              className="btn btn-light btn-sm d-flex align-items-center gap-2"
-              onClick={handleSimulateQRScan}
-              disabled={isScanning}
-              aria-label="Trigger Digital Camera QR Scan"
+              type="button"
+              className="btn btn-sm btn-dark d-inline-flex align-items-center gap-1"
+              onClick={() => applyScannedRoll(manualRollInput)}
             >
-              <QrCode size={16} className="text-success" />
-              <span>{isScanning ? 'Reading Camera...' : 'Simulate Camera Scan'}</span>
+              <Search size={14} /> Verify ID
             </button>
           </div>
         </div>

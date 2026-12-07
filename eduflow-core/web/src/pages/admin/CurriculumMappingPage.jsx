@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { GitMerge, CheckCircle2, Save, Sparkles, BookOpen, Layers, BarChart2 } from 'lucide-react'
+import { CheckCircle2, Save } from 'lucide-react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import { getApiBaseURL } from '../../config/apiConfig'
 import { safeJson } from '../../utils/wakeUpHandler'

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Award, ShieldCheck, CheckCircle2, UploadCloud, FileText, ExternalLink, Hash, Plus, Sparkles } from 'lucide-react'
+import { ShieldCheck, CheckCircle2, UploadCloud, Hash, Plus } from 'lucide-react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import { getApiBaseURL } from '../../config/apiConfig'
 import { safeJson } from '../../utils/wakeUpHandler'

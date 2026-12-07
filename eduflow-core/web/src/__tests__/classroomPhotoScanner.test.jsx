@@ -153,4 +153,63 @@ describe('ClassroomPhotoScanner & Student Period Portal Integration', () => {
     expect(screen.getByText(/Period 2: 10:00 - 11:00 AM/i)).toBeInTheDocument()
     expect(screen.getByText(/CV Photo Scan \(78%\)/i)).toBeInTheDocument()
   })
+
+  it('opens live camera feed when granted and reports permission denial gracefully', async () => {
+    const mockStop = jest.fn()
+    const origMedia = navigator.mediaDevices
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: {
+        getUserMedia: jest.fn().mockResolvedValueOnce({
+          getTracks: () => [{ stop: mockStop }],
+        }),
+      },
+    })
+
+    const { unmount } = render(
+      <MemoryRouter>
+        <ClassroomPhotoScanner
+          courseCode="CS301"
+          courseName="Computer Vision"
+          section="CSE-6A"
+          periodLabel="Period 1: 09:00 - 10:00 AM"
+          sessionDate="2026-12-07"
+        />
+      </MemoryRouter>
+    )
+
+    fireEvent.click(screen.getByTestId('open-camera-btn'))
+    await waitFor(() => {
+      expect(screen.getByTestId('classroom-live-video')).toBeInTheDocument()
+    })
+    expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledTimes(1)
+
+    unmount()
+    expect(mockStop).toHaveBeenCalled()
+
+    // Permission denied check
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: {
+        getUserMedia: jest.fn().mockRejectedValueOnce(new Error('Permission denied')),
+      },
+    })
+    render(
+      <MemoryRouter>
+        <ClassroomPhotoScanner
+          courseCode="CS301"
+          courseName="Computer Vision"
+          section="CSE-6A"
+          periodLabel="Period 1: 09:00 - 10:00 AM"
+          sessionDate="2026-12-07"
+        />
+      </MemoryRouter>
+    )
+    fireEvent.click(screen.getByTestId('open-camera-btn'))
+    await waitFor(() => {
+      expect(screen.getByTestId('cv-scan-error')).toHaveTextContent(/Permission denied/i)
+    })
+
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: origMedia })
+  })
 })

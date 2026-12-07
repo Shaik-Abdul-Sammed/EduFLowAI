@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Sparkles, BookOpen, Compass, ArrowRight, Award, BrainCircuit, RefreshCw } from 'lucide-react'
+import { Sparkles, ArrowRight, BrainCircuit, RefreshCw } from 'lucide-react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import { getApiBaseURL } from '../../config/apiConfig'
 import { safeJson } from '../../utils/wakeUpHandler'

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { MapPin, Plus, CheckCircle2 } from 'lucide-react'
+import { MapPin, Plus } from 'lucide-react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import { getFullApiUrl } from '../../utils/apiConfig'
 
@@ -71,7 +71,7 @@ export default function LostFoundPage() {
           priority: 'low'
         })
       })
-    } catch {}
+    } catch { /* ignored */ }
 
     setNewItem('')
     setNewLocation('')

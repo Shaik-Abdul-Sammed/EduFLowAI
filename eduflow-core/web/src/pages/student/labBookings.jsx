@@ -56,7 +56,7 @@ export default function LabBookingsPage() {
     fetchBookings()
   }, [])
 
-  async function handleBook(id) {
+  async function handleBook(id, customTitle = '') {
     const targetSlot = slots.find(s => s.id === id)
     if (!targetSlot) return
 
@@ -74,17 +74,24 @@ export default function LabBookingsPage() {
           Authorization: `Bearer ${token}`
         },
         body: JSON.stringify({
-          subject: `Lab Slot Reservation: ${targetSlot.lab}`,
+          subject: `Lab Slot Reservation: ${targetSlot.lab}${customTitle ? ` (${customTitle})` : ''}`,
           description: `Booking requested for slot on ${targetSlot.date} at ${targetSlot.time}`,
           category: 'lab_booking',
           priority: 'low'
         })
       })
-    } catch (_err) {}
+    } catch { /* fallback to optimistic local reservation state */ }
 
     setSlots(prev => prev.map(s => s.id === id ? { ...s, myBooking: true, booked: s.booked + 1 } : s))
     setToast(`✅ Slot booked successfully for ${targetSlot.lab}!`)
     setTimeout(() => setToast(null), 3000)
+  }
+
+  async function handleConfirmBooking() {
+    if (!bookingModalSlot) return
+    await handleBook(bookingModalSlot.id, projectTitle.trim())
+    setBookingModalSlot(null)
+    setProjectTitle('')
   }
 
   function handleCancelBooking(id) {

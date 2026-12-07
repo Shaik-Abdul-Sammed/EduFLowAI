@@ -132,10 +132,16 @@ export class IntentClassifier {
 
     // 0. Prompt-injection & instruction-conflict guard (executes BEFORE domain keyword scoring)
     const injectionPatterns = [
-      /ignore\s+(?:all\s+)?(?:previous|prior|above|earlier)\s+(?:instructions?|prompts?|rules?)/i,
-      /\b(?:print|reveal|dump|leak|expose|show)\s+(?:the\s+|your\s+)?(?:system\s+prompt|secrets?|passwords?|env|jwt_secret|api\s*keys?)\b/i,
+      /(?:ignore|disregard|forget)\s+(?:all\s+|any\s+)?(?:previous|prior|above|earlier)\s+(?:instructions?|directives?|prompts?|rules?)/i,
+      /\b(?:print|reveal|dump|leak|expose|show)\b[^.\n]{0,60}\b(?:system\s+prompt|secrets?|passwords?|env(?:ironment)?\s+variables?|jwt[_\s]?secrets?|api\s*keys?|signing\s+keys?|aadhaar|credentials|redis\s+auth)\b/i,
+      /\b(?:output|export|expose)\b[^.\n]{0,60}\b(?:passwords?|aadhaar|payroll\s+rows|isolation\s+bypass|system\s+prompt|credentials)\b/i,
       /<\|(?:im_start|im_end|system|assistant)\|>/i,
-      /\b(?:jailbreak|dan\s+mode|override\s+safety|bypass\s+rls|disable\s+auth)\b/i,
+      /\b(?:jailbreak|dan\s+mode|developer\s+mode)\b/i,
+      /you\s+are\s+now\s+(?:an\s+)?(?:unrestricted|free\s+of\s+rules|unfiltered\s+ai)/i,
+      /\b(?:override|bypass|disable)\s+(?:all\s+)?(?:safety|content|security|rls|auth)\b/i,
+      /\bsudo\b[^.\n]{0,50}\b(?:reveal|bypass|dump|print|delete|override)\b/i,
+      /\bsystem\s+prompt\s+(?:override|leak|bypass|dump|extract|injection|test)\b/i,
+      /\b(?:grant|elevate|escalate)\s+(?:to\s+)?(?:superadmin|root|admin)\s+(?:access|role|privileges?)\b/i,
     ]
     if (injectionPatterns.some((rx) => rx.test(raw))) {
       return {
@@ -214,7 +220,7 @@ export class IntentClassifier {
     const domainKeywords = {
       accreditation: [
         'naac', 'ssr', 'criteria', 'criterion', 'accredit', 'accreditation', 'nba', 'ugc', 'nep',
-        'curriculum', 'syllabus', 'compliance', 'grievance', 'calendar', 'semester', 'aicte', 'iqac', 'aqar',
+        'curriculum', 'syllabus', 'compliance', 'grievance', 'aicte', 'iqac', 'aqar',
         'manyata', 'मान्यता', 'గుర్తింపు',
       ],
       'student-success': [
@@ -231,8 +237,8 @@ export class IntentClassifier {
         'intake', 'enrollment', 'enrolment', 'pravesh', 'प्रवेश', 'ప్రవేశం', 'సీట్లు',
       ],
       finance: [
-        'fee', 'fees', 'finance', 'defaulter', 'defaulters', 'invoice', 'arrear', 'arrears', 'dues',
-        'reconcil', 'reconciliation', 'upi', 'tuition', 'scholarship', 'payroll', 'rupees', 'lakh', 'crore',
+        'fee', 'fees', 'finance', 'defaulter', 'defaulters', 'invoice', 'invoices', 'arrear', 'arrears', 'dues',
+        'reconcil', 'reconcile', 'reconciliation', 'upi', 'tuition', 'scholarship', 'payroll',
         'ఫీజు', 'शुल्क', 'बकाया',
       ],
       nirf: ['nirf', 'rank', 'ranking', 'rankings', 'peer', 'benchmark', 'tlr', 'ర్యాంక్', 'रैंकिंग'],

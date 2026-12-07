@@ -43,6 +43,7 @@ export default function Page() {
 
   const subjects = ['all', ...new Set(testList.map(t => t.subject))]
   const filtered = subFilter === 'all' ? testList : testList.filter(t => t.subject === subFilter)
+  const weeks = [...new Set(filtered.map(t => t.week))]
 
   const avg = filtered.reduce((a, t) => a + (t.score / t.max) * 100, 0) / (filtered.length || 1)
   const best = filtered.length > 0 ? filtered.reduce((a, t) => ((t.score || 0) / Math.max(1, t.max || 1)) > ((a.score || 0) / Math.max(1, a.max || 1)) ? t : a, filtered[0]) : null

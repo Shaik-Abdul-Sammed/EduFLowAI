@@ -122,7 +122,7 @@ export default function DisciplineAlertsPage() {
             : `Parent formally signed & acknowledged disciplinary incident "${alertType}". Remarks: ${parentFeedback || 'Noted by parents.'}`
         })
       })
-    } catch (_err) {}
+    } catch (_err) { /* ignored */ }
 
     setAlerts(prev => prev.map(a => a.id === id ? {
       ...a,

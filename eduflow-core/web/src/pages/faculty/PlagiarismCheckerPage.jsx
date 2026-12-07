@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { FileSearch, AlertTriangle, CheckCircle, ShieldAlert, Sparkles, ExternalLink } from 'lucide-react'
+import { FileSearch } from 'lucide-react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import { getFullApiUrl } from '../../config/apiConfig'
 import { safeJson } from '../../utils/wakeUpHandler'

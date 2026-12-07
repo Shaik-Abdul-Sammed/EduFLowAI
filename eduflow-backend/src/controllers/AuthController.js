@@ -54,7 +54,9 @@ export class AuthController {
         const backoffMs = Math.min(300000, 15000 * Math.pow(2, attemptRecord.count - 5))
         if (elapsed < backoffMs) {
           const remainingSecs = Math.ceil((backoffMs - elapsed) / 1000)
-          res.setHeader('Retry-After', String(remainingSecs))
+          if (typeof res?.setHeader === 'function') {
+            res.setHeader('Retry-After', String(remainingSecs))
+          }
           return res.status(429).json({
             error: 'Too Many Requests',
             retryAfter: remainingSecs,

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { Clock, AlertTriangle, CheckCircle2, EyeOff, Video, VideoOff, RefreshCw, AlertCircle } from 'lucide-react'
+import { Clock, AlertTriangle, CheckCircle2, EyeOff, Video, VideoOff, AlertCircle } from 'lucide-react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import { getFullApiUrl } from '../../config/apiConfig'
 

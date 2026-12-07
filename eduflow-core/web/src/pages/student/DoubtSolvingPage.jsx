@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ThumbsUp, CheckCircle, Send, HelpCircle, Sparkles } from 'lucide-react'
+import { ThumbsUp, CheckCircle, Send, HelpCircle } from 'lucide-react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import { getFullApiUrl } from '../../utils/apiConfig'
 

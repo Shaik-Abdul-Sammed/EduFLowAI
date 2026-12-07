@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Calendar, MapPin, Users, Ticket, Check, Sparkles } from 'lucide-react'
+import { Calendar, MapPin, Users, Ticket, Check } from 'lucide-react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import { getFullApiUrl } from '../../utils/apiConfig'
 
@@ -84,7 +84,7 @@ export default function CampusEventsPage() {
           priority: 'low'
         })
       })
-    } catch {}
+    } catch { /* ignored */ }
   }
 
   return (

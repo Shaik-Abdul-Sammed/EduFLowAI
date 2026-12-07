@@ -61,7 +61,7 @@ export default function Page() {
         headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         body: JSON.stringify({ text: sentText, sender: 'student' })
       })
-    } catch {}
+    } catch { /* ignored */ }
 
     setTimeout(() => {
       setMessages(prev => [...prev, { id: Date.now() + 1, from: 'mentor', text: 'Thank you for your message! I will get back to you soon. Keep up the great work! 👍', time: timeStr }])
@@ -85,7 +85,7 @@ export default function Page() {
           priority: 'medium'
         })
       })
-    } catch {}
+    } catch { /* ignored */ }
   }
 
   const timeSlots = ['09:00', '10:00', '11:00', '14:00', '15:00', '16:00']

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Calendar, BarChart3, TrendingUp, CheckCircle, Shield } from 'lucide-react';
+import { BarChart3 } from 'lucide-react';
 
 export default function CalendarAnalyticsChart({ 
   oddDays = 90, 

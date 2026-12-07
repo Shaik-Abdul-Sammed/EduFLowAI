@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Check, CheckCircle2, ChevronLeft, ChevronRight, FileText, MessageSquare, Award, Sparkles, FileCode, Sliders } from 'lucide-react'
+import { Check, CheckCircle2, ChevronLeft, ChevronRight, FileText, MessageSquare, Award, FileCode } from 'lucide-react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import { getFullApiUrl } from '../../config/apiConfig'
 

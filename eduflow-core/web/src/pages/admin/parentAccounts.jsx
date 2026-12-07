@@ -209,7 +209,7 @@ export default function Page() {
           ...(token ? { Authorization: `Bearer ${token}` } : {})
         }
       })
-    } catch {}
+    } catch { /* ignored */ }
     setParents(prev => prev.map(p => p.id === id ? { ...p, active: !p.active } : p))
   }
 
@@ -234,7 +234,7 @@ export default function Page() {
           message: `Official alert to ${activeAlertParent.name} regarding ward ${activeAlertParent.student}.`
         })
       })
-    } catch {}
+    } catch { /* ignored */ }
 
     setAlertSent(true)
     setTimeout(() => {

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { FileText, Download, CheckCircle, Sparkles, RefreshCw, Plus, Trash2, Award } from 'lucide-react'
+import { FileText, Download, CheckCircle, Sparkles, Plus } from 'lucide-react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import { getFullApiUrl } from '../../utils/apiConfig'
 

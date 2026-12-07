@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import { Mic, Square, Play, Pause, UploadCloud, CheckCircle2, AlertCircle, RefreshCw, Volume2 } from 'lucide-react'
+import { Mic, Square, UploadCloud, CheckCircle2, AlertCircle } from 'lucide-react'
 import { getApiBaseURL } from '../config/apiConfig'
 import { safeJson } from '../utils/wakeUpHandler'
 

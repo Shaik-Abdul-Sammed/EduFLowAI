@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { Video, Mic, MicOff, VideoOff, Users, Split, BarChart2, MessageSquare, PhoneOff, Settings, ShieldCheck, CheckCircle2, X, RefreshCw, AlertCircle } from 'lucide-react'
+import { Video, Mic, MicOff, VideoOff, Split, BarChart2, PhoneOff, CheckCircle2, RefreshCw, AlertCircle } from 'lucide-react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import { wakeUpFetch } from '../../utils/wakeUpHandler'
 

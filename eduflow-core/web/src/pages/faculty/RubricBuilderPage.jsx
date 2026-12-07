@@ -34,7 +34,7 @@ export default function RubricBuilderPage() {
             if (Array.isArray(parsed) && parsed.length > 0) {
               setCriteria(parsed)
             }
-          } catch {}
+          } catch { /* ignored */ }
         }
       }
     } catch (err) {

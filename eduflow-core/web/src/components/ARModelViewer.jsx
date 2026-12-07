@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { QrCode, Camera, Box, RotateCw, ZoomIn, ZoomOut, Layers, Eye, RefreshCw, Sparkles, CheckCircle2 } from 'lucide-react'
+import { Camera, ZoomIn, ZoomOut, Layers, CheckCircle2 } from 'lucide-react'
 
 export default function ARModelViewer({ defaultModel = 'heart' }) {
   const [selectedModel, setSelectedModel] = useState(defaultModel) // 'heart' | 'engine'

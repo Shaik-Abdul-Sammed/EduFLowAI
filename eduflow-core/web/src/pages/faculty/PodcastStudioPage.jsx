@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Mic, Play, Pause, UploadCloud, Radio, Volume2, FileAudio, CheckCircle2, RefreshCw } from 'lucide-react'
+import { Mic, Play, Pause, UploadCloud, Radio, Volume2, FileAudio, CheckCircle2 } from 'lucide-react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import AudioRecorder from '../../components/AudioRecorder'
 import { getFullApiUrl } from '../../utils/apiConfig'

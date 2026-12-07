@@ -149,7 +149,7 @@ export default function AdminStaffManagementPage() {
           validUntil: newEntry.validUntil
         })
       })
-    } catch (_e) {}
+    } catch (_e) { /* ignored */ }
 
     setStaffData((prev) => [newEntry, ...prev])
     setShowAddModal(false)

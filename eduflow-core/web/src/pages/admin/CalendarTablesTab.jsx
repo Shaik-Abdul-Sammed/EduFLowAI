@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Plus, Trash2, CalendarCheck, Clock, ShieldAlert, Sparkles, AlertCircle, Search } from "lucide-react";
+import { Plus, Trash2, CheckCircle2, Search } from "lucide-react";
 
 export default function CalendarTablesTab({
   activeTab,
@@ -18,6 +18,10 @@ export default function CalendarTablesTab({
 }) {
   const [holidayFilter, setHolidayFilter] = useState('ALL');
   const [holidaySearchQuery, setHolidaySearchQuery] = useState('');
+  const handleDeleteCustomHoliday = (id) => {
+    setCustomOptionalHolidays((prev) => prev.filter((h) => h.id !== id));
+    addToast?.('Optional holiday removed', 'info');
+  };
   return (
     <>
       {activeTab === 'events' && (

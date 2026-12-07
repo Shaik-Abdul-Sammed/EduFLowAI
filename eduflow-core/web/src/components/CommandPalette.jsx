@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Search, Command, X, Home, Users, CheckSquare, DollarSign, Brain, GraduationCap, FileText, Upload, Settings } from 'lucide-react'
+import { Search, X, Home, Users, CheckSquare, DollarSign, Brain, GraduationCap, FileText, Upload, Settings } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
 
 export default function CommandPalette({ isOpen: propIsOpen, onClose: propOnClose }) {

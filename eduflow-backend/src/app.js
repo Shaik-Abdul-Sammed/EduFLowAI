@@ -194,7 +194,18 @@ export function createApp({ db } = {}) {
   app.use(cacheService.invalidateOnMutation(['admin:metrics', 'officers:roi']))
 
   app.get(['/health', '/api/health', '/v1/health', '/api/v1/health'], (_req, res) => {
-    res.json({ ok: true, status: 'ok', service: 'eduflow-backend', version: '1.0.1', build: 'demo-lockdown-v2', timestamp: new Date().toISOString() })
+    const cvYunetExists = fs.existsSync(path.join(process.cwd(), 'models/cv/face_detection_yunet_2023mar.onnx'))
+    const cvSfaceExists = fs.existsSync(path.join(process.cwd(), 'models/cv/face_recognition_sface_2021dec.onnx'))
+    res.json({
+      ok: true,
+      status: 'ok',
+      service: 'eduflow-backend',
+      version: '1.0.1',
+      build: process.env.APP_BUILD || 'university-production',
+      dbMode: pool.getDbStatus?.()?.mode || 'unknown',
+      cvModelsReady: cvYunetExists && cvSfaceExists,
+      timestamp: new Date().toISOString(),
+    })
   })
 
   app.get(['/health/render', '/api/health/render', '/v1/health/render', '/api/v1/health/render'], (_req, res) => {

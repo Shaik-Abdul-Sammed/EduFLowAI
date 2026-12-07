@@ -83,7 +83,7 @@ export default function StudyPlannerPage() {
         if (Array.isArray(parsed) && parsed.length > 0) {
           setTasks(parsed)
         }
-      } catch {}
+      } catch { /* ignored */ }
     }
     fetchAssignmentsAndExams()
   }, [])
@@ -152,7 +152,7 @@ export default function StudyPlannerPage() {
             priority: 'low'
           })
         })
-      } catch {}
+      } catch { /* ignored */ }
     }
   }
 

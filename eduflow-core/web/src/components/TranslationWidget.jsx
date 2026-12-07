@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Languages, Check, ChevronDown } from 'lucide-react'
 import { getApiBaseURL } from '../config/apiConfig'
-import { safeJson } from '../utils/wakeUpHandler'
 
 export const supportedLanguages = [
   { code: 'en', name: 'English', native: 'English' },

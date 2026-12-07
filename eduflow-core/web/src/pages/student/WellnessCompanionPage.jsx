@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Heart, Smile, Meh, Frown, Sparkles, PhoneCall, ShieldCheck, CheckCircle2 } from 'lucide-react'
+import { Heart, Smile, Meh, Frown, Sparkles, PhoneCall, ShieldCheck } from 'lucide-react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import { getFullApiUrl } from '../../utils/apiConfig'
 
@@ -61,7 +61,7 @@ export default function WellnessCompanionPage() {
           priority: mood === 'Overwhelmed' ? 'high' : 'low'
         })
       })
-    } catch {}
+    } catch { /* ignored */ }
   }
 
   const handleBookCounseling = async () => {
@@ -79,7 +79,7 @@ export default function WellnessCompanionPage() {
           priority: 'medium'
         })
       })
-    } catch {}
+    } catch { /* ignored */ }
     setTimeout(() => setBookingMessage(''), 5000)
   }
 

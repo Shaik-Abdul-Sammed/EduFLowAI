@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Compass, Briefcase, Award, TrendingUp, CheckCircle2, ChevronRight } from 'lucide-react'
+import { Compass, ChevronRight } from 'lucide-react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import { getFullApiUrl } from '../../utils/apiConfig'
 

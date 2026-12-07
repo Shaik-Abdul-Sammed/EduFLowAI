@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { CheckCircle, AlertCircle, RefreshCw, ArrowUp, ArrowDown, BookOpen } from 'lucide-react'
+import { CheckCircle, RefreshCw, ArrowUp, ArrowDown } from 'lucide-react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import { getFullApiUrl } from '../../utils/apiConfig'
 
@@ -65,7 +65,7 @@ export default function ElectiveBiddingPage() {
           setElectives(parsed)
           setBidded(true)
         }
-      } catch {}
+      } catch { /* ignored */ }
     }
   }, [])
 

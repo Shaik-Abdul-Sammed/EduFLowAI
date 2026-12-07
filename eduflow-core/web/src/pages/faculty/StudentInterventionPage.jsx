@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { AlertCircle, UserCheck, CheckCircle2, MessageSquare, Clock, Plus, RefreshCw } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Plus, RefreshCw } from 'lucide-react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import { getFullApiUrl } from '../../utils/apiConfig'
 
@@ -134,7 +134,7 @@ export default function StudentInterventionPage() {
           priority: 'low'
         })
       })
-    } catch {}
+    } catch { /* ignored */ }
   }
 
   return (

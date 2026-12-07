@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Sparkles, RefreshCw, AlertCircle, CheckCircle2 } from 'lucide-react'
+import { Sparkles, RefreshCw, AlertCircle } from 'lucide-react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import { wakeUpFetch } from '../../utils/wakeUpHandler'
 import { useToast } from '../../context/ToastContext'

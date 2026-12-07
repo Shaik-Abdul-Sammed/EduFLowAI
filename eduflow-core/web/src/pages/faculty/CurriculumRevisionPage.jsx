@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { BookOpen, Send, Plus, RefreshCw, AlertCircle, CheckCircle2 } from 'lucide-react'
+import { BookOpen, Send, Plus, RefreshCw, AlertCircle } from 'lucide-react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import { wakeUpFetch } from '../../utils/wakeUpHandler'
 import { useToast } from '../../context/ToastContext'

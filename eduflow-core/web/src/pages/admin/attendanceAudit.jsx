@@ -54,7 +54,7 @@ export default function Page() {
             }
           }
         }
-      } catch {}
+      } catch { /* ignored */ }
     }
     loadAuditTelemetry()
     return () => { mounted = false }
@@ -97,7 +97,7 @@ export default function Page() {
           alerts: [{ studentId: id, reason: 'Statutory attendance condonation bar (< 75%)' }]
         })
       })
-    } catch {}
+    } catch { /* ignored */ }
     setTimeout(() => setAlertDispatched(null), 2500)
   }
 

@@ -106,6 +106,13 @@ export default function AcademicCalendarPage() {
   const [currentMonthIndex, setCurrentMonthIndex] = useState(0) // July = 0
   const [selectedDayInfo, setSelectedDayInfo] = useState(null)
   const [diagnosisReport, setDiagnosisReport] = useState(null)
+  const [isDiagnosing, setIsDiagnosing] = useState(false)
+
+  const handleRunDiagnosis = () => {
+    setIsDiagnosing(true)
+    setDiagnosisReport(runHolidayDiagnosis(selectedYear, selectedState))
+    setIsDiagnosing(false)
+  }
 
   // Optional Holidays declaration & filtering state
   const [customOptionalHolidays, setCustomOptionalHolidays] = useState(() => {

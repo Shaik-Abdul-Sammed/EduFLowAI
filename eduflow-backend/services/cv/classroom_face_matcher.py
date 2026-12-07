@@ -103,6 +103,25 @@ def box_iou(a, b):
     return inter / union
 
 
+def box_iomin(a, b):
+    """Intersection divided by smaller box area to catch clipped cross-tile duplicate boxes."""
+    x1 = max(a[0], b[0])
+    y1 = max(a[1], b[1])
+    x2 = min(a[0] + a[2], b[0] + b[2])
+    y2 = min(a[1] + a[3], b[1] + b[3])
+    inter = max(0.0, x2 - x1) * max(0.0, y2 - y1)
+    min_area = max(1e-6, min(a[2] * a[3], b[2] * b[3]))
+    return inter / min_area
+
+
+def center_inside_duplicate(cand, prev):
+    """True when cand's center falls inside prev and overlap ratio >= 0.58 (cross-tile crop duplication)."""
+    cx = cand[0] + cand[2] * 0.5
+    cy = cand[1] + cand[3] * 0.5
+    inside = (prev[0] <= cx <= prev[0] + prev[2]) and (prev[1] <= cy <= prev[1] + prev[3])
+    return inside and box_iomin(cand, prev) >= 0.58
+
+
 def detect_faces_multiscale(detector, bgr_img: np.ndarray):
     """Run YuNet on full image plus tiled 2x2 scan for wide classroom photos, then NMS-merge."""
     h, w = bgr_img.shape[:2]
@@ -149,11 +168,16 @@ def detect_faces_multiscale(detector, bgr_img: np.ndarray):
     if not all_faces:
         return []
 
-    # Sort descending by confidence and suppress overlapping detections
+    # Sort descending by confidence and suppress overlapping detections (IoU or cross-tile clipped IoMin)
     all_faces.sort(key=lambda r: float(r[-1]), reverse=True)
     kept = []
     for cand in all_faces:
-        if all(box_iou(cand[:4], prev[:4]) < 0.45 for prev in kept):
+        if all(
+            box_iou(cand[:4], prev[:4]) < 0.40
+            and box_iomin(cand[:4], prev[:4]) < 0.70
+            and not center_inside_duplicate(cand[:4], prev[:4])
+            for prev in kept
+        ):
             kept.append(cand)
     return kept
 

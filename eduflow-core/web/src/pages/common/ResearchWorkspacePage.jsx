@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Database, FileCode, Plus, CheckCircle2, Download, Terminal, Layers, Users, Clock } from 'lucide-react'
+import { Database, Plus, CheckCircle2, Download, Terminal } from 'lucide-react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import { getApiBaseURL } from '../../config/apiConfig'
 import { safeJson } from '../../utils/wakeUpHandler'
@@ -67,7 +67,7 @@ export default function ResearchWorkspacePage() {
       a.click()
       document.body.removeChild(a)
       URL.revokeObjectURL(url)
-    } catch (_e) {}
+    } catch (_e) { /* ignored */ }
   }
 
   const handleAddLog = async (e) => {

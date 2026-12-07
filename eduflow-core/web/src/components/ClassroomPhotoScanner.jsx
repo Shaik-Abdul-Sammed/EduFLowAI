@@ -1,6 +1,6 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { Link } from 'react-router-dom'
-import { Camera, AlertTriangle, CheckCircle2, Clock, Trash2, Edit3, ShieldAlert } from 'lucide-react'
+import { Camera, Video, VideoOff, AlertTriangle, CheckCircle2, Clock, Trash2, Edit3, ShieldAlert } from 'lucide-react'
 import apiClient from '../services/apiClient'
 
 const MAX_CLASSROOM_IMAGE_BYTES = 8 * 1024 * 1024
@@ -49,6 +49,75 @@ export default function ClassroomPhotoScanner({
   const [editStatus, setEditStatus] = useState('PRESENT')
   const [editReason, setEditReason] = useState('')
   const [crudStatusMsg, setCrudStatusMsg] = useState('')
+  const [cameraOpen, setCameraOpen] = useState(false)
+  const [cameraLoading, setCameraLoading] = useState(false)
+  const videoRef = useRef(null)
+  const streamRef = useRef(null)
+
+  const stopCameraStream = useCallback(() => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop())
+      streamRef.current = null
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null
+    }
+    setCameraOpen(false)
+    setCameraLoading(false)
+  }, [])
+
+  useEffect(() => () => stopCameraStream(), [stopCameraStream])
+
+  async function handleOpenLiveCamera() {
+    if (typeof navigator === 'undefined' || !navigator?.mediaDevices?.getUserMedia) {
+      setScanError('Live camera access is unavailable in this browser/context. Please upload a classroom photo instead.')
+      return
+    }
+    setScanError('')
+    setCameraLoading(true)
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+        audio: false,
+      })
+      streamRef.current = stream
+      setCameraOpen(true)
+      setCameraLoading(false)
+      setTimeout(() => {
+        if (videoRef.current && streamRef.current) {
+          videoRef.current.srcObject = streamRef.current
+          Promise.resolve(videoRef.current.play?.()).catch(() => {})
+        }
+      }, 0)
+    } catch (err) {
+      stopCameraStream()
+      setScanError(err?.message ? `Camera access failed: ${err.message}` : 'Camera permission was denied or no camera device was found.')
+    }
+  }
+
+  function handleCaptureLivePhoto() {
+    const video = videoRef.current
+    if (!video || typeof document === 'undefined') {
+      setScanError('Camera preview is not ready yet. Please wait a second and try again.')
+      return
+    }
+    const vw = video.videoWidth || 1280
+    const vh = video.videoHeight || 720
+    const scale = Math.min(1, 2200 / Math.max(vw, vh))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(vw * scale))
+    canvas.height = Math.max(1, Math.round(vh * scale))
+    const ctx = canvas.getContext('2d')
+    if (!ctx) {
+      setScanError('Could not initialize image capture canvas.')
+      return
+    }
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
+    const capturedDataUrl = canvas.toDataURL('image/jpeg', 0.9)
+    setImagePreview(capturedDataUrl)
+    setActiveSession(null)
+    stopCameraStream()
+  }
 
   const loadSessions = useCallback(async () => {
     try {
@@ -211,7 +280,7 @@ export default function ClassroomPhotoScanner({
         </div>
 
         <div className="row g-2 align-items-center mb-3">
-          <div className="col-12 col-md-7">
+          <div className="col-12 col-md-5">
             <input
               type="file"
               accept="image/png,image/jpeg,image/webp"
@@ -222,7 +291,31 @@ export default function ClassroomPhotoScanner({
               onChange={handlePhotoSelected}
             />
           </div>
-          <div className="col-12 col-md-5 d-flex gap-2">
+          <div className="col-12 col-md-3 d-flex gap-2">
+            {!cameraOpen ? (
+              <button
+                type="button"
+                onClick={handleOpenLiveCamera}
+                disabled={cameraLoading || scanning}
+                data-testid="open-camera-btn"
+                className="btn btn-outline-primary w-100 d-inline-flex align-items-center justify-content-center gap-2"
+              >
+                <Video size={16} />
+                {cameraLoading ? 'Opening Camera...' : 'Use Live Camera'}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={stopCameraStream}
+                data-testid="close-camera-btn"
+                className="btn btn-outline-danger w-100 d-inline-flex align-items-center justify-content-center gap-2"
+              >
+                <VideoOff size={16} />
+                Close Camera
+              </button>
+            )}
+          </div>
+          <div className="col-12 col-md-4 d-flex gap-2">
             <button
               type="button"
               onClick={handleRunCvScan}
@@ -235,6 +328,33 @@ export default function ClassroomPhotoScanner({
             </button>
           </div>
         </div>
+
+        {cameraOpen && (
+          <div className="mb-3 p-3 rounded-3 border bg-dark text-white" data-testid="live-camera-panel">
+            <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+              <span className="small fw-semibold d-flex align-items-center gap-2">
+                <Video size={15} className="text-info" />
+                Live Classroom Camera Preview — Frame all seated students clearly before capturing
+              </span>
+              <button
+                type="button"
+                onClick={handleCaptureLivePhoto}
+                data-testid="capture-camera-btn"
+                className="btn btn-success btn-sm d-inline-flex align-items-center gap-1"
+              >
+                <Camera size={14} /> Capture Classroom Photo
+              </button>
+            </div>
+            <video
+              ref={videoRef}
+              autoPlay
+              playsInline
+              muted
+              data-testid="classroom-live-video"
+              style={{ width: '100%', maxHeight: 300, borderRadius: '0.5rem', backgroundColor: '#000', objectFit: 'cover' }}
+            />
+          </div>
+        )}
 
         {imagePreview && (
           <div className="mb-3">

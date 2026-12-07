@@ -83,7 +83,7 @@ export default function ExamCalendar() {
           priority: 'medium'
         })
       })
-    } catch (_err) {}
+    } catch (_err) { /* ignored */ }
 
     setSubscribed(prev => ({ ...prev, [eventTitle]: true }))
     setStatusMsg(`Reminders activated for ${eventTitle}`)

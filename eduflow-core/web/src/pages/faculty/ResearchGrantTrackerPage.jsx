@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { DollarSign, Award, Clock, FileCheck, Plus, RefreshCw, CheckCircle2 } from 'lucide-react'
+import { Award, Plus, RefreshCw, CheckCircle2 } from 'lucide-react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import { getFullApiUrl } from '../../utils/apiConfig'
 
