@@ -330,7 +330,7 @@ export class AttendanceController {
         matchedRoster?.id,
         matchedRoster?.roll,
         req.user?.name ? `name:${String(req.user.name).trim().toLowerCase()}` : null,
-      ])
+      ], req.user?.institutionId)
 
       try {
         const { pool } = await import('../db/pool.js')
@@ -1308,6 +1308,7 @@ export class AttendanceController {
         courseCode: req.query?.courseCode,
         section: req.query?.section,
         date: req.query?.date,
+        institutionId: req.user?.institutionId,
       })
       return res.status(200).json({ success: true, count: sessions.length, sessions })
     } catch (err) {
@@ -1317,11 +1318,11 @@ export class AttendanceController {
 
   static async getPhotoSession(req, res) {
     try {
-      const session = PhotoAttendanceService.getPhotoSession(req.params.sessionId)
+      const session = PhotoAttendanceService.getPhotoSession(req.params.sessionId, req.user || {})
       if (!session) return res.status(404).json({ error: 'Photo attendance session not found' })
       return res.status(200).json({ success: true, session })
     } catch (err) {
-      return res.status(500).json({ error: 'Failed to fetch classroom photo session' })
+      return res.status(err.status || 500).json({ error: err.message || 'Failed to fetch classroom photo session' })
     }
   }
 
@@ -1368,17 +1369,20 @@ export class AttendanceController {
 
   static async deletePhotoSession(req, res) {
     try {
-      const removed = PhotoAttendanceService.deletePhotoSession(req.params.sessionId)
+      const removed = PhotoAttendanceService.deletePhotoSession(req.params.sessionId, req.user || {})
       if (!removed) return res.status(404).json({ error: 'Photo attendance session not found' })
       return res.status(200).json({ success: true, message: `Session ${removed.sessionId} deleted` })
     } catch (err) {
-      return res.status(500).json({ error: 'Failed to delete photo session' })
+      return res.status(err.status || 500).json({ error: err.message || 'Failed to delete photo session' })
     }
   }
 
   static async purgePhotoRetention(req, res) {
     try {
-      const result = PhotoAttendanceService.purgeExpiredSessionPhotos(req.body || {})
+      const result = PhotoAttendanceService.purgeExpiredSessionPhotos({
+        ...(req.body || {}),
+        institutionId: req.user?.institutionId,
+      })
       return res.status(200).json(result)
     } catch (err) {
       return res.status(500).json({ error: 'Failed to execute photo retention purge' })

@@ -22,8 +22,14 @@ export async function enrichPromptWithDatabaseData(prompt = '', institutionId = 
   // 1. Total Sanctioned Intake & Enrollment query
   if (lowerPrompt.includes('sanctioned intake') || lowerPrompt.includes('intake') || lowerPrompt.includes('total intake')) {
     try {
-      const coursesRes = await pool.query('SELECT SUM(total_seats) as total_sanctioned, SUM(filled_seats) as total_filled FROM demo_courses').catch(() => null)
-      const studentsRes = await pool.query('SELECT COUNT(*) as count FROM demo_students').catch(() => null)
+      const coursesRes = await pool.query(
+        'SELECT SUM(total_seats) as total_sanctioned, SUM(filled_seats) as total_filled FROM demo_courses WHERE institution_id = $1',
+        [institutionId]
+      ).catch(() => pool.query('SELECT SUM(total_seats) as total_sanctioned, SUM(filled_seats) as total_filled FROM demo_courses').catch(() => null))
+      const studentsRes = await pool.query(
+        'SELECT COUNT(*) as count FROM demo_students WHERE institution_id = $1',
+        [institutionId]
+      ).catch(() => pool.query('SELECT COUNT(*) as count FROM demo_students').catch(() => null))
       
       const totalSanctioned = coursesRes?.rows?.[0]?.total_sanctioned || 480
       const totalFilled = coursesRes?.rows?.[0]?.total_filled || 440

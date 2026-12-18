@@ -118,6 +118,7 @@ function syncStudentPeriodIndex(session) {
       )
       existing.unshift({
         sessionId: session.sessionId,
+        institutionId: session.institutionId,
         date: session.sessionDate,
         period: session.periodLabel,
         course_code: session.courseCode,
@@ -329,8 +330,17 @@ export class PhotoAttendanceService {
     return session
   }
 
-  static listPhotoSessions({ courseCode, section, date } = {}) {
+  static assertSameInstitution(session, actor) {
+    if (actor?.institutionId != null && String(session.institutionId) !== String(actor.institutionId)) {
+      const err = new Error('Forbidden: Cross-institution photo session access denied')
+      err.status = 403
+      throw err
+    }
+  }
+
+  static listPhotoSessions({ courseCode, section, date, institutionId } = {}) {
     let list = Array.from(photoAttendanceSessions.values())
+    if (institutionId != null) list = list.filter(s => String(s.institutionId) === String(institutionId))
     if (courseCode) list = list.filter(s => s.courseCode === courseCode)
     if (section) list = list.filter(s => s.section === section)
     if (date) list = list.filter(s => s.sessionDate === date)
@@ -344,8 +354,10 @@ export class PhotoAttendanceService {
       }))
   }
 
-  static getPhotoSession(sessionId) {
-    return photoAttendanceSessions.get(sessionId) || null
+  static getPhotoSession(sessionId, actor = {}) {
+    const session = photoAttendanceSessions.get(sessionId) || null
+    if (session) this.assertSameInstitution(session, actor)
+    return session
   }
 
   static async updateStudentRecord(sessionId, rollNumber, { status, reason }, actor = {}, { nowMs } = {}) {
@@ -355,6 +367,7 @@ export class PhotoAttendanceService {
       err.status = 404
       throw err
     }
+    this.assertSameInstitution(session, actor)
 
     const checkTime = typeof nowMs === 'number' ? nowMs : Date.now()
     const windowEnd = new Date(session.correctionWindowExpiresAt).getTime()
@@ -423,6 +436,7 @@ export class PhotoAttendanceService {
       err.status = 404
       throw err
     }
+    this.assertSameInstitution(session, actor)
     const alert = session.nonClassAlerts.find(a => a.id === alertId)
     if (!alert) {
       const err = new Error('Unknown person alert not found')
@@ -476,9 +490,10 @@ export class PhotoAttendanceService {
     return { session, alert }
   }
 
-  static deletePhotoSession(sessionId) {
+  static deletePhotoSession(sessionId, actor = {}) {
     const session = photoAttendanceSessions.get(sessionId)
     if (!session) return null
+    this.assertSameInstitution(session, actor)
     photoAttendanceSessions.delete(sessionId)
     for (const [key, list] of studentPeriodAttendanceIndex.entries()) {
       studentPeriodAttendanceIndex.set(
@@ -495,7 +510,7 @@ export class PhotoAttendanceService {
    *  2) End of semester completes (semesterComplete === true).
    * Preserves scalar statutory period attendance records intact.
    */
-  static purgeExpiredSessionPhotos({ asOfDate, semesterComplete = false, semesterCode } = {}) {
+  static purgeExpiredSessionPhotos({ asOfDate, semesterComplete = false, semesterCode, institutionId } = {}) {
     const asOfMs = asOfDate ? new Date(asOfDate).getTime() : Date.now()
     const erasedAt = new Date(asOfMs).toISOString()
     let purgedCount = 0
@@ -503,6 +518,7 @@ export class PhotoAttendanceService {
 
     for (const session of photoAttendanceSessions.values()) {
       if (session.imageErased) continue
+      if (institutionId != null && String(session.institutionId) !== String(institutionId)) continue
       const expiredBy90DayRule = asOfMs >= new Date(session.photoExpiresAt).getTime()
       const matchesSemester = !semesterCode || session.semesterCode === semesterCode
       const erasedBySemesterEnd = Boolean(semesterComplete) && matchesSemester
@@ -534,12 +550,15 @@ export class PhotoAttendanceService {
     }
   }
 
-  static getStudentPeriodRecords(studentIdentifiers = []) {
+  static getStudentPeriodRecords(studentIdentifiers = [], institutionId = null) {
     const seenSessions = new Set()
     const combined = []
     for (const key of studentIdentifiers.filter(Boolean).map(String)) {
       const items = studentPeriodAttendanceIndex.get(key) || studentPeriodAttendanceIndex.get(key.toLowerCase()) || []
       for (const item of items) {
+        if (institutionId != null && item.institutionId != null && String(item.institutionId) !== String(institutionId)) {
+          continue
+        }
         if (!seenSessions.has(item.sessionId)) {
           seenSessions.add(item.sessionId)
           combined.push(item)
