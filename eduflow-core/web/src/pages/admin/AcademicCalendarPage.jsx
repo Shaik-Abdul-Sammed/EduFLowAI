@@ -1151,20 +1151,20 @@ export default function AcademicCalendarPage() {
                   </div>
 
                   <div className="table-responsive">
-                    <table className="table table-bordered mb-0 text-center" style={{ borderColor: '#000000', fontSize: '0.9rem', verticalAlign: 'middle' }}>
-                      <thead style={{ background: '#f8fafc', fontWeight: 800 }}>
-                        <tr style={{ borderBottom: '2px solid #000000' }}>
-                          <th style={{ width: '28%', padding: '0.75rem', borderColor: '#000000' }}>Odd Semester</th>
-                          <th style={{ width: '44%', padding: '0.75rem', borderColor: '#000000' }}>Activities</th>
-                          <th style={{ width: '28%', padding: '0.75rem', borderColor: '#000000' }}>Even Semester</th>
+                    <table className="table table-bordered mb-0 text-center" style={{ borderColor: 'var(--border-color, #cbd5e1)', fontSize: '0.9rem', verticalAlign: 'middle', color: 'var(--app-text, #1e293b)' }}>
+                      <thead className="table-light" style={{ fontWeight: 800 }}>
+                        <tr style={{ borderBottom: '2px solid var(--border-color, #94a3b8)' }}>
+                          <th style={{ width: '28%', padding: '0.75rem' }}>Odd Semester</th>
+                          <th style={{ width: '44%', padding: '0.75rem' }}>Activities</th>
+                          <th style={{ width: '28%', padding: '0.75rem' }}>Even Semester</th>
                         </tr>
                       </thead>
                       <tbody>
                         {dynamicSummary.map((row, idx) => (
                           <tr key={idx} style={{ fontWeight: row.isBold ? 700 : 500 }}>
-                            <td style={{ padding: '0.65rem 0.75rem', borderColor: '#000000' }}>{row.odd}</td>
-                            <td style={{ padding: '0.65rem 0.75rem', borderColor: '#000000' }}>{row.activity}</td>
-                            <td style={{ padding: '0.65rem 0.75rem', borderColor: '#000000' }}>{row.even}</td>
+                            <td style={{ padding: '0.65rem 0.75rem' }}>{row.odd}</td>
+                            <td style={{ padding: '0.65rem 0.75rem' }}>{row.activity}</td>
+                            <td style={{ padding: '0.65rem 0.75rem' }}>{row.even}</td>
                           </tr>
                         ))}
                       </tbody>

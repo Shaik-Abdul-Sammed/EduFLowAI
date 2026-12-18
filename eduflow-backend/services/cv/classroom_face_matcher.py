@@ -195,7 +195,9 @@ def encode_face_crop(img: np.ndarray, face_row) -> tuple[str, float]:
     if crop.size == 0:
         return "", 0.0
     gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
-    blur_score = float(cv2.Laplacian(gray, cv2.CV_64F).var())
+    # Normalize crop scale to 112x112 so smooth high-res closeup portraits are not penalized as blurry
+    norm_gray = cv2.resize(gray, (112, 112), interpolation=cv2.INTER_AREA)
+    blur_score = float(cv2.Laplacian(norm_gray, cv2.CV_64F).var())
     thumb = cv2.resize(crop, (96, 96), interpolation=cv2.INTER_AREA)
     ok, buf = cv2.imencode(".jpg", thumb, [int(cv2.IMWRITE_JPEG_QUALITY), 82])
     b64 = base64.b64encode(buf.tobytes()).decode("ascii") if ok else ""
@@ -253,7 +255,7 @@ def run_matching(payload: dict) -> dict:
         aligned = recognizer.alignCrop(work_img, row)
         feat = recognizer.feature(aligned)
         crop_url, blur_score = encode_face_crop(work_img, row)
-        is_blurry = blur_score < 12.0
+        is_blurry = blur_score < 18.0
         if is_blurry:
             blurry_count += 1
         inv = 1.0 / scale
@@ -481,6 +483,37 @@ def run_matching(payload: dict) -> dict:
             }
         non_class_alerts.append(alert)
 
+    diagnostic_reasons = []
+    if len(detected_faces) == 0:
+        diagnostic_reasons.append(
+            f"No human face detected by YuNet in uploaded frame ({orig_w}x{orig_h}px). Ensure faces are unobstructed, well-lit, and framed after camera stream loads."
+        )
+    if len(eligible_roster) == 0:
+        if len(consent_excluded) > 0 and len(no_photo_roster) == 0:
+            diagnostic_reasons.append(
+                f"All {len(consent_excluded)} student(s) in {target_section} have opted out of DPDP biometric scanning."
+            )
+        elif len(no_photo_roster) > 0:
+            diagnostic_reasons.append(
+                f"No reference ID portraits enrolled for {target_section} ({len(no_photo_roster)} roster student(s) missing usable face photo)."
+            )
+        else:
+            diagnostic_reasons.append(
+                f"Section {target_section} has 0 enrolled students with reference portraits. Save student ID photos in Student Roster or Student Profile first."
+            )
+    elif len(detected_faces) > 0 and len(matched_students) == 0:
+        wrong_sec = [a for a in non_class_alerts if a.get("classification") == "WRONG_CLASS_STUDENT"]
+        if wrong_sec:
+            names = ", ".join(f"{a.get('matchedName')} ({a.get('matchedRoll')}, {a.get('matchedSection')})" for a in wrong_sec[:3])
+            diagnostic_reasons.append(
+                f"Face detected, but matched student(s) enrolled in a different section: {names}. Switch section or approve enrollment for {target_section}."
+            )
+        else:
+            top_sim = max([a.get("similarity", 0.0) for a in non_class_alerts] or [0.0])
+            diagnostic_reasons.append(
+                f"{len(detected_faces)} face(s) detected, but best SFace cosine similarity ({top_sim:.3f}) stayed below match threshold ({cosine_threshold:.3f}). Ensure the person's ID portrait matches their current section and lighting."
+            )
+
     elapsed_ms = round((time.perf_counter() - started) * 1000, 1)
     return {
         "success": True,
@@ -498,6 +531,7 @@ def run_matching(payload: dict) -> dict:
         "matchedStudents": matched_students,
         "absentStudents": absent_students,
         "nonClassAlerts": non_class_alerts,
+        "diagnosticReasons": diagnostic_reasons,
     }
 
 

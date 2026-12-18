@@ -310,11 +310,8 @@ export default function NirfDashboardPage() {
 
           <button
             type="button"
-            className="btn btn-sm d-flex align-items-center gap-1.5 shadow-sm"
+            className="btn btn-sm btn-outline-primary d-flex align-items-center gap-1.5 shadow-sm"
             style={{
-              background: 'rgba(59, 130, 246, 0.15)',
-              border: '1px solid rgba(59, 130, 246, 0.4)',
-              color: '#93c5fd',
               borderRadius: '8px',
               fontWeight: 600,
               padding: '0.4rem 0.75rem'

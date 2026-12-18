@@ -33,3 +33,89 @@ export function getRosterForSection(section, courseId) {
   })
   return matches.length > 0 ? matches : active
 }
+
+export function sanitizePhotoInput(rawUrl) {
+  if (rawUrl === undefined || rawUrl === null || rawUrl === '') return { ok: true, value: '' }
+  if (typeof rawUrl !== 'string') return { ok: false, error: 'photoUrl must be a string' }
+  const trimmed = rawUrl.trim()
+  if (!trimmed) return { ok: true, value: '' }
+  const lower = trimmed.toLowerCase()
+  if (lower.includes('<svg') || lower.startsWith('javascript:') || lower.startsWith('vbscript:') || lower.startsWith('data:text')) {
+    return { ok: false, error: 'Invalid photoUrl: only PNG/JPEG/WEBP images or safe HTTPS URLs are allowed' }
+  }
+  if (lower.startsWith('data:image/')) {
+    if (trimmed.length > 2200000) {
+      return { ok: false, error: 'Student photo exceeds 1.5 MB upload limit after compression' }
+    }
+    if (!/^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=\s]+$/i.test(trimmed)) {
+      return { ok: false, error: 'Invalid data URL: only base64 PNG, JPEG, or WEBP images are allowed' }
+    }
+    const cleanDataUrl = trimmed.replace(/\s+/g, '')
+    return { ok: true, value: cleanDataUrl }
+  }
+  if (trimmed.length > 512 || /[\s"'<>]/.test(trimmed)) {
+    return { ok: false, error: 'Invalid photoUrl format' }
+  }
+  if (/^(https?:\/\/|\/assets\/|\/uploads\/)/i.test(trimmed)) {
+    return { ok: true, value: trimmed }
+  }
+  return { ok: false, error: 'Invalid photoUrl: only PNG/JPEG/WEBP data URLs or safe HTTP(S)/asset URLs are allowed' }
+}
+
+export function upsertRosterStudentPhoto({
+  id,
+  rollNumber,
+  roll,
+  name,
+  email,
+  department,
+  stream,
+  section,
+  phone,
+  photoUrl,
+  dpdpConsent,
+} = {}) {
+  const cleanRoll = String(rollNumber || roll || '').trim()
+  const cleanEmail = String(email || '').trim().toLowerCase()
+  const idx = adminStudents.findIndex(
+    s =>
+      (id && String(s.id) === String(id)) ||
+      (cleanRoll && String(s.roll || '').toLowerCase() === cleanRoll.toLowerCase()) ||
+      (cleanEmail && String(s.email || '').toLowerCase() === cleanEmail)
+  )
+  const derivedStream = String(stream || department || 'CSE').toUpperCase().includes('ELEC')
+    ? 'ECE'
+    : String(stream || department || 'CSE').toUpperCase().includes('MECH')
+      ? 'MECH'
+      : String(stream || department || 'CSE').split(/\s+/)[0].slice(0, 12) || 'CSE'
+  const derivedSection = section || (derivedStream === 'CSE' ? 'CSE-6A' : `${derivedStream}-A`)
+
+  if (idx !== -1) {
+    if (photoUrl !== undefined) adminStudents[idx].photoUrl = photoUrl
+    if (section) adminStudents[idx].section = section
+    if (dpdpConsent !== undefined) adminStudents[idx].dpdpConsent = Boolean(dpdpConsent)
+    else if (photoUrl) adminStudents[idx].dpdpConsent = true
+    if (name && (!adminStudents[idx].name || adminStudents[idx].name === 'Student')) adminStudents[idx].name = name
+    if (cleanEmail && !adminStudents[idx].email) adminStudents[idx].email = cleanEmail
+    adminStudents[idx].updatedAt = new Date().toISOString()
+    return adminStudents[idx]
+  }
+
+  const created = {
+    id: id ? String(id) : nextStudentId(),
+    name: String(name || 'Student').trim() || 'Student',
+    roll: cleanRoll || `STU-${Date.now().toString().slice(-5)}`,
+    section: derivedSection,
+    stream: derivedStream,
+    year: 3,
+    cgpa: 8.2,
+    phone: String(phone || '9876500000').replace(/\D/g, '').slice(-10) || '9876500000',
+    email: cleanEmail || '',
+    photoUrl: photoUrl || '',
+    dpdpConsent: dpdpConsent !== undefined ? Boolean(dpdpConsent) : Boolean(photoUrl),
+    status: 'Enrolled',
+    updatedAt: new Date().toISOString(),
+  }
+  adminStudents.push(created)
+  return created
+}

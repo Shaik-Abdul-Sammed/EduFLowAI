@@ -79,16 +79,20 @@ export default function Page() {
   function handleCaptureIdPhoto() {
     const video = idVideoRef.current
     if (!video || typeof document === 'undefined') return
-    const vw = video.videoWidth || 480
-    const vh = video.videoHeight || 360
-    const scale = Math.min(1, 360 / Math.max(vw, vh))
+    if ((video.readyState !== undefined && video.readyState < 2) || !video.videoWidth) {
+      setFormError('Camera preview is still loading. Wait 1 second and try Capture again.')
+      return
+    }
+    const vw = video.videoWidth
+    const vh = video.videoHeight || Math.round(vw * 0.75)
+    const scale = Math.min(1, 720 / Math.max(vw, vh))
     const canvas = document.createElement('canvas')
     canvas.width = Math.max(1, Math.round(vw * scale))
     canvas.height = Math.max(1, Math.round(vh * scale))
     const ctx = canvas.getContext('2d')
     if (!ctx) return
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
-    setForm((prev) => ({ ...prev, photoUrl: canvas.toDataURL('image/jpeg', 0.85) }))
+    setForm((prev) => ({ ...prev, photoUrl: canvas.toDataURL('image/jpeg', 0.88) }))
     stopIdCamera()
   }
 
@@ -152,16 +156,34 @@ export default function Page() {
       setFormError('Student profile photo must be a PNG, JPEG, or WEBP image.')
       return
     }
-    if (file.size > MAX_PHOTO_BYTES) {
-      setFormError('Student profile photo must be 512 KB or smaller.')
+    if (file.size > 10 * 1024 * 1024) {
+      setFormError('Student profile photo must be 10 MB or smaller.')
       return
     }
     setFormError('')
     const reader = new FileReader()
     reader.onload = () => {
-      if (typeof reader.result === 'string') {
+      if (typeof reader.result !== 'string') return
+      if (file.size <= MAX_PHOTO_BYTES || typeof document === 'undefined' || typeof Image === 'undefined') {
         setForm(prev => ({ ...prev, photoUrl: reader.result }))
+        return
       }
+      const img = new Image()
+      img.onload = () => {
+        const w = img.naturalWidth || img.width
+        const h = img.naturalHeight || img.height
+        if (!w || !h) return setForm(prev => ({ ...prev, photoUrl: reader.result }))
+        const scale = Math.min(1, 800 / Math.max(w, h))
+        const canvas = document.createElement('canvas')
+        canvas.width = Math.max(1, Math.round(w * scale))
+        canvas.height = Math.max(1, Math.round(h * scale))
+        const ctx = canvas.getContext('2d')
+        if (!ctx) return setForm(prev => ({ ...prev, photoUrl: reader.result }))
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+        setForm(prev => ({ ...prev, photoUrl: canvas.toDataURL('image/jpeg', 0.88) }))
+      }
+      img.onerror = () => setForm(prev => ({ ...prev, photoUrl: reader.result }))
+      img.src = reader.result
     }
     reader.readAsDataURL(file)
   }
@@ -490,7 +512,7 @@ export default function Page() {
                     />
                   </div>
                   <div>
-                    <label htmlFor="student-photo-file" style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748b', display: 'block', marginBottom: '0.35rem' }}>STUDENT ID PHOTO (PNG/JPEG/WEBP, MAX 512 KB)</label>
+                    <label htmlFor="student-photo-file" style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748b', display: 'block', marginBottom: '0.35rem' }}>STUDENT ID PHOTO (AUTO-COMPRESSED UP TO 10 MB)</label>
                     <div className="d-flex gap-2">
                       <input
                         id="student-photo-file"

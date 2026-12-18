@@ -128,6 +128,40 @@ export function AuthProvider({ children }) {
     localStorage.removeItem(LEGACY_LANG_KEY)
   }
 
+  function setAuthSession({ token: nextToken, user: nextUser }) {
+    if (nextUser) setUser(nextUser)
+    if (nextToken) setToken(nextToken)
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ user: nextUser, token: nextToken }))
+      localStorage.removeItem(LEGACY_AUTH_KEY)
+      localStorage.removeItem(LEGACY_USER_KEY)
+      if (nextToken) {
+        localStorage.setItem('accessToken', nextToken)
+        localStorage.setItem('token', nextToken)
+      }
+      if (nextUser?.role) {
+        localStorage.setItem('role', nextUser.role)
+      }
+    } catch {
+      // Ignore storage errors in sandboxed contexts
+    }
+  }
+
+  function updateUser(updates = {}) {
+    setUser((prev) => {
+      if (!prev) return prev
+      const nextUser = { ...prev, ...updates }
+      try {
+        const storedRaw = localStorage.getItem(STORAGE_KEY)
+        const parsed = storedRaw ? JSON.parse(storedRaw) : {}
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...parsed, user: nextUser, token: parsed?.token || token }))
+      } catch {
+        // Ignore storage write errors in restricted browsing modes
+      }
+      return nextUser
+    })
+  }
+
   const value = useMemo(
     () => ({
       user,
@@ -138,6 +172,8 @@ export function AuthProvider({ children }) {
       register,
       logout,
       updateLanguage,
+      updateUser,
+      setAuthSession,
     }),
     [user, token, language],
   )

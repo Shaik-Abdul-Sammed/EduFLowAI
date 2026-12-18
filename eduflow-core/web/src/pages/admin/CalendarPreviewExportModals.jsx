@@ -88,9 +88,9 @@ export default function CalendarPreviewExportModals({
               display: 'flex',
               flexDirection: 'column',
               borderRadius: '1.25rem',
-              background: 'var(--card-bg, #0f172a)',
-              border: '1px solid var(--border-color, rgba(255, 255, 255, 0.15))',
-              color: 'var(--app-text, #f8fafc)',
+              background: 'var(--card-bg, #ffffff)',
+              border: '1px solid var(--border-color, #e2e8f0)',
+              color: 'var(--app-text, #1e293b)',
               overflow: 'hidden',
             }}
           >
@@ -98,20 +98,22 @@ export default function CalendarPreviewExportModals({
             <div
               style={{
                 padding: '1.25rem 1.5rem',
-                borderBottom: '1px solid var(--border-color, rgba(255, 255, 255, 0.1))',
+                borderBottom: '1px solid var(--border-color, #e2e8f0)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                background: 'rgba(0, 0, 0, 0.25)',
+                gap: '0.75rem',
+                flexWrap: 'wrap',
+                background: 'var(--surface-bg, #f8fafc)',
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                <Eye size={20} className="text-primary" />
-                <div>
-                  <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 700 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', minWidth: 0 }}>
+                <Eye size={20} className="text-primary flex-shrink-0" />
+                <div style={{ minWidth: 0 }}>
+                  <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 700, color: 'var(--app-text, #1e293b)' }}>
                     Academic Calendar of A.Y:{selectedYear} from E1 to E4
                   </h3>
-                  <p style={{ margin: 0, fontSize: '0.78rem', color: '#94a3b8' }}>
+                  <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--app-text-muted, #64748b)' }}>
                     RGUKT Institutional Matrix Format • {currentStateName} • UGC &amp; AICTE Statutory Regulatory Standards
                   </p>
                 </div>
@@ -140,11 +142,12 @@ export default function CalendarPreviewExportModals({
             {/* Sub-Header Tabs */}
             <div
               style={{
-                padding: '0.6rem 1.5rem',
-                background: 'rgba(0, 0, 0, 0.15)',
-                borderBottom: '1px solid var(--border-color, rgba(255, 255, 255, 0.08))',
+                padding: '0.65rem 1.5rem',
+                background: 'var(--surface-bg, #f8fafc)',
+                borderBottom: '1px solid var(--border-color, #e2e8f0)',
                 display: 'flex',
                 gap: '0.5rem',
+                flexWrap: 'wrap',
               }}
             >
               <button
@@ -178,12 +181,15 @@ export default function CalendarPreviewExportModals({
             </div>
 
             {/* Modal Body */}
-            <div style={{ padding: '1.5rem', overflowY: 'auto', flex: 1 }}>
+            <div style={{ padding: '1.5rem', overflowY: 'auto', flex: 1, color: 'var(--app-text, #1e293b)' }}>
               {previewModalTab === 'summary' && (
                 <div>
                   <div className="table-responsive">
-                    <table className="table table-bordered text-center align-middle" style={{ borderColor: '#334155', color: '#f8fafc' }}>
-                      <thead style={{ background: '#1e293b' }}>
+                    <table
+                      className="table table-bordered text-center align-middle mb-0"
+                      style={{ borderColor: 'var(--border-color, #cbd5e1)', color: 'var(--app-text, #1e293b)' }}
+                    >
+                      <thead className="table-light">
                         <tr>
                           <th style={{ width: '28%' }}>Odd Semester</th>
                           <th style={{ width: '44%' }}>Activities</th>
@@ -205,90 +211,130 @@ export default function CalendarPreviewExportModals({
               )}
 
               {previewModalTab === 'odd' && (
-                <div className="table-responsive">
-                  <table className="table table-bordered table-sm text-center" style={{ borderColor: '#334155', color: '#f8fafc' }}>
-                    <thead style={{ background: '#1e293b' }}>
-                      <tr>
-                        <th>Week</th>
-                        <th>Dates</th>
-                        <th>Mon</th>
-                        <th>Tue</th>
-                        <th>Wed</th>
-                        <th>Thu</th>
-                        <th>Fri</th>
-                        <th>Sat</th>
-                        <th>Remarks</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {oddSemesterGrid.map((row, idx) => (
-                        <tr key={idx}>
-                          <td>{row.week}</td>
-                          <td>{row.dates}</td>
-                          <td>{row.mon}</td>
-                          <td>{row.tue}</td>
-                          <td>{row.wed}</td>
-                          <td>{row.thu}</td>
-                          <td>{row.fri}</td>
-                          <td>{row.sat}</td>
-                          <td>{row.remarks}</td>
+                <div>
+                  <div className="d-flex flex-wrap gap-2 mb-2 small">
+                    <span className="badge bg-danger-subtle text-danger border border-danger-subtle">Holiday / Vacation</span>
+                    <span className="badge bg-primary-subtle text-primary border border-primary-subtle">Mid Exams</span>
+                    <span className="badge bg-success-subtle text-success border border-success-subtle">End Semester Test (EST)</span>
+                  </div>
+                  <div className="table-responsive">
+                    <table
+                      className="table table-bordered table-sm text-center align-middle mb-0"
+                      style={{ borderColor: 'var(--border-color, #cbd5e1)', color: 'var(--app-text, #1e293b)' }}
+                    >
+                      <thead className="table-light">
+                        <tr>
+                          <th>Week</th>
+                          <th>Dates</th>
+                          <th>Mon</th>
+                          <th>Tue</th>
+                          <th>Wed</th>
+                          <th>Thu</th>
+                          <th>Fri</th>
+                          <th>Sat</th>
+                          <th>Remarks</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {oddSemesterGrid.map((row, idx) => (
+                          <tr key={idx}>
+                            <td className="fw-semibold">{row.week}</td>
+                            <td className="text-nowrap">{row.month || `${row.days?.[0] ?? ''}-${row.days?.[5] ?? ''}`}</td>
+                            {[0, 1, 2, 3, 4, 5].map((dIdx) => {
+                              const tone = row.colors?.[dIdx]
+                              const cellClass =
+                                tone === 'red'
+                                  ? 'fw-bold text-danger bg-danger-subtle'
+                                  : tone === 'blue'
+                                  ? 'fw-bold text-primary bg-primary-subtle'
+                                  : tone === 'green'
+                                  ? 'fw-bold text-success bg-success-subtle'
+                                  : ''
+                              return (
+                                <td key={dIdx} className={cellClass}>
+                                  {row.days?.[dIdx] ?? '—'}
+                                </td>
+                              )
+                            })}
+                            <td className="small fw-medium">{row.remarks || 'Regular'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               )}
 
               {previewModalTab === 'even' && (
-                <div className="table-responsive">
-                  <table className="table table-bordered table-sm text-center" style={{ borderColor: '#334155', color: '#f8fafc' }}>
-                    <thead style={{ background: '#1e293b' }}>
-                      <tr>
-                        <th>Week</th>
-                        <th>Dates</th>
-                        <th>Mon</th>
-                        <th>Tue</th>
-                        <th>Wed</th>
-                        <th>Thu</th>
-                        <th>Fri</th>
-                        <th>Sat</th>
-                        <th>Remarks</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {evenSemesterGrid.map((row, idx) => (
-                        <tr key={idx}>
-                          <td>{row.week}</td>
-                          <td>{row.dates}</td>
-                          <td>{row.mon}</td>
-                          <td>{row.tue}</td>
-                          <td>{row.wed}</td>
-                          <td>{row.thu}</td>
-                          <td>{row.fri}</td>
-                          <td>{row.sat}</td>
-                          <td>{row.remarks}</td>
+                <div>
+                  <div className="d-flex flex-wrap gap-2 mb-2 small">
+                    <span className="badge bg-danger-subtle text-danger border border-danger-subtle">Holiday / Vacation</span>
+                    <span className="badge bg-primary-subtle text-primary border border-primary-subtle">Mid Exams</span>
+                    <span className="badge bg-success-subtle text-success border border-success-subtle">End Semester Test (EST)</span>
+                  </div>
+                  <div className="table-responsive">
+                    <table
+                      className="table table-bordered table-sm text-center align-middle mb-0"
+                      style={{ borderColor: 'var(--border-color, #cbd5e1)', color: 'var(--app-text, #1e293b)' }}
+                    >
+                      <thead className="table-light">
+                        <tr>
+                          <th>Week</th>
+                          <th>Dates</th>
+                          <th>Mon</th>
+                          <th>Tue</th>
+                          <th>Wed</th>
+                          <th>Thu</th>
+                          <th>Fri</th>
+                          <th>Sat</th>
+                          <th>Remarks</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {evenSemesterGrid.map((row, idx) => (
+                          <tr key={idx}>
+                            <td className="fw-semibold">{row.week}</td>
+                            <td className="text-nowrap">{row.month || `${row.days?.[0] ?? ''}-${row.days?.[5] ?? ''}`}</td>
+                            {[0, 1, 2, 3, 4, 5].map((dIdx) => {
+                              const tone = row.colors?.[dIdx]
+                              const cellClass =
+                                tone === 'red'
+                                  ? 'fw-bold text-danger bg-danger-subtle'
+                                  : tone === 'blue'
+                                  ? 'fw-bold text-primary bg-primary-subtle'
+                                  : tone === 'green'
+                                  ? 'fw-bold text-success bg-success-subtle'
+                                  : ''
+                              return (
+                                <td key={dIdx} className={cellClass}>
+                                  {row.days?.[dIdx] ?? '—'}
+                                </td>
+                              )
+                            })}
+                            <td className="small fw-medium">{row.remarks || 'Regular'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               )}
 
               {previewModalTab === 'pdf' && (
                 <div style={{ height: '500px' }}>
-                  <iframe 
-                    src={previewPdfUrl} 
-                    title="Calendar PDF Preview" 
-                    width="100%" 
-                    height="100%" 
-                    style={{ border: 'none', borderRadius: '0.5rem' }} 
+                  <iframe
+                    src={previewPdfUrl}
+                    title="Calendar PDF Preview"
+                    width="100%"
+                    height="100%"
+                    style={{ border: 'none', borderRadius: '0.5rem' }}
                   />
                 </div>
               )}
             </div>
 
             {/* Footer */}
-            <div style={{ padding: '1rem 1.5rem', borderTop: '1px solid rgba(255,255,255,0.1)', display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
+            <div style={{ padding: '1rem 1.5rem', borderTop: '1px solid var(--border-color, #e2e8f0)', background: 'var(--surface-bg, #f8fafc)', display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
               <button
                 type="button"
                 className="btn btn-sm btn-secondary"
@@ -321,11 +367,11 @@ export default function CalendarPreviewExportModals({
         >
           <div
             style={{
-              background: 'var(--card-bg, #1e293b)',
-              color: 'var(--app-text, #f8fafc)',
+              background: 'var(--card-bg, #ffffff)',
+              color: 'var(--app-text, #1e293b)',
               borderRadius: '1rem',
-              border: '1px solid rgba(255, 255, 255, 0.12)',
-              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
+              border: '1px solid var(--border-color, #e2e8f0)',
+              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.35)',
               maxWidth: '820px',
               width: '100%',
               maxHeight: '92vh',
@@ -341,7 +387,8 @@ export default function CalendarPreviewExportModals({
                 justifyContent: 'space-between',
                 alignItems: 'center',
                 padding: '1.25rem 1.5rem',
-                borderBottom: '1px solid var(--border-color, rgba(255, 255, 255, 0.1))',
+                borderBottom: '1px solid var(--border-color, #e2e8f0)',
+                background: 'var(--surface-bg, #f8fafc)',
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
@@ -350,20 +397,20 @@ export default function CalendarPreviewExportModals({
                     width: '2.5rem',
                     height: '2.5rem',
                     borderRadius: '0.75rem',
-                    background: 'rgba(37, 99, 235, 0.2)',
+                    background: 'rgba(37, 99, 235, 0.15)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    color: '#60a5fa',
+                    color: '#2563eb',
                   }}
                 >
                   <Download size={20} />
                 </div>
                 <div>
-                  <h3 id="export-calendar-title" style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700 }}>
+                  <h3 id="export-calendar-title" style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700, color: 'var(--app-text, #1e293b)' }}>
                     Export Official Academic Calendar PDF
                   </h3>
-                  <p style={{ margin: 0, fontSize: '0.8rem', color: '#94a3b8' }}>
+                  <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--app-text-muted, #64748b)' }}>
                     Generate authentic vector PDF dossiers compliant with AICTE &amp; State Higher Education Councils
                   </p>
                 </div>
@@ -409,7 +456,7 @@ export default function CalendarPreviewExportModals({
 
               <div className="mb-4">
                 <label className="form-label small fw-bold">Export Format Specification</label>
-                <div className="d-flex gap-3">
+                <div className="d-flex flex-column flex-md-row gap-3">
                   <div
                     className={`p-3 rounded-3 flex-fill cursor-pointer border ${exportFormat === 'grid' ? 'border-primary bg-primary-subtle text-primary' : 'border-secondary'}`}
                     onClick={() => setExportFormat('grid')}
@@ -431,7 +478,7 @@ export default function CalendarPreviewExportModals({
             </div>
 
             {/* Modal Footer */}
-            <div style={{ padding: '1rem 1.5rem', borderTop: '1px solid rgba(255,255,255,0.1)', display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
+            <div style={{ padding: '1rem 1.5rem', borderTop: '1px solid var(--border-color, #e2e8f0)', background: 'var(--surface-bg, #f8fafc)', display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
               <button
                 type="button"
                 className="btn btn-sm btn-secondary"

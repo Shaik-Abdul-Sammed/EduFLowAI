@@ -1,5 +1,6 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { Link } from 'react-router-dom'
+import { Camera, VideoOff, Upload } from 'lucide-react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import QRCodeSvg from '../../components/QRCodeSvg'
 import StudentPresenceWidget from '../../components/StudentPresenceWidget'
@@ -9,14 +10,39 @@ import apiClient from '../../services/apiClient'
 
 const INDIGO = '#6366f1'
 
+function compressPortraitImage(dataUrl) {
+  return new Promise((resolve) => {
+    if (typeof document === 'undefined' || typeof Image === 'undefined') return resolve(dataUrl)
+    const img = new Image()
+    img.onload = () => {
+      const w = img.naturalWidth || img.width
+      const h = img.naturalHeight || img.height
+      if (!w || !h) return resolve(dataUrl)
+      const scale = Math.min(1, 800 / Math.max(w, h))
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.max(1, Math.round(w * scale))
+      canvas.height = Math.max(1, Math.round(h * scale))
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return resolve(dataUrl)
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+      resolve(canvas.toDataURL('image/jpeg', 0.88))
+    }
+    img.onerror = () => resolve(dataUrl)
+    img.src = dataUrl
+  })
+}
+
 export default function ProfilePage() {
-  const { user } = useAuth()
+  const { user, updateUser } = useAuth()
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
   const [saved, setSaved] = useState(false)
   const [twoFactorEnabled, setTwoFactorEnabled] = useState(false)
   const [twoFactorMsg, setTwoFactorMsg] = useState(null)
+  const [cameraOpen, setCameraOpen] = useState(false)
+  const videoRef = useRef(null)
+  const streamRef = useRef(null)
 
   const userName = user?.name || user?.username || 'User'
   const userRole = user?.role ? (user.role.charAt(0).toUpperCase() + user.role.slice(1)) : 'User'
@@ -39,7 +65,85 @@ export default function ProfilePage() {
     email: user?.email || `${userName.toLowerCase().replace(/\s+/g, '.')}@eduflow.edu`,
     phone: user?.phone || '+91 98765 43210',
     address: user?.address || '123, Academic Block, EduFlow Campus',
+    photoUrl: user?.photoUrl || '',
   })
+
+  const stopCamera = useCallback(() => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop())
+      streamRef.current = null
+    }
+    if (videoRef.current) videoRef.current.srcObject = null
+    setCameraOpen(false)
+  }, [])
+
+  useEffect(() => () => stopCamera(), [stopCamera])
+
+  async function handleOpenCamera() {
+    if (typeof navigator === 'undefined' || !navigator?.mediaDevices?.getUserMedia) {
+      setError('Live camera access is unavailable here; upload a PNG/JPEG portrait instead.')
+      return
+    }
+    setError(null)
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'user' }, width: { ideal: 640 }, height: { ideal: 480 } },
+        audio: false,
+      })
+      streamRef.current = stream
+      setCameraOpen(true)
+      setTimeout(() => {
+        if (videoRef.current && streamRef.current) {
+          videoRef.current.srcObject = streamRef.current
+          Promise.resolve(videoRef.current.play?.()).catch(() => {})
+        }
+      }, 0)
+    } catch (err) {
+      stopCamera()
+      setError(err?.message ? `Camera permission failed: ${err.message}` : 'Camera permission denied.')
+    }
+  }
+
+  function handleCapturePortrait() {
+    const video = videoRef.current
+    if (!video || typeof document === 'undefined' || (video.readyState !== undefined && video.readyState < 2) || !video.videoWidth) {
+      setError('Camera preview is still warming up. Wait 1 second and click Capture again.')
+      return
+    }
+    const vw = video.videoWidth
+    const vh = video.videoHeight || Math.round(vw * 0.75)
+    const scale = Math.min(1, 720 / Math.max(vw, vh))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(vw * scale))
+    canvas.height = Math.max(1, Math.round(vh * scale))
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.9)
+    setFormData((p) => ({ ...p, photoUrl: dataUrl }))
+    stopCamera()
+  }
+
+  function handlePortraitFileChange(e) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      setError('ID portrait must be PNG, JPEG, or WEBP.')
+      return
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      setError('Selected image exceeds 8 MB limit.')
+      return
+    }
+    setError(null)
+    const reader = new FileReader()
+    reader.onload = async () => {
+      if (typeof reader.result !== 'string') return
+      const compressed = await compressPortraitImage(reader.result)
+      setFormData((p) => ({ ...p, photoUrl: compressed }))
+    }
+    reader.readAsDataURL(file)
+  }
 
   const fetchProfile = async () => {
     setLoading(true)
@@ -50,12 +154,17 @@ export default function ProfilePage() {
       if (profile) {
         const fullName = profile.name || 
           (profile.first_name ? `${profile.first_name} ${profile.last_name || ''}`.trim() : userName)
+        const resolvedPhoto = profile.photoUrl || profile.photo_url || user?.photoUrl || ''
         setFormData({
           name: fullName || userName,
           email: profile.email || user?.email || '',
           phone: profile.phone || user?.phone || '+91 98765 43210',
           address: profile.address || user?.address || '123, Academic Block, EduFlow Campus',
+          photoUrl: resolvedPhoto,
         })
+        if (resolvedPhoto && updateUser && !user?.photoUrl) {
+          updateUser({ photoUrl: resolvedPhoto })
+        }
       }
     } catch (err) {
       console.warn('[ProfilePage] Failed to fetch remote profile, using session defaults:', err.message)
@@ -101,9 +210,19 @@ export default function ProfilePage() {
         lastName,
         phone: formData.phone,
         address: formData.address,
+        rollNumber: user?.role === 'student' ? studentRoll : undefined,
+        ...(formData.photoUrl !== undefined ? { photoUrl: formData.photoUrl } : {}),
       })
 
       if (res.data?.success || res.status === 200) {
+        const savedPhoto = res.data?.user?.photoUrl ?? formData.photoUrl
+        updateUser?.({
+          name: formData.name,
+          firstName,
+          lastName,
+          phone: formData.phone,
+          ...(savedPhoto !== undefined ? { photoUrl: savedPhoto } : {}),
+        })
         setSaved(true)
         setTimeout(() => setSaved(false), 4000)
       } else {
@@ -188,15 +307,47 @@ export default function ProfilePage() {
               </div>
             ) : (
               <div style={{ display: 'flex', gap: '2rem', flexWrap: 'wrap', alignItems: 'flex-start' }}>
-                <div style={{ textAlign: 'center', minWidth: 140 }}>
-                  <div style={{ width: 96, height: 96, borderRadius: '50%', background: `linear-gradient(135deg,${INDIGO},#a855f7)`, color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '2.5rem', fontWeight: 800, margin: '0 auto 1rem', boxShadow: `0 8px 24px ${INDIGO}40` }}>
-                    {userInitial}
-                  </div>
+                <div style={{ textAlign: 'center', minWidth: 160 }}>
+                  {formData.photoUrl ? (
+                    <img
+                      src={formData.photoUrl}
+                      alt={`${formData.name} ID portrait`}
+                      data-testid="profile-photo-preview"
+                      style={{ width: 96, height: 96, borderRadius: '50%', objectFit: 'cover', margin: '0 auto 1rem', border: `3px solid ${INDIGO}`, boxShadow: `0 8px 24px ${INDIGO}40`, display: 'block' }}
+                    />
+                  ) : (
+                    <div style={{ width: 96, height: 96, borderRadius: '50%', background: `linear-gradient(135deg,${INDIGO},#a855f7)`, color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '2.5rem', fontWeight: 800, margin: '0 auto 1rem', boxShadow: `0 8px 24px ${INDIGO}40` }}>
+                      {userInitial}
+                    </div>
+                  )}
                   <div style={{ fontWeight: 800, fontSize: '1.1rem' }}>{formData.name}</div>
                   <div style={{ fontSize: '0.8rem', color: '#64748b', marginTop: '0.2rem' }}>{userRole}</div>
                   <div style={{ display: 'inline-block', marginTop: '0.5rem', padding: '0.25rem 0.75rem', background: '#10B98115', color: '#10B981', borderRadius: '2rem', fontSize: '0.75rem', fontWeight: 700 }}>
                     ● Active Status
                   </div>
+                  <div className="d-flex flex-column gap-2 mt-3">
+                    <label className="btn btn-sm btn-outline-primary d-inline-flex align-items-center justify-content-center gap-1 mb-0" style={{ cursor: 'pointer', borderRadius: '0.625rem' }}>
+                      <Upload size={14} /> Upload ID Photo
+                      <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={handlePortraitFileChange} data-testid="profile-photo-input" />
+                    </label>
+                    {!cameraOpen ? (
+                      <button type="button" onClick={handleOpenCamera} className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center justify-content-center gap-1" style={{ borderRadius: '0.625rem' }}>
+                        <Camera size={14} /> Camera Capture
+                      </button>
+                    ) : (
+                      <button type="button" onClick={stopCamera} className="btn btn-sm btn-outline-danger d-inline-flex align-items-center justify-content-center gap-1" style={{ borderRadius: '0.625rem' }}>
+                        <VideoOff size={14} /> Close Camera
+                      </button>
+                    )}
+                  </div>
+                  {cameraOpen && (
+                    <div className="mt-2 p-2 rounded border bg-dark text-white" style={{ maxWidth: 200 }}>
+                      <video ref={videoRef} autoPlay playsInline muted style={{ width: '100%', maxHeight: 140, borderRadius: 6, objectFit: 'cover' }} />
+                      <button type="button" onClick={handleCapturePortrait} className="btn btn-success btn-sm w-100 mt-2">
+                        Capture Portrait
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 <div style={{ flex: 1, minWidth: 300 }}>

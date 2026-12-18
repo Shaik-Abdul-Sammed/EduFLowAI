@@ -93,21 +93,23 @@ export default function NavBar({ routes, onMenuClick }) {
       position: 'sticky',
       top: 0,
       zIndex: 1060,
-      height: 64,
+      minHeight: 64,
+      width: '100%',
+      maxWidth: '100%',
     }}>
-      <div className="container-fluid px-3 px-lg-4" style={{ height: '100%' }}>
-        <div style={{ display: 'flex', alignItems: 'center', height: '100%', gap: '1rem' }}>
+      <div className="container-fluid px-2 px-md-3 px-lg-4" style={{ minHeight: 64, maxWidth: '100%' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 64, gap: '0.5rem', width: '100%', minWidth: 0 }}>
           
           {/* Mobile Menu Toggle */}
           {user && (
             <button
-              className="d-lg-none btn btn-sm"
+              className="d-lg-none btn btn-sm flex-shrink-0"
               onClick={onMenuClick}
               aria-label="Open navigation menu"
               style={{
                 background: 'rgba(37,99,235,0.08)',
                 color: '#2563EB', padding: '0.4rem 0.6rem',
-                border: 'none', borderRadius: '0.5rem', fontSize: '1.2rem',
+                border: 'none', borderRadius: '0.5rem', fontSize: '1.15rem',
               }}
             >
               ☰
@@ -116,10 +118,10 @@ export default function NavBar({ routes, onMenuClick }) {
 
           {/* Mobile Brand (if logged in, next to hamburger) */}
           {user && (
-            <Link to="/" className="d-lg-none" style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', textDecoration: 'none' }}>
+            <Link to="/" className="d-lg-none flex-shrink-0" style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', textDecoration: 'none', whiteSpace: 'nowrap' }}>
               <img src="/logo.svg" alt="EduFlow AI Logo" style={{ width: 24, height: 24, borderRadius: 6, objectFit: 'cover' }} />
               <span style={{
-                fontSize: '1.05rem', fontWeight: 800, color: '#2563EB',
+                fontSize: '1rem', fontWeight: 800, color: '#2563EB',
                 background: 'linear-gradient(135deg,#2563EB,#06B6D4)',
                 backgroundClip: 'text', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent',
               }}>
@@ -130,10 +132,10 @@ export default function NavBar({ routes, onMenuClick }) {
 
           {/* Desktop Brand (if not logged in, or alongside sidebar) */}
           {!user && (
-            <Link to="/entry" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', textDecoration: 'none' }}>
+            <Link to="/entry" className="flex-shrink-0" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', textDecoration: 'none', whiteSpace: 'nowrap' }}>
               <img src="/logo.svg" alt="EduFlow AI Logo" style={{ width: 28, height: 28, borderRadius: 6, objectFit: 'cover' }} />
               <span style={{
-                fontSize: '1.2rem', fontWeight: 800, color: '#2563EB',
+                fontSize: '1.15rem', fontWeight: 800, color: '#2563EB',
                 background: 'linear-gradient(135deg,#2563EB,#06B6D4)',
                 backgroundClip: 'text', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent',
               }}>
@@ -144,17 +146,22 @@ export default function NavBar({ routes, onMenuClick }) {
 
           {/* Role Indicator & Role-Specific Quick Action Buttons */}
           {user && (
-            <div className="d-none d-md-flex align-items-center gap-2">
+            <div className="d-none d-md-flex align-items-center gap-2" style={{ flex: '1 1 auto', minWidth: 0, overflow: 'hidden' }}>
               <div
                 style={{
                   display: 'flex',
                   alignItems: 'center',
                   gap: '0.35rem',
-                  padding: '0.35rem 0.65rem',
+                  padding: '0.32rem 0.6rem',
                   borderRadius: '0.5rem',
                   fontWeight: 700,
-                  fontSize: '0.8rem',
+                  fontSize: '0.78rem',
                   whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  maxWidth: 210,
+                  flexShrink: 1,
+                  minWidth: 0,
                   background:
                     user.role === 'student' ? 'rgba(37,99,235,0.12)' :
                     user.role === 'faculty' ? 'rgba(16,185,129,0.12)' :
@@ -186,18 +193,18 @@ export default function NavBar({ routes, onMenuClick }) {
                    user.role === 'hod' ? '🏛️' :
                    user.role === 'finance_officer' || user.role === 'accounts_staff' ? '💼' : '📋'}
                 </span>
-                <span>
-                  {user.role === 'student' ? 'Student Portal • B.Tech CSE' :
-                   user.role === 'faculty' ? 'Faculty Portal • Dept of CSE' :
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {user.role === 'student' ? 'Student • CSE' :
+                   user.role === 'faculty' ? 'Faculty • CSE' :
                    user.role === 'admin' ? 'Admin Directorate' :
-                   user.role === 'hod' ? `HoD Console • ${user.department || 'CSE'}` :
-                   user.role === 'finance_officer' || user.role === 'accounts_staff' ? 'Financial Governance' :
-                   'Staff Operations'}
+                   user.role === 'hod' ? `HoD • ${user.department || 'CSE'}` :
+                   user.role === 'finance_officer' || user.role === 'accounts_staff' ? 'Finance' :
+                   'Staff Ops'}
                 </span>
               </div>
 
-              {/* Role-Specific Quick Actions */}
-              <div className="d-none d-xl-flex align-items-center gap-1 ms-2">
+              {/* Role-Specific Quick Actions (visible on wide desktop >=1400px so navbar never overflows) */}
+              <div className="d-none d-xxl-flex align-items-center gap-1 ms-1" style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
                 {user.role === 'student' && (
                   <>
                     <Link
@@ -408,13 +415,10 @@ export default function NavBar({ routes, onMenuClick }) {
             </div>
           )}
 
-          {/* Spacer */}
-          <div style={{ flex: 1 }} />
-
           {/* Right section */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexShrink: 0, whiteSpace: 'nowrap', minWidth: 0 }}>
 
-            <div className="d-none d-md-block" style={{ width: 220 }}>
+            <div className="d-none d-md-block" style={{ width: 'clamp(140px, 16vw, 200px)', flexShrink: 1 }}>
               <GlobalSearch routes={routes} currentRole={user?.role} />
             </div>
 
@@ -424,14 +428,15 @@ export default function NavBar({ routes, onMenuClick }) {
               to="/docs"
               target="_blank"
               rel="noreferrer"
-              className="d-none d-sm-inline-flex"
+              className="d-none d-xl-inline-flex align-items-center"
               style={{
                 textDecoration: 'none',
                 color: isDark ? '#94a3b8' : '#475569',
-                fontSize: '0.85rem',
+                fontSize: '0.8rem',
                 fontWeight: 600,
-                padding: '0.45rem 0.65rem',
+                padding: '0.4rem 0.55rem',
                 borderRadius: '0.5rem',
+                whiteSpace: 'nowrap',
                 background: isDark ? 'rgba(148,163,184,0.1)' : 'rgba(0,0,0,0.04)'
               }}
               title="Documentation"
@@ -529,14 +534,15 @@ export default function NavBar({ routes, onMenuClick }) {
               to="/help"
               target="_blank"
               rel="noreferrer"
-              className="d-none d-md-inline-flex"
+              className="d-none d-xl-inline-flex align-items-center"
               style={{
                 textDecoration: 'none',
                 color: isDark ? '#94a3b8' : '#2563EB',
-                fontSize: '0.85rem',
+                fontSize: '0.8rem',
                 fontWeight: 600,
-                padding: '0.45rem 0.65rem',
+                padding: '0.4rem 0.55rem',
                 borderRadius: '0.5rem',
+                whiteSpace: 'nowrap',
                 background: isDark ? 'rgba(148,163,184,0.1)' : 'rgba(37,99,235,0.08)'
               }}
               title="Help Center"
@@ -550,24 +556,24 @@ export default function NavBar({ routes, onMenuClick }) {
               style={{
                 background: isDark ? 'rgba(148,163,184,0.1)' : 'rgba(37,99,235,0.08)',
                 color: isDark ? '#94a3b8' : '#2563EB',
-                border: 'none', borderRadius: '0.625rem', padding: '0.45rem 0.7rem',
-                cursor: 'pointer', fontSize: '1rem',
+                border: 'none', borderRadius: '0.625rem', padding: '0.4rem 0.6rem',
+                cursor: 'pointer', fontSize: '0.95rem', flexShrink: 0,
               }}
             >
               {isDark ? '☀️' : '🌙'}
             </button>
 
-            <div style={{ position: 'relative' }} ref={langRef} className="d-none d-sm-block">
+            <div style={{ position: 'relative' }} ref={langRef} className="d-none d-sm-block flex-shrink-0">
               <button
                 onClick={() => setLangOpen(o => !o)}
                 aria-label="Select language"
                 aria-expanded={langOpen}
                 aria-haspopup="true"
                 style={{
-                  display: 'flex', alignItems: 'center', gap: '0.35rem',
+                  display: 'flex', alignItems: 'center', gap: '0.3rem',
                   background: 'rgba(37,99,235,0.08)', color: '#2563EB',
-                  border: 'none', borderRadius: '0.625rem', padding: '0.45rem 0.75rem',
-                  cursor: 'pointer', fontWeight: 600, fontSize: '0.82rem',
+                  border: 'none', borderRadius: '0.625rem', padding: '0.4rem 0.6rem',
+                  cursor: 'pointer', fontWeight: 600, fontSize: '0.78rem', whiteSpace: 'nowrap',
                 }}
               >
                 🌐 {locale.toUpperCase()} ▾
@@ -609,11 +615,12 @@ export default function NavBar({ routes, onMenuClick }) {
                 aria-label="Logout"
                 style={{
                   background: 'linear-gradient(135deg,#DC2626,#EF4444)', color: 'white',
-                  border: 'none', borderRadius: '0.625rem', padding: '0.45rem 0.85rem',
-                  fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer',
+                  border: 'none', borderRadius: '0.625rem', padding: '0.4rem 0.72rem',
+                  fontWeight: 700, fontSize: '0.78rem', cursor: 'pointer',
+                  whiteSpace: 'nowrap', flexShrink: 0,
                 }}
               >
-                🚪 {t('logout') || 'Logout'}
+                🚪 <span className="d-none d-sm-inline">{t('logout') || 'Logout'}</span>
               </button>
             ) : (
               <Link

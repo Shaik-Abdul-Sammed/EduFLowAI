@@ -145,6 +145,7 @@ async function seed(sharedPool = pool) {
     // 4. Faculty Users (5 Real Profiles)
     console.log('👨‍🏫 Seeding 5 Faculty Members...')
     const facultyMembers = [
+      { name: 'Dr. Rajesh Kumar', email: 'faculty@eduflow.edu', user: 'faculty', first: 'Rajesh', last: 'Kumar', dept: 'Computer Science & Engineering', roleDesc: 'Professor & Course Lead' },
       { name: 'Dr. Rajesh Kumar', email: 'rajesh.kumar@demo.edu', user: 'rajesh.kumar', first: 'Rajesh', last: 'Kumar', dept: 'Computer Science', roleDesc: 'Professor & HOD' },
       { name: 'Prof. Priya Sharma', email: 'priya.sharma@demo.edu', user: 'priya.sharma', first: 'Priya', last: 'Sharma', dept: 'Electronics & Comm', roleDesc: 'Associate Professor' },
       { name: 'Dr. Anand Verma', email: 'anand.verma@demo.edu', user: 'anand.verma', first: 'Anand', last: 'Verma', dept: 'Mathematics', roleDesc: 'Professor' },
@@ -165,7 +166,66 @@ async function seed(sharedPool = pool) {
         JSON.stringify({ department: f.dept, designation: f.roleDesc }),
       ])
     }
-    console.log('✅ 5 Faculty accounts seeded.')
+    console.log('✅ Faculty accounts seeded (including faculty@eduflow.edu / Demo@2026).')
+
+    // 4b. Core Role Demo Personas (HOD, Primary Demo Student, Parent)
+    const corePersonas = [
+      {
+        role: 'hod',
+        user: 'hod',
+        email: 'hod@eduflow.edu',
+        name: 'Dr. K. S. Rao',
+        first: 'K. S.',
+        last: 'Rao',
+        meta: { department: 'Computer Science & Engineering', designation: 'Head of Department' },
+      },
+      {
+        role: 'student',
+        user: 'student',
+        email: 'student@eduflow.edu',
+        name: 'Ananya Sharma',
+        first: 'Ananya',
+        last: 'Sharma',
+        meta: { rollNumber: 'SS26', branch: 'CSE', section: 'CSE-6A', semester: '6th Semester' },
+      },
+      {
+        role: 'parent',
+        user: 'parent',
+        email: 'parent@eduflow.edu',
+        name: 'Suresh Sharma',
+        first: 'Suresh',
+        last: 'Sharma',
+        meta: { childId: 'SS26', childRoll: 'SS26', relation: 'Father' },
+      },
+    ]
+
+    for (const p of corePersonas) {
+      await client.query(adminQuery, [
+        institutionId,
+        p.role,
+        p.user,
+        p.email,
+        adminPasswordHash,
+        p.name,
+        p.first,
+        p.last,
+        JSON.stringify(p.meta),
+      ])
+    }
+    console.log('✅ Core demo personas seeded (hod@eduflow.edu, faculty@eduflow.edu, student@eduflow.edu, parent@eduflow.edu / Demo@2026).')
+
+    // Ensure Roll+DOB login table rows exist for demo students
+    for (const ds of [
+      { roll: '2024-CSE-042', name: 'Aditya Sharma', email: 'aditya.sharma@demo.edu', dob: '15082004', dept: 'Computer Science & Engineering' },
+      { roll: 'SS26', name: 'Ananya Sharma', email: 'student@eduflow.edu', dob: '15082004', dept: 'Computer Science & Engineering' },
+    ]) {
+      await client.query(
+        `INSERT INTO students (institution_id, roll_number, full_name, email, dob, department, program, must_change_password)
+         SELECT $1, $2, $3, $4, $5, $6, 'B.Tech', FALSE
+         WHERE NOT EXISTS (SELECT 1 FROM students WHERE UPPER(roll_number) = UPPER($2))`,
+        [institutionId, ds.roll, ds.name, ds.email, ds.dob, ds.dept]
+      ).catch(() => {})
+    }
 
     // 5. 50 Student Records (40 Good Standing + 10 At-Risk)
     console.log('🎓 Seeding 50 Student Records (including 10 at-risk profiles)...')

@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken'
 import { pool } from '../db/pool.js'
 import { seedDemoData } from '../../scripts/seed-demo.js'
 import { seedDeanAccount } from '../../scripts/seed-dean-account.js'
+import { adminStudents, upsertRosterStudentPhoto } from '../services/studentRosterStore.js'
 
 // In-memory progressive backoff trackers for failed login attempts
 const failedStudentAttempts = new Map()
@@ -89,7 +90,7 @@ export class AuthController {
           's9010150809@gmail.com', 'dean',
           'hod@eduflow.edu', 'hod',
           'faculty@eduflow.edu', 'faculty',
-          'student@eduflow.edu', 'student',
+          'student@eduflow.edu', 'student', 'ss26',
           'parent@eduflow.edu', 'parent'
         ].includes(lowerEmail)
 
@@ -117,8 +118,9 @@ export class AuthController {
               'hod': { id: 'hod-001', role: 'hod', name: 'Dr. K. S. Rao', email: 'hod@eduflow.edu' },
               'faculty@eduflow.edu': { id: 'faculty-001', role: 'faculty', name: 'Dr. Rajesh Kumar', email: 'faculty@eduflow.edu' },
               'faculty': { id: 'faculty-001', role: 'faculty', name: 'Dr. Rajesh Kumar', email: 'faculty@eduflow.edu' },
-              'student@eduflow.edu': { id: 'student-001', role: 'student', name: 'Aarav Sharma', email: 'student@eduflow.edu' },
-              'student': { id: 'student-001', role: 'student', name: 'Aarav Sharma', email: 'student@eduflow.edu' },
+              'student@eduflow.edu': { id: 'student-001', role: 'student', name: 'Ananya Sharma', email: 'student@eduflow.edu', rollNumber: 'SS26' },
+              'student': { id: 'student-001', role: 'student', name: 'Ananya Sharma', email: 'student@eduflow.edu', rollNumber: 'SS26' },
+              'ss26': { id: 'student-001', role: 'student', name: 'Ananya Sharma', email: 'student@eduflow.edu', rollNumber: 'SS26' },
               'parent@eduflow.edu': { id: 'parent-001', role: 'parent', name: 'Suresh Sharma', email: 'parent@eduflow.edu' },
               'parent': { id: 'parent-001', role: 'parent', name: 'Suresh Sharma', email: 'parent@eduflow.edu' },
             }
@@ -173,7 +175,27 @@ export class AuthController {
       const resolvedRollNumber =
         user.roll_number ||
         user.rollNumber ||
-        (String(user.email || '').toLowerCase() === 'student@eduflow.edu' ? '1ST21CS001' : undefined)
+        (String(user.email || '').toLowerCase() === 'student@eduflow.edu' ? '1ST21CS001' : undefined) ||
+        user.metadata?.rollNumber
+
+      const rosterStudent = adminStudents.find(
+        s =>
+          (resolvedRollNumber && String(s.roll || '').toLowerCase() === String(resolvedRollNumber).toLowerCase()) ||
+          (user.email && String(s.email || '').toLowerCase() === String(user.email).toLowerCase())
+      )
+      const resolvedPhotoUrl = user.photo_url || rosterStudent?.photoUrl || ''
+      if (user.role === 'student') {
+        upsertRosterStudentPhoto({
+          id: rosterStudent?.id,
+          rollNumber: resolvedRollNumber,
+          name: user.name || [user.first_name, user.last_name].filter(Boolean).join(' '),
+          email: user.email,
+          department: user.metadata?.branch || user.department,
+          section: user.metadata?.section || rosterStudent?.section,
+          photoUrl: resolvedPhotoUrl || undefined,
+          ...(resolvedPhotoUrl ? { dpdpConsent: true } : {}),
+        })
+      }
 
       const accessToken = jwt.sign(
         {
@@ -242,6 +264,7 @@ export class AuthController {
           name: user.name || [user.first_name, user.last_name].filter(Boolean).join(' ') || (user.email === 's9010150809@gmail.com' ? 'Dean Demo' : 'Administrator'),
           firstName: user.first_name || user.name || '',
           lastName: user.last_name || '',
+          photoUrl: resolvedPhotoUrl,
         },
         institution: instData,
       })
@@ -338,9 +361,10 @@ export class AuthController {
       // In-memory fallback dataset for offline/test environments
       if (!student) {
         const memoryStudents = [
-          { id: 101, roll_number: '2024-CSE-042', name: 'Aditya Sharma', email: 'aditya.sharma@demo.edu', dob: '15082004', department: 'Computer Science & Engineering', program: 'B.Tech', must_change_password: true },
-          { id: 102, roll_number: '2024-CSE-055', name: 'Sneha Patel', email: 'sneha.patel@demo.edu', dob: '22112004', department: 'Computer Science & Engineering', program: 'B.Tech', must_change_password: true },
-          { id: 103, roll_number: '2024-ECE-019', name: 'Rahul Verma', email: 'rahul.verma@demo.edu', dob: '05012005', department: 'Electronics & Communication', program: 'B.Tech', must_change_password: true }
+          { id: 101, roll_number: '2024-CSE-042', name: 'Aditya Sharma', email: 'aditya.sharma@demo.edu', dob: '15082004', department: 'Computer Science & Engineering', program: 'B.Tech', must_change_password: false },
+          { id: 102, roll_number: '2024-CSE-055', name: 'Sneha Patel', email: 'sneha.patel@demo.edu', dob: '22112004', department: 'Computer Science & Engineering', program: 'B.Tech', must_change_password: false },
+          { id: 103, roll_number: '2024-ECE-019', name: 'Rahul Verma', email: 'rahul.verma@demo.edu', dob: '05012005', department: 'Electronics & Communication', program: 'B.Tech', must_change_password: false },
+          { id: 'user-student-001', roll_number: 'SS26', name: 'Ananya Sharma', email: 'student@eduflow.edu', dob: '15082004', department: 'Computer Science & Engineering', program: 'B.Tech', must_change_password: false }
         ]
         const found = memoryStudents.find(s => s.roll_number.toUpperCase() === targetRoll.toUpperCase())
         if (found) {
@@ -385,6 +409,19 @@ export class AuthController {
         { expiresIn: '7d' }
       )
 
+      const rosterStudent = adminStudents.find(
+        s => String(s.roll || '').toLowerCase() === String(student.roll_number || '').toLowerCase()
+      )
+      const studentPhotoUrl = student.photo_url || rosterStudent?.photoUrl || ''
+      upsertRosterStudentPhoto({
+        id: rosterStudent?.id,
+        rollNumber: student.roll_number,
+        name: student.name || student.full_name,
+        email: student.email,
+        department: student.department,
+        photoUrl: studentPhotoUrl || undefined,
+      })
+
       return res.status(200).json({
         success: true,
         token,
@@ -392,7 +429,7 @@ export class AuthController {
         role: 'student',
         name: student.name || student.full_name,
         rollNumber: student.roll_number,
-        mustChangePassword: student.must_change_password !== undefined ? Boolean(student.must_change_password) : true,
+        mustChangePassword: student.must_change_password !== undefined ? Boolean(student.must_change_password) : false,
         user: {
           id: student.id || student.user_id || 101,
           role: 'student',
@@ -401,6 +438,7 @@ export class AuthController {
           email: student.email || `${student.roll_number.toLowerCase()}@demo.edu`,
           department: student.department || 'Engineering',
           program: student.program || 'B.Tech',
+          photoUrl: studentPhotoUrl,
           mustChangePassword: student.must_change_password !== undefined ? Boolean(student.must_change_password) : true
         },
         institution: {

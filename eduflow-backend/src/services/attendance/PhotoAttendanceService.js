@@ -3,7 +3,7 @@ import crypto from 'node:crypto'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { pool } from '../../db/pool.js'
-import { adminStudents } from '../studentRosterStore.js'
+import { adminStudents, upsertRosterStudentPhoto } from '../studentRosterStore.js'
 import { hasPrivacyConsent, studentPrivacyConsents } from '../presence.js'
 import { logger } from '../../utils/logger.js'
 
@@ -184,26 +184,75 @@ export class PhotoAttendanceService {
       }
     }
 
+    // Hydrate persisted student portraits from PostgreSQL (users / students / demo_students) when DB is active
+    try {
+      if (!Array.isArray(rosterOverrides) && pool && typeof pool.query === 'function' && (pool.getDbStatus?.()?.mode || '') !== 'memory') {
+        const dbPortraits = await pool.query(
+          `SELECT roll_number, full_name, email, phone, department, section, photo_url, dpdp_consent
+           FROM demo_students WHERE photo_url IS NOT NULL AND photo_url <> ''
+           LIMIT 500`
+        ).catch(() => ({ rows: [] }))
+        for (const r of dbPortraits.rows || []) {
+          upsertRosterStudentPhoto({
+            rollNumber: r.roll_number,
+            name: r.full_name,
+            email: r.email,
+            phone: r.phone,
+            department: r.department,
+            section: r.section,
+            photoUrl: r.photo_url,
+            dpdpConsent: r.dpdp_consent,
+          })
+        }
+        const userPortraits = await pool.query(
+          `SELECT id, name, email, phone, photo_url, metadata
+           FROM users WHERE role = 'student' AND photo_url IS NOT NULL AND photo_url <> ''
+           LIMIT 500`
+        ).catch(() => ({ rows: [] }))
+        for (const u of userPortraits.rows || []) {
+          upsertRosterStudentPhoto({
+            id: u.id,
+            rollNumber: u.metadata?.rollNumber || u.email,
+            name: u.name,
+            email: u.email,
+            phone: u.phone,
+            department: u.metadata?.branch || 'CSE',
+            photoUrl: u.photo_url,
+            dpdpConsent: true,
+          })
+        }
+      }
+    } catch {
+      // Non-blocking DB portrait hydration
+    }
+
     // Build target class roster + institution cross-section gallery with DPDP consent state
     const baseRoster = Array.isArray(rosterOverrides)
       ? rosterOverrides
       : adminStudents.filter(s => s.status !== 'Dismissed' && (!section || s.section === section || s.stream === section.split('-')[0]))
 
-    const resolveConsent = (sid, fallbackFlag) => {
+    const resolveConsent = (sid, fallbackFlag, roll = null, hasPhoto = false) => {
       const normalized = String(sid).trim()
       if (studentPrivacyConsents.has(normalized)) return hasPrivacyConsent(normalized)
-      return fallbackFlag !== undefined ? Boolean(fallbackFlag) : hasPrivacyConsent(normalized)
+      const normRoll = roll ? String(roll).trim() : ''
+      if (normRoll && studentPrivacyConsents.has(normRoll)) return hasPrivacyConsent(normRoll)
+      if (fallbackFlag !== undefined) return Boolean(fallbackFlag)
+      // Students without a portrait have not necessarily opted out; keep them in NO_ENROLLED_PHOTO rather than false DPDP opt-out
+      if (!hasPhoto) return true
+      return hasPrivacyConsent(normalized)
     }
 
     const enrichedRoster = (baseRoster.length > 0 ? baseRoster : adminStudents).map(s => {
       const sid = s.id || s.roll
+      const roll = s.roll || s.rollNumber
+      const photoUrl = s.photoUrl || ''
       return {
         id: sid,
-        roll: s.roll || s.rollNumber,
+        roll,
         name: s.name,
         section: s.section || section,
-        photoUrl: s.photoUrl || '',
-        dpdpConsent: resolveConsent(sid, s.dpdpConsent),
+        photoUrl,
+        dpdpConsent: resolveConsent(sid, s.dpdpConsent, roll, Boolean(photoUrl)),
       }
     })
 
@@ -212,13 +261,15 @@ export class PhotoAttendanceService {
       .filter(s => s.status !== 'Dismissed')
       .map(s => {
         const sid = s.id || s.roll
+        const roll = s.roll || s.rollNumber
+        const photoUrl = s.photoUrl || ''
         return {
           id: sid,
-          roll: s.roll || s.rollNumber,
+          roll,
           name: s.name,
           section: s.section || 'OTHER',
-          photoUrl: s.photoUrl || '',
-          dpdpConsent: resolveConsent(sid, s.dpdpConsent),
+          photoUrl,
+          dpdpConsent: resolveConsent(sid, s.dpdpConsent, roll, Boolean(photoUrl)),
         }
       })
 
@@ -299,6 +350,7 @@ export class PhotoAttendanceService {
       consentExcludedCount: cvResult.consentExcludedCount || 0,
       noPhotoCount: cvResult.noPhotoCount || 0,
       blurryFacesCount: cvResult.blurryFacesCount || 0,
+      diagnosticReasons: cvResult.diagnosticReasons || [],
       records,
       nonClassAlerts,
       status: nonClassAlerts.length > 0 ? 'REQUIRES_ALERT_REVIEW' : 'COMMITTED',
@@ -459,30 +511,42 @@ export class PhotoAttendanceService {
     alert.resolvedAt = resolvedAt
 
     if (cleanResolution === 'REASSIGNED_STUDENT' && assignRoll) {
-      const rec = session.records.find(
+      let rec = session.records.find(
         r => String(r.rollNumber).toLowerCase() === String(assignRoll).toLowerCase()
       )
-      if (rec) {
-        rec.auditTrail = [
-          ...(rec.auditTrail || []),
-          {
-            previousStatus: rec.status,
-            newStatus: 'PRESENT',
-            reason: `Reassigned from face alert ${alertId}: ${alert.resolutionNote || 'Verified visually'}`,
-            editedBy: alert.resolvedBy,
-            editedAt: resolvedAt,
-            hoursAfterCapture: 0,
-          },
-        ]
-        rec.status = 'PRESENT'
-        rec.source = 'FACULTY_OVERRIDE'
-        rec.overriddenBy = alert.resolvedBy
-        rec.overrideReason = 'Visual verification from photo scan'
-        rec.updatedAt = resolvedAt
-        session.matchedCount = session.records.filter(r => r.status === 'PRESENT' || r.status === 'LATE').length
-        session.absentCount = session.records.filter(r => r.status === 'ABSENT').length
-        syncStudentPeriodIndex(session)
+      if (!rec) {
+        rec = {
+          studentId: assignRoll,
+          rollNumber: assignRoll,
+          name: alert.matchedName || assignRoll,
+          section: session.section,
+          status: 'ABSENT',
+          source: 'FACULTY_OVERRIDE',
+          matchConfidence: alert.similarity || 0,
+          faceBox: alert.faceBox || null,
+          auditTrail: [],
+        }
+        session.records.push(rec)
       }
+      rec.auditTrail = [
+        ...(rec.auditTrail || []),
+        {
+          previousStatus: rec.status,
+          newStatus: 'PRESENT',
+          reason: `Reassigned from face alert ${alertId}: ${alert.resolutionNote || 'Verified visually'}`,
+          editedBy: alert.resolvedBy,
+          editedAt: resolvedAt,
+          hoursAfterCapture: 0,
+        },
+      ]
+      rec.status = 'PRESENT'
+      rec.source = 'FACULTY_OVERRIDE'
+      rec.overriddenBy = alert.resolvedBy
+      rec.overrideReason = 'Visual verification from photo scan'
+      rec.updatedAt = resolvedAt
+      session.matchedCount = session.records.filter(r => r.status === 'PRESENT' || r.status === 'LATE').length
+      session.absentCount = session.records.filter(r => r.status === 'ABSENT').length
+      syncStudentPeriodIndex(session)
     }
 
     const openAlerts = session.nonClassAlerts.filter(a => a.resolutionStatus === 'OPEN')

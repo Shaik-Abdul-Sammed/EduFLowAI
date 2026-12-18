@@ -84,7 +84,7 @@ export function createMemoryPool() {
       email: 'student@eduflow.edu',
       password_hash: bcrypt.hashSync('Demo@2026', 10),
       name: 'Ananya Sharma',
-      metadata: { rollNumber: 'SS26', branch: 'MPC' },
+      metadata: { rollNumber: 'SS26', branch: 'CSE', section: 'CSE-6A' },
       created_at: new Date().toISOString()
     },
     {

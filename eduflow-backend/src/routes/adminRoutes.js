@@ -4,7 +4,7 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import jwt from 'jsonwebtoken'
 import { authMiddleware, requireRole } from '../middleware/auth.js'
-import { adminStudents, dismissedStudents, nextStudentId } from '../services/studentRosterStore.js'
+import { adminStudents, dismissedStudents, nextStudentId, sanitizePhotoInput } from '../services/studentRosterStore.js'
 import { pool } from '../db/pool.js'
 import { logger } from '../utils/logger.js'
 import { resetDemoData } from '../../scripts/reset-demo-data.js'
@@ -72,32 +72,7 @@ export function createAdminRouter() {
   router.use(authMiddleware)
 
   // Standard student ID card / classroom roster reference portrait URL
-  function sanitizeStudentPhotoUrl(rawUrl) {
-    if (rawUrl === undefined || rawUrl === null || rawUrl === '') return { ok: true, value: '' }
-    if (typeof rawUrl !== 'string') return { ok: false, error: 'photoUrl must be a string' }
-    const trimmed = rawUrl.trim()
-    if (!trimmed) return { ok: true, value: '' }
-    const lower = trimmed.toLowerCase()
-    if (lower.includes('<svg') || lower.startsWith('javascript:') || lower.startsWith('vbscript:') || lower.startsWith('data:text')) {
-      return { ok: false, error: 'Invalid photoUrl: only PNG/JPEG/WEBP images or safe HTTPS URLs are allowed' }
-    }
-    if (lower.startsWith('data:image/')) {
-      if (trimmed.length > 700000) {
-        return { ok: false, error: 'Student photo exceeds 512 KB upload limit' }
-      }
-      if (!/^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
-        return { ok: false, error: 'Invalid data URL: only base64 PNG, JPEG, or WEBP images are allowed' }
-      }
-      return { ok: true, value: trimmed }
-    }
-    if (trimmed.length > 512 || /[\s"'<>]/.test(trimmed)) {
-      return { ok: false, error: 'Invalid photoUrl format' }
-    }
-    if (/^(https?:\/\/|\/assets\/|\/uploads\/)/i.test(trimmed)) {
-      return { ok: true, value: trimmed }
-    }
-    return { ok: false, error: 'Invalid photoUrl: only PNG/JPEG/WEBP data URLs or safe HTTP(S)/asset URLs are allowed' }
-  }
+  const sanitizeStudentPhotoUrl = sanitizePhotoInput
 
   const rosterRoles = requireRole(['admin', 'faculty', 'hod'])
 
@@ -114,29 +89,39 @@ export function createAdminRouter() {
     if (!isMemoryBackend()) {
       try {
         const dbRes = await pool.query(
+          `SELECT id, roll_number, full_name, email, phone, program, department, section,
+                  photo_url, dpdp_consent, current_semester, cgpa, attendance_percentage, created_at
+           FROM demo_students
+           ORDER BY id DESC
+           LIMIT 500`
+        ).catch(() => pool.query(
           `SELECT id, roll_number, full_name, email, phone, program, department, current_semester, cgpa, attendance_percentage, created_at
            FROM demo_students
            ORDER BY id DESC
            LIMIT 500`
-        )
+        ))
         if (dbRes?.rows?.length > 0) {
           for (const r of dbRes.rows) {
-            if (!adminStudents.some(s => String(s.roll || '').toLowerCase() === String(r.roll_number || '').toLowerCase())) {
+            const existing = adminStudents.find(s => String(s.roll || '').toLowerCase() === String(r.roll_number || '').toLowerCase())
+            if (!existing) {
               adminStudents.push({
                 id: `DB-${r.id}`,
                 dbId: r.id,
                 name: r.full_name,
                 roll: r.roll_number,
-                section: `${r.department || 'CSE'}-A`,
+                section: r.section || `${r.department || 'CSE'}-A`,
                 stream: r.department || r.program || 'CSE',
                 year: Math.max(1, Math.min(6, Math.ceil((Number(r.current_semester) || 1) / 2))),
                 cgpa: Number(r.cgpa) || 8.0,
                 phone: String(r.phone || ''),
                 email: r.email || `${String(r.roll_number).toLowerCase()}@eduflow.edu`,
-                photoUrl: '',
+                photoUrl: r.photo_url || '',
+                dpdpConsent: r.dpdp_consent !== undefined ? Boolean(r.dpdp_consent) : true,
                 status: 'Enrolled',
                 updatedAt: r.created_at,
               })
+            } else if (r.photo_url && !existing.photoUrl) {
+              existing.photoUrl = r.photo_url
             }
           }
         }
@@ -241,11 +226,22 @@ export function createAdminRouter() {
     if (!isMemoryBackend()) {
       try {
         await pool.query(
+          `INSERT INTO demo_students (roll_number, full_name, email, phone, program, department, section, photo_url, dpdp_consent, current_semester, cgpa)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+           ON CONFLICT (roll_number) DO UPDATE SET
+             full_name = EXCLUDED.full_name,
+             phone = EXCLUDED.phone,
+             section = EXCLUDED.section,
+             photo_url = COALESCE(NULLIF(EXCLUDED.photo_url, ''), demo_students.photo_url),
+             dpdp_consent = EXCLUDED.dpdp_consent,
+             cgpa = EXCLUDED.cgpa`,
+          [newStudent.roll, newStudent.name, newStudent.email, newStudent.phone, newStudent.stream, newStudent.stream, newStudent.section, newStudent.photoUrl, newStudent.dpdpConsent, newStudent.year * 2, newStudent.cgpa]
+        ).catch(() => pool.query(
           `INSERT INTO demo_students (roll_number, full_name, email, phone, program, department, current_semester, cgpa)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
            ON CONFLICT (roll_number) DO UPDATE SET full_name = EXCLUDED.full_name, phone = EXCLUDED.phone, cgpa = EXCLUDED.cgpa`,
           [newStudent.roll, newStudent.name, newStudent.email, newStudent.phone, newStudent.stream, newStudent.stream, newStudent.year * 2, newStudent.cgpa]
-        )
+        ))
       } catch (err) {
         logger.debug('POST /students PG insert skipped:', err.message)
       }
@@ -331,9 +327,12 @@ export function createAdminRouter() {
     if (!isMemoryBackend()) {
       try {
         await pool.query(
+          `UPDATE demo_students SET full_name = $1, phone = $2, email = $3, cgpa = $4, department = $5, section = $6, photo_url = $7, dpdp_consent = $8 WHERE LOWER(roll_number) = LOWER($9)`,
+          [student.name, student.phone, student.email, student.cgpa, student.stream, student.section, student.photoUrl || '', Boolean(student.dpdpConsent), student.roll]
+        ).catch(() => pool.query(
           `UPDATE demo_students SET full_name = $1, phone = $2, email = $3, cgpa = $4, department = $5 WHERE LOWER(roll_number) = LOWER($6)`,
           [student.name, student.phone, student.email, student.cgpa, student.stream, student.roll]
-        )
+        ))
       } catch {}
     }
     res.json({ success: true, student })
@@ -348,14 +347,17 @@ export function createAdminRouter() {
     if (!photoCheck.ok) return res.status(400).json({ error: photoCheck.error })
 
     student.photoUrl = photoCheck.value
+    if (photoCheck.value && student.dpdpConsent === undefined) {
+      student.dpdpConsent = true
+    }
     student.updatedAt = new Date().toISOString()
     student.updatedBy = req.user?.email || req.user?.role || 'staff'
     if (!isMemoryBackend()) {
       try {
         await pool.query(
-          `UPDATE demo_students SET full_name = $1, phone = $2, email = $3, cgpa = $4, department = $5 WHERE LOWER(roll_number) = LOWER($6)`,
-          [student.name, student.phone, student.email, student.cgpa, student.stream, student.roll]
-        )
+          `UPDATE demo_students SET photo_url = $1, dpdp_consent = $2 WHERE LOWER(roll_number) = LOWER($3)`,
+          [student.photoUrl, Boolean(student.dpdpConsent), student.roll]
+        ).catch(() => {})
       } catch {}
     }
     res.json({ success: true, student })

@@ -743,14 +743,28 @@
   border-color: var(--border-color, rgba(148, 163, 184, 0.2)) !important;
 }
 
-[data-theme='dark'] [style*="color: #475569"],
-[data-theme='dark'] [style*="color: #334155"],
-[data-theme='dark'] [style*="color: #1e293b"],
-[data-theme='dark'] [style*="color: #0f172a"],
-[data-bs-theme='dark'] [style*="color: #475569"],
-[data-bs-theme='dark'] [style*="color: #334155"],
-[data-bs-theme='dark'] [style*="color: #1e293b"],
-[data-bs-theme='dark'] [style*="color: #0f172a"] {
+[data-theme='dark'] [style*="color: #475569" i],
+[data-theme='dark'] [style*="color: #334155" i],
+[data-theme='dark'] [style*="color: #1e293b" i],
+[data-theme='dark'] [style*="color: #0f172a" i],
+[data-theme='dark'] [style*="color:#475569" i],
+[data-theme='dark'] [style*="color:#334155" i],
+[data-theme='dark'] [style*="color:#1e293b" i],
+[data-theme='dark'] [style*="color:#0f172a" i],
+[data-bs-theme='dark'] [style*="color: #475569" i],
+[data-bs-theme='dark'] [style*="color: #334155" i],
+[data-bs-theme='dark'] [style*="color: #1e293b" i],
+[data-bs-theme='dark'] [style*="color: #0f172a" i] {
+  color: var(--app-text, #e6eef8) !important;
+}
+
+[data-theme='dark'] [style*="background: #f8fafc" i],
+[data-theme='dark'] [style*="background:#f8fafc" i],
+[data-theme='dark'] [style*="background-color: #f8fafc" i],
+[data-theme='dark'] [style*="background: #f1f5f9" i],
+[data-theme='dark'] [style*="background:#f1f5f9" i],
+[data-theme='dark'] [style*="background-color: #f1f5f9" i] {
+  background: var(--surface-bg, #0f172a) !important;
   color: var(--app-text, #e6eef8) !important;
 }
 

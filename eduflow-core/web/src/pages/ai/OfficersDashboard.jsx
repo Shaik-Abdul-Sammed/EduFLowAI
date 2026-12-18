@@ -247,7 +247,7 @@ export default function OfficersDashboard() {
     : Math.round(totalHoursSaved * 600);
 
   return (
-    <div style={{
+    <div className="officers-dark-shell" style={{
       minHeight: '100vh',
       background: '#0A0E27',
       color: 'white',

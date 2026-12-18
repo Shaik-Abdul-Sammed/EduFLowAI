@@ -1,27 +1,42 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useContext } from 'react'
 import {
-  ShieldCheck, Printer, RotateCw, Wifi, QrCode, Lock,
-  Unlock, CheckCircle2, AlertTriangle, Download, Smartphone
+  ShieldCheck, Printer, RotateCw, Wifi, Lock,
+  Unlock, CheckCircle2, AlertTriangle, Smartphone
 } from 'lucide-react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import QRCodeSvg from '../../components/QRCodeSvg'
+import { AuthContext } from '../../context/AuthContext'
 import { getFullApiUrl } from '../../utils/apiConfig'
 
 export default function DigitalIdCard() {
+  const auth = useContext(AuthContext)
+  const authUser = auth?.user
   const [student, setStudent] = useState({
-    name: 'Shaik Abdul Sammed',
-    rollNumber: '2024-CSE-042',
-    department: 'Computer Science & Engineering',
-    degree: 'Bachelor of Technology (B.Tech)',
+    name: authUser?.name || 'Shaik Abdul Sammed',
+    rollNumber: authUser?.rollNumber || '2024-CSE-042',
+    department: authUser?.department || 'Computer Science & Engineering',
+    degree: authUser?.program || 'Bachelor of Technology (B.Tech)',
     validTill: '2028-06-30',
-    bloodGroup: 'B+ Positive',
-    emergencyContact: '+91 90101 50809',
+    bloodGroup: authUser?.bloodGroup || 'B+ Positive',
+    emergencyContact: authUser?.phone || '+91 90101 50809',
     institution: 'EduFlow Institute of Technology',
     busRoute: 'Bus Route 14 (Ameerpet)',
     hostelRoom: 'Block B - Room 302',
     libraryId: 'LIB-2024-8842',
-    dob: '2005-08-14'
+    dob: '2005-08-14',
+    photoUrl: authUser?.photoUrl || '',
   })
+
+  useEffect(() => {
+    if (!authUser) return
+    setStudent((prev) => ({
+      ...prev,
+      name: authUser.name || prev.name,
+      rollNumber: authUser.rollNumber || prev.rollNumber,
+      department: authUser.department || prev.department,
+      photoUrl: authUser.photoUrl || prev.photoUrl,
+    }))
+  }, [authUser])
 
   const [isFlipped, setIsFlipped] = useState(false)
   const [isFrozen, setIsFrozen] = useState(false)
@@ -130,24 +145,39 @@ export default function DigitalIdCard() {
             <div>
               <div style={{ padding: '22px 20px', display: 'flex', gap: 18, alignItems: 'center' }}>
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
-                  <div
-                    style={{
-                      width: 104,
-                      height: 120,
-                      borderRadius: 10,
-                      background: 'linear-gradient(135deg, #3B82F6 0%, #6366F1 100%)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      color: '#FFFFFF',
-                      fontWeight: 800,
-                      fontSize: 28,
-                      border: '2px solid rgba(255,255,255,0.3)',
-                      boxShadow: '0 4px 6px rgba(0,0,0,0.3)'
-                    }}
-                  >
-                    SAS
-                  </div>
+                  {student.photoUrl ? (
+                    <img
+                      src={student.photoUrl}
+                      alt={`${student.name} ID`}
+                      style={{
+                        width: 104,
+                        height: 120,
+                        borderRadius: 10,
+                        objectFit: 'cover',
+                        border: '2px solid rgba(255,255,255,0.45)',
+                        boxShadow: '0 4px 6px rgba(0,0,0,0.3)'
+                      }}
+                    />
+                  ) : (
+                    <div
+                      style={{
+                        width: 104,
+                        height: 120,
+                        borderRadius: 10,
+                        background: 'linear-gradient(135deg, #3B82F6 0%, #6366F1 100%)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        color: '#FFFFFF',
+                        fontWeight: 800,
+                        fontSize: 28,
+                        border: '2px solid rgba(255,255,255,0.3)',
+                        boxShadow: '0 4px 6px rgba(0,0,0,0.3)'
+                      }}
+                    >
+                      {(student.name || 'S').split(/\s+/).map(p => p[0]).slice(0, 3).join('').toUpperCase()}
+                    </div>
+                  )}
                   <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 4, background: isFrozen ? '#ef4444' : '#10B981', color: '#FFFFFF' }}>
                     {isFrozen ? 'FROZEN / LOCKED' : 'ACTIVE PASS'}
                   </span>

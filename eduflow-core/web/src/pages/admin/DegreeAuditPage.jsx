@@ -161,9 +161,9 @@ export default function DegreeAuditPage() {
           </div>
 
           <div style={{ overflowX: 'auto', width: '100%' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, color: 'var(--app-text, #1e293b)' }}>
               <thead>
-                <tr style={{ background: '#f1f5f9', borderBottom: '1px solid #e2e8f0', color: '#475569', textAlign: 'left' }}>
+                <tr style={{ background: 'var(--surface-bg, #f1f5f9)', borderBottom: '1px solid var(--border-color, #e2e8f0)', color: 'var(--app-text-muted, #475569)', textAlign: 'left' }}>
                   <th style={{ padding: '10px 14px', fontWeight: 600 }}>Classification</th>
                   <th style={{ padding: '10px 14px', fontWeight: 600 }}>Required Credits</th>
                   <th style={{ padding: '10px 14px', fontWeight: 600 }}>Earned Credits</th>
@@ -172,8 +172,8 @@ export default function DegreeAuditPage() {
                 </tr>
               </thead>
               <tbody>
-                <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
-                  <td style={{ padding: '10px 14px', fontWeight: 600, color: '#1e293b' }}>General Education Core (GenEd)</td>
+                <tr style={{ borderBottom: '1px solid var(--border-color, #e2e8f0)' }}>
+                  <td style={{ padding: '10px 14px', fontWeight: 600, color: 'var(--app-text, #1e293b)' }}>General Education Core (GenEd)</td>
                   <td style={{ padding: '10px 14px' }}>{auditSummary.genEd.required}</td>
                   <td style={{ padding: '10px 14px', fontWeight: 600, color: '#4f46e5' }}>{auditSummary.genEd.completed}</td>
                   <td style={{ padding: '10px 14px' }}>{Math.max(0, auditSummary.genEd.required - auditSummary.genEd.completed)}</td>
@@ -184,8 +184,8 @@ export default function DegreeAuditPage() {
                     </span>
                   </td>
                 </tr>
-                <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
-                  <td style={{ padding: '10px 14px', fontWeight: 600, color: '#1e293b' }}>Departmental Major Core</td>
+                <tr style={{ borderBottom: '1px solid var(--border-color, #e2e8f0)' }}>
+                  <td style={{ padding: '10px 14px', fontWeight: 600, color: 'var(--app-text, #1e293b)' }}>Departmental Major Core</td>
                   <td style={{ padding: '10px 14px' }}>{auditSummary.major.required}</td>
                   <td style={{ padding: '10px 14px', fontWeight: 600, color: '#059669' }}>{auditSummary.major.completed}</td>
                   <td style={{ padding: '10px 14px' }}>{Math.max(0, auditSummary.major.required - auditSummary.major.completed)}</td>
@@ -195,8 +195,8 @@ export default function DegreeAuditPage() {
                     </span>
                   </td>
                 </tr>
-                <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
-                  <td style={{ padding: '10px 14px', fontWeight: 600, color: '#1e293b' }}>Total Degree Threshold</td>
+                <tr style={{ borderBottom: '1px solid var(--border-color, #e2e8f0)' }}>
+                  <td style={{ padding: '10px 14px', fontWeight: 600, color: 'var(--app-text, #1e293b)' }}>Total Degree Threshold</td>
                   <td style={{ padding: '10px 14px' }}>{auditSummary.totalCredits.required}</td>
                   <td style={{ padding: '10px 14px', fontWeight: 600, color: '#d97706' }}>{auditSummary.totalCredits.completed}</td>
                   <td style={{ padding: '10px 14px' }}>{Math.max(0, auditSummary.totalCredits.required - auditSummary.totalCredits.completed)}</td>

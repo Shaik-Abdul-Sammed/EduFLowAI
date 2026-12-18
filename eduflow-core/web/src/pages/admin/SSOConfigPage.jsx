@@ -333,7 +333,7 @@ export default function SSOConfigPage() {
 
       {/* Main Tabs Container */}
       <div className="card border-0 shadow-sm mb-4" style={{ background: 'var(--card-bg, #0f172a)', border: '1px solid var(--border-color, rgba(255, 255, 255, 0.1))', borderRadius: '16px', overflow: 'hidden' }}>
-        <div style={{ padding: '0.75rem 1rem', borderBottom: '1px solid var(--border-color, rgba(255, 255, 255, 0.1))', background: 'rgba(0, 0, 0, 0.2)' }}>
+        <div style={{ padding: '0.75rem 1rem', borderBottom: '1px solid var(--border-color, rgba(255, 255, 255, 0.1))', background: 'var(--surface-bg, rgba(15, 23, 42, 0.04))' }}>
           <ul className="nav nav-pills gap-2">
             {[
               { id: 'saml', label: 'SAML 2.0 (Shibboleth / ADFS)', icon: KeyRound },
@@ -390,26 +390,26 @@ export default function SSOConfigPage() {
                 <div className="small fw-bold text-uppercase mb-2" style={{ color: '#60a5fa', fontSize: '0.72rem' }}>Service Provider (EduFlow) Endpoints for IdP Registration</div>
                 <div className="row g-2">
                   <div className="col-md-6">
-                    <div className="p-2 rounded" style={{ background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(255,255,255,0.06)' }}>
+                    <div className="p-2 rounded" style={{ background: 'var(--card-bg, #ffffff)', border: '1px solid var(--border-color, #e2e8f0)' }}>
                       <div className="d-flex justify-content-between align-items-center">
                         <span className="small text-muted" style={{ fontSize: '0.72rem' }}>SP Entity ID / Issuer</span>
-                        <button type="button" className="btn btn-link btn-sm p-0 text-decoration-none" style={{ color: '#38bdf8' }} onClick={() => copyToClipboard(samlConfig.entityId, 'spEntityId')}>
+                        <button type="button" className="btn btn-link btn-sm p-0 text-decoration-none" style={{ color: '#2563eb' }} onClick={() => copyToClipboard(samlConfig.entityId, 'spEntityId')}>
                           {copiedKey === 'spEntityId' ? <Check size={12} color="#10b981" /> : <Copy size={12} />}
                         </button>
                       </div>
-                      <div className="font-monospace small text-truncate" style={{ color: '#f8fafc' }}>{samlConfig.entityId}</div>
+                      <div className="font-monospace small text-truncate" style={{ color: 'var(--app-text, #1e293b)' }}>{samlConfig.entityId}</div>
                     </div>
                   </div>
 
                   <div className="col-md-6">
-                    <div className="p-2 rounded" style={{ background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(255,255,255,0.06)' }}>
+                    <div className="p-2 rounded" style={{ background: 'var(--card-bg, #ffffff)', border: '1px solid var(--border-color, #e2e8f0)' }}>
                       <div className="d-flex justify-content-between align-items-center">
                         <span className="small text-muted" style={{ fontSize: '0.72rem' }}>ACS URL (Assertion Consumer Service)</span>
-                        <button type="button" className="btn btn-link btn-sm p-0 text-decoration-none" style={{ color: '#38bdf8' }} onClick={() => copyToClipboard(samlConfig.acsUrl, 'spAcs')}>
+                        <button type="button" className="btn btn-link btn-sm p-0 text-decoration-none" style={{ color: '#2563eb' }} onClick={() => copyToClipboard(samlConfig.acsUrl, 'spAcs')}>
                           {copiedKey === 'spAcs' ? <Check size={12} color="#10b981" /> : <Copy size={12} />}
                         </button>
                       </div>
-                      <div className="font-monospace small text-truncate" style={{ color: '#f8fafc' }}>{samlConfig.acsUrl}</div>
+                      <div className="font-monospace small text-truncate" style={{ color: 'var(--app-text, #1e293b)' }}>{samlConfig.acsUrl}</div>
                     </div>
                   </div>
                 </div>

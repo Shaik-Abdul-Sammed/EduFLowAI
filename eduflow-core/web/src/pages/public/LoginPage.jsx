@@ -10,7 +10,7 @@ import { safeJson } from '../../utils/wakeUpHandler'
 export default function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { login } = useAuth()
+  const { login, setAuthSession } = useAuth()
   const [ssoProviders, setSsoProviders] = useState([])
   const [ssoLoading, setSsoLoading] = useState(false)
 
@@ -51,6 +51,8 @@ export default function LoginPage() {
   const [confirmPassword, setConfirmPassword] = useState('')
   const [resetError, setResetError] = useState('')
 
+  const [pendingStudentAuth, setPendingStudentAuth] = useState(null)
+
   async function handleStudentLogin(e) {
     e.preventDefault()
     if (!rollNumber || !dob) {
@@ -63,26 +65,46 @@ export default function LoginPage() {
       const res = await fetch(getFullApiUrl('/v1/auth/student-login'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rollNumber, dob }),
+        body: JSON.stringify({ rollNumber: rollNumber.trim(), dob: dob.trim() }),
       })
       const data = await safeJson(res)
       if (!res.ok) {
         setStudentError(data?.message || data?.error || 'Invalid Roll Number or Date of Birth.')
         return
       }
-      localStorage.setItem('token', data.token)
+      const authToken = data.accessToken || data.token
+      const studentUser = data.user || {
+        id: data.id || `student-${rollNumber.trim()}`,
+        role: 'student',
+        rollNumber: data.rollNumber || rollNumber.trim(),
+        name: data.name || rollNumber.trim(),
+      }
+      localStorage.setItem('token', authToken)
+      localStorage.setItem('accessToken', authToken)
       localStorage.setItem('role', 'student')
-      localStorage.setItem('studentName', data.name || rollNumber)
+      localStorage.setItem('studentName', studentUser.name || rollNumber)
+      if (typeof setAuthSession === 'function') {
+        setAuthSession({ token: authToken, user: studentUser })
+      }
       if (data.mustChangePassword) {
+        setPendingStudentAuth({ token: authToken, user: studentUser })
         setRequirePasswordReset(true)
         return
       }
-      navigate('/student-dashboard')
-    } catch (err) {
+      navigate('/student-dashboard', { replace: true })
+    } catch {
       setStudentError('Connection error. Please try again.')
     } finally {
       setStudentLoading(false)
     }
+  }
+
+  function handleFillDemoStudentDob(roll = 'SS26', birth = '15082004') {
+    setLoginMode('student')
+    setRequirePasswordReset(false)
+    setRollNumber(roll)
+    setDob(birth)
+    setStudentError('')
   }
 
   function handlePasswordResetSubmit(e) {
@@ -95,7 +117,10 @@ export default function LoginPage() {
       setResetError('Passwords do not match.')
       return
     }
-    navigate('/student-dashboard')
+    if (pendingStudentAuth && typeof setAuthSession === 'function') {
+      setAuthSession(pendingStudentAuth)
+    }
+    navigate('/student-dashboard', { replace: true })
   }
 
   const handleCopy = (text, field) => {
@@ -153,7 +178,11 @@ export default function LoginPage() {
           })
           const cbData = await safeJson(callbackRes)
           if (cbData.token) {
-            localStorage.setItem('accessToken', cbData.token)
+            if (typeof setAuthSession === 'function') {
+              setAuthSession({ token: cbData.token, user: cbData.user || { id: 'sso-admin', role: 'admin', name: 'Dean SSO User', email: 'dean@iitb.ac.in' } })
+            } else {
+              localStorage.setItem('accessToken', cbData.token)
+            }
             navigate('/admin-dashboard')
             return
           }
@@ -174,7 +203,11 @@ export default function LoginPage() {
         })
         const json = await safeJson(res)
         if (json.token) {
-          localStorage.setItem('accessToken', json.token)
+          if (typeof setAuthSession === 'function') {
+            setAuthSession({ token: json.token, user: json.user || { id: 'ldap-faculty', role: 'faculty', name: 'Faculty User', email: email || 'faculty@eduflow.edu' } })
+          } else {
+            localStorage.setItem('accessToken', json.token)
+          }
           navigate('/faculty-dashboard')
           return
         }
@@ -188,15 +221,20 @@ export default function LoginPage() {
 
   const handleFillAccount = (accountId) => {
     const acc = DEMO_ACCOUNTS.find(a => a.id === accountId) || DEMO_ACCOUNTS[0]
+    setLoginMode('staff')
+    setRequirePasswordReset(false)
     setEmail(acc.email)
     setPassword(acc.password)
     setInstitutionId(acc.institutionId || 'demo')
     setPhone(acc.phone || '')
     setError('')
+    setStudentError('')
   }
 
   const handleFillAdmin = () => handleFillAccount('admin')
   const handleFillDean = () => handleFillAccount('dean')
+  const handleFillFaculty = () => handleFillAccount('faculty')
+  const handleFillStudent = () => handleFillAccount('student')
 
   const handleRememberMeChange = (e) => {
     const checked = e.target.checked
@@ -515,6 +553,97 @@ export default function LoginPage() {
                 <ArrowRight size={13} />
               </button>
             </div>
+            {/* Faculty & Student Default Credentials Grid */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.625rem' }}>
+              {/* Faculty default credentials */}
+              <div style={{
+                background: 'var(--demo-inner-bg, #FFFFFF)',
+                border: '1px solid var(--demo-inner-border, #BFDBFE)',
+                borderRadius: '0.625rem',
+                padding: '0.75rem',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                gap: '0.5rem',
+              }}>
+                <div>
+                  <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--app-text, #1E293B)', marginBottom: '0.25rem' }}>
+                    For Faculty <span style={{ color: 'var(--app-text-muted, #64748B)', fontWeight: 500 }}>(Attendance)</span>
+                  </div>
+                  <div style={{ fontSize: '0.71rem', color: 'var(--app-text-muted, #475569)', fontFamily: 'monospace', lineHeight: 1.45 }}>
+                    <div style={{ whiteSpace: 'nowrap' }}><strong>faculty@eduflow.edu</strong></div>
+                    <div>Pass: <strong>Demo@2026</strong></div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleFillFaculty}
+                  style={{
+                    width: '100%',
+                    background: '#7C3AED',
+                    color: '#FFFFFF',
+                    border: 'none',
+                    borderRadius: '0.5rem',
+                    padding: '0.45rem 0.65rem',
+                    fontSize: '0.78rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '0.35rem',
+                  }}
+                >
+                  <span>Fill Faculty Credentials</span>
+                  <ArrowRight size={13} />
+                </button>
+              </div>
+
+              {/* Student default credentials */}
+              <div style={{
+                background: 'var(--demo-inner-bg, #FFFFFF)',
+                border: '1px solid var(--demo-inner-border, #BFDBFE)',
+                borderRadius: '0.625rem',
+                padding: '0.75rem',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                gap: '0.5rem',
+              }}>
+                <div>
+                  <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--app-text, #1E293B)', marginBottom: '0.25rem' }}>
+                    For Student <span style={{ color: 'var(--app-text-muted, #64748B)', fontWeight: 500 }}>(Portal &amp; ID)</span>
+                  </div>
+                  <div style={{ fontSize: '0.71rem', color: 'var(--app-text-muted, #475569)', fontFamily: 'monospace', lineHeight: 1.45 }}>
+                    <div style={{ whiteSpace: 'nowrap' }}><strong>student@eduflow.edu</strong></div>
+                    <div>Pass: <strong>Demo@2026</strong> | Roll: <strong>SS26</strong></div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleFillStudent}
+                  style={{
+                    width: '100%',
+                    background: '#059669',
+                    color: '#FFFFFF',
+                    border: 'none',
+                    borderRadius: '0.5rem',
+                    padding: '0.45rem 0.65rem',
+                    fontSize: '0.78rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '0.35rem',
+                  }}
+                >
+                  <span>Fill Student Credentials</span>
+                  <ArrowRight size={13} />
+                </button>
+              </div>
+            </div>
+
             {/* Multi-Persona Fast Switcher */}
             <div style={{ marginTop: '0.75rem', paddingTop: '0.75rem', borderTop: '1px dashed var(--demo-inner-border, #BFDBFE)' }}>
               <div style={{ fontSize: '0.775rem', fontWeight: 700, color: 'var(--demo-text, #1E3A8A)', marginBottom: '0.4rem' }}>
@@ -754,9 +883,45 @@ export default function LoginPage() {
                 data-testid="dob-input"
                 style={{ width: '100%', padding: '0.65rem 0.85rem', fontSize: '0.925rem', background: 'var(--input-bg, #FFFFFF)', color: 'var(--app-text, #1E293B)', border: '1px solid var(--border-color, #CBD5E1)', borderRadius: '0.625rem', outline: 'none', boxSizing: 'border-box', letterSpacing: '0.08em' }}
               />
-              <p style={{ fontSize: '0.75rem', color: '#475569', margin: '0.3rem 0 0' }}>
-                Demo: Roll <strong>2024-CSE-042</strong>, DOB <strong>15082004</strong>
+              <p style={{ fontSize: '0.75rem', color: 'var(--app-text-muted, #475569)', margin: '0.3rem 0 0' }}>
+                Demo: Roll <strong>SS26</strong> or <strong>2024-CSE-042</strong>, DOB <strong>15082004</strong>
               </p>
+              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.5rem' }}>
+                <button
+                  type="button"
+                  onClick={() => handleFillDemoStudentDob('SS26', '15082004')}
+                  style={{
+                    flex: 1,
+                    background: 'rgba(16, 185, 129, 0.12)',
+                    color: 'var(--app-text, #065F46)',
+                    border: '1px solid rgba(16, 185, 129, 0.4)',
+                    borderRadius: '0.5rem',
+                    padding: '0.4rem 0.6rem',
+                    fontSize: '0.76rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Fill Roll SS26 (Ananya)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleFillDemoStudentDob('2024-CSE-042', '15082004')}
+                  style={{
+                    flex: 1,
+                    background: 'rgba(37, 99, 235, 0.1)',
+                    color: 'var(--app-text, #1E3A8A)',
+                    border: '1px solid rgba(37, 99, 235, 0.35)',
+                    borderRadius: '0.5rem',
+                    padding: '0.4rem 0.6rem',
+                    fontSize: '0.76rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Fill Roll 2024-CSE-042
+                </button>
+              </div>
             </div>
             <button
               type="submit"
@@ -870,7 +1035,8 @@ export default function LoginPage() {
               <input
                 id="email"
                 name="email"
-                type="email"
+                type="text"
+                inputMode="email"
                 autoComplete="username"
                 className="form-control"
                 required

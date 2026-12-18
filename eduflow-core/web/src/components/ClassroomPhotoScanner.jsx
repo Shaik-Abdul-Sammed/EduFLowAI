@@ -95,11 +95,15 @@ export default function ClassroomPhotoScanner({
     }
   }
 
-  function handleCaptureLivePhoto() {
+  const captureFrameDataUrl = useCallback(() => {
     const video = videoRef.current
     if (!video || typeof document === 'undefined') {
       setScanError('Camera preview is not ready yet. Please wait a second and try again.')
-      return
+      return null
+    }
+    if ((video.readyState !== undefined && video.readyState < 2) || (video.srcObject && video.videoWidth === 0)) {
+      setScanError('Camera stream is still initializing (0px frame). Wait 1 second until live video appears, then capture.')
+      return null
     }
     const vw = video.videoWidth || 1280
     const vh = video.videoHeight || 720
@@ -110,13 +114,28 @@ export default function ClassroomPhotoScanner({
     const ctx = canvas.getContext('2d')
     if (!ctx) {
       setScanError('Could not initialize image capture canvas.')
-      return
+      return null
     }
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
-    const capturedDataUrl = canvas.toDataURL('image/jpeg', 0.9)
+    return canvas.toDataURL('image/jpeg', 0.9)
+  }, [])
+
+  function handleCaptureLivePhoto() {
+    const capturedDataUrl = captureFrameDataUrl()
+    if (!capturedDataUrl) return
+    setScanError('')
     setImagePreview(capturedDataUrl)
     setActiveSession(null)
     stopCameraStream()
+  }
+
+  async function handleCaptureAndMatch() {
+    const capturedDataUrl = captureFrameDataUrl()
+    if (!capturedDataUrl) return
+    setImagePreview(capturedDataUrl)
+    setActiveSession(null)
+    stopCameraStream()
+    await handleRunCvScanWithImage(capturedDataUrl)
   }
 
   const loadSessions = useCallback(async () => {
@@ -159,8 +178,8 @@ export default function ClassroomPhotoScanner({
     reader.readAsDataURL(file)
   }
 
-  async function handleRunCvScan() {
-    if (!imagePreview) {
+  async function handleRunCvScanWithImage(targetImage) {
+    if (!targetImage) {
       setScanError('Capture or choose a classroom photograph first.')
       return
     }
@@ -169,7 +188,7 @@ export default function ClassroomPhotoScanner({
     setCrudStatusMsg('')
     try {
       const res = await apiClient.post('/v1/attendance/photo-scan', {
-        classroomImage: imagePreview,
+        classroomImage: targetImage,
         courseCode,
         courseName,
         section,
@@ -190,10 +209,15 @@ export default function ClassroomPhotoScanner({
     }
   }
 
-  async function handleResolveAlert(sessionId, alertId, resolutionStatus) {
+  async function handleRunCvScan() {
+    await handleRunCvScanWithImage(imagePreview)
+  }
+
+  async function handleResolveAlert(sessionId, alertId, resolutionStatus, assignRoll = undefined) {
     try {
       const res = await apiClient.patch(`/v1/attendance/photo-session/${sessionId}/alerts/${alertId}`, {
         resolutionStatus,
+        ...(assignRoll ? { assignRoll } : {}),
         note: `Reviewed in faculty portal (${resolutionStatus})`,
       })
       if (res.data?.session) {
@@ -336,14 +360,25 @@ export default function ClassroomPhotoScanner({
                 <Video size={15} className="text-info" />
                 Live Classroom Camera Preview — Frame all seated students clearly before capturing
               </span>
-              <button
-                type="button"
-                onClick={handleCaptureLivePhoto}
-                data-testid="capture-camera-btn"
-                className="btn btn-success btn-sm d-inline-flex align-items-center gap-1"
-              >
-                <Camera size={14} /> Capture Classroom Photo
-              </button>
+              <div className="d-flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={handleCaptureAndMatch}
+                  disabled={scanning}
+                  data-testid="capture-and-match-btn"
+                  className="btn btn-primary btn-sm d-inline-flex align-items-center gap-1"
+                >
+                  <Camera size={14} /> Capture &amp; Mark Attendance
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCaptureLivePhoto}
+                  data-testid="capture-camera-btn"
+                  className="btn btn-success btn-sm d-inline-flex align-items-center gap-1"
+                >
+                  <Camera size={14} /> Capture Classroom Photo
+                </button>
+              </div>
             </div>
             <video
               ref={videoRef}
@@ -457,6 +492,26 @@ export default function ClassroomPhotoScanner({
               </div>
             </div>
 
+            {/* Recognition Diagnostics: explains clearly why a photo had 0 detections or 0 matches */}
+            {(activeSession.diagnosticReasons?.length > 0 || activeSession.detectedFacesCount === 0 || (activeSession.matchedCount === 0 && activeSession.detectedFacesCount > 0)) && (
+              <div className="alert alert-warning py-2 px-3 small mb-3" data-testid="cv-diagnostics-alert">
+                <div className="fw-bold mb-1">Face Recognition Diagnostics ({activeSession.section})</div>
+                <ul className="mb-0 ps-3">
+                  {(activeSession.diagnosticReasons || []).map((reason, idx) => (
+                    <li key={idx}>{reason}</li>
+                  ))}
+                  {(!activeSession.diagnosticReasons || activeSession.diagnosticReasons.length === 0) && activeSession.detectedFacesCount === 0 && (
+                    <li>No face was detected in this photo. Ensure clear lighting, unobstructed faces, and wait 1s after opening live camera before capturing.</li>
+                  )}
+                  {(!activeSession.diagnosticReasons || activeSession.diagnosticReasons.length === 0) && activeSession.matchedCount === 0 && activeSession.detectedFacesCount > 0 && (
+                    <li>
+                      Faces detected ({activeSession.detectedFacesCount}), but none matched {activeSession.section} portraits. Enroll student ID portraits in Student Roster / Student Profile or approve the detected alert below.
+                    </li>
+                  )}
+                </ul>
+              </div>
+            )}
+
             {/* Non-Class / Unknown Person Faculty Alerts */}
             {activeSession.nonClassAlerts?.length > 0 && (
               <div className="alert alert-danger mb-3" data-testid="cv-non-class-alerts">
@@ -492,7 +547,16 @@ export default function ClassroomPhotoScanner({
                         </div>
                       </div>
                       {alert.resolutionStatus === 'OPEN' && (
-                        <div className="btn-group btn-group-sm">
+                        <div className="btn-group btn-group-sm flex-wrap">
+                          {alert.matchedRoll && (
+                            <button
+                              type="button"
+                              className="btn btn-success"
+                              onClick={() => handleResolveAlert(activeSession.sessionId, alert.id, 'REASSIGNED_STUDENT', alert.matchedRoll)}
+                            >
+                              Mark {alert.matchedRoll} Present
+                            </button>
+                          )}
                           <button
                             type="button"
                             className="btn btn-outline-secondary"
