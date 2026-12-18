@@ -2,9 +2,21 @@ import { describe, it, expect, beforeEach, afterEach, jest } from '@jest/globals
 import fs from 'fs'
 import path from 'path'
 import React from 'react'
-import { render } from '@testing-library/react'
+import { render, act } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { AuthContext } from '../context/AuthContext'
+
+jest.mock('../services/apiClient', () => ({
+  __esModule: true,
+  default: {
+    get: jest.fn(() => Promise.resolve({ data: { success: true, settings: {}, students: [], records: [], tickets: [], transactions: [] } })),
+    post: jest.fn(() => Promise.resolve({ data: { success: true } })),
+    put: jest.fn(() => Promise.resolve({ data: { success: true } })),
+    patch: jest.fn(() => Promise.resolve({ data: { success: true } })),
+    delete: jest.fn(() => Promise.resolve({ data: { success: true } })),
+    interceptors: { request: { use: jest.fn() }, response: { use: jest.fn() } }
+  }
+}))
 
 // Admin
 import AcademicCalendarPage from '../pages/admin/AcademicCalendarPage'
@@ -220,7 +232,7 @@ describe('Critical Route Render Smoke Tests (32 Critical Routes)', () => {
   })
 
   criticalRoutes.forEach(({ name, role, Component }) => {
-    it(`renders ${name} without throwing and without crash boundary`, () => {
+    it(`renders ${name} without throwing and without crash boundary`, async () => {
       const authVal = {
         user: { id: 1, role, name: 'Test User', institutionId: 1, email: 'test@demo.edu' },
         token: 'mock-token',
@@ -228,7 +240,7 @@ describe('Critical Route Render Smoke Tests (32 Critical Routes)', () => {
       }
 
       let renderResult
-      expect(() => {
+      await act(async () => {
         renderResult = render(
           <AuthContext.Provider value={authVal}>
             <MemoryRouter>
@@ -236,7 +248,8 @@ describe('Critical Route Render Smoke Tests (32 Critical Routes)', () => {
             </MemoryRouter>
           </AuthContext.Provider>
         )
-      }).not.toThrow()
+        await Promise.resolve()
+      })
 
       const html = renderResult.container.innerHTML
       // Must not render unhandled crash boundary text
@@ -245,6 +258,7 @@ describe('Critical Route Render Smoke Tests (32 Critical Routes)', () => {
       // Must not be a blank screen
       expect(html.length).toBeGreaterThan(50)
       expect(renderResult.container.textContent.trim().length).toBeGreaterThan(0)
+      renderResult.unmount()
     })
   })
 })
