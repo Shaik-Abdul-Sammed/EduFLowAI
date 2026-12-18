@@ -5,6 +5,7 @@ import { CalendarController } from '../controllers/CalendarController.js'
 const router = express.Router()
 
 // Public or authenticated calendar lookups
+router.get('/', CalendarController.listAllEvents)
 router.get('/holidays/:year', CalendarController.getHolidays)
 router.get('/:institutionId/:academicYear', CalendarController.getCalendar)
 router.get('/:institutionId/:academicYear/events', CalendarController.getEvents)

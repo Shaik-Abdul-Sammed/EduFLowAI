@@ -68,25 +68,29 @@ export default function DashboardHome({ role, routes = [] }) {
   const config = roleConfig[role] || roleConfig.student
 
   const [adminMetrics, setAdminMetrics] = useState({
-    totalStudents: 500,
-    totalFaculty: 85,
-    totalCourses: 12,
-    pendingApprovals: 1,
-    unreadLeads: 3,
-    unpaidInvoices: 2,
-    unpaidInvoicesAmount: 49000,
-    predictedNaacGrade: 'A+',
-    predictedNaacCgpa: 3.42,
+    institutionName: 'EduFlow Campus',
+    totalStudents: 0,
+    totalFaculty: 0,
+    totalCourses: 0,
+    pendingApprovals: 0,
+    unreadLeads: 0,
+    unpaidInvoices: 0,
+    unpaidInvoicesAmount: 0,
+    collectionEfficiencyPct: 100,
+    predictedNaacGrade: 'A',
+    predictedNaacCgpa: 3.25,
     predictedNirfRank: 142,
     nirfRankBand: '101-150',
     nirfPeers: [
-      { rank: 138, name: 'BMSCE' },
-      { rank: 142, name: 'SSIT (You)' },
-      { rank: 148, name: 'JSSATE' },
+      { rank: 138, name: 'Regional Peer A' },
+      { rank: 142, name: 'EduFlow Campus (You)' },
+      { rank: 148, name: 'Regional Peer B' },
     ],
-    atRiskStudentsCount: 7,
-    todayAttendancePercentage: 81.2,
+    atRiskStudentsCount: 0,
+    todayAttendancePercentage: 0,
   })
+  const [liveWidgets, setLiveWidgets] = useState(null)
+  const [liveStats, setLiveStats] = useState(null)
 
   const chartData = [
     { month: 'Jul', attendance: 88, grades: 82, classAvg: 78 },
@@ -94,18 +98,17 @@ export default function DashboardHome({ role, routes = [] }) {
     { month: 'Sep', attendance: 86, grades: 81, classAvg: 79 },
     { month: 'Oct', attendance: 89, grades: 88, classAvg: 81 },
     { month: 'Nov', attendance: 93, grades: 89, classAvg: 83 },
-    { month: 'Dec', attendance: 90, grades: 87, classAvg: 82 },
+    { month: 'Dec', attendance: Number(adminMetrics.todayAttendancePercentage || liveStats?.[0]?.numericValue || 90), grades: 87, classAvg: 82 },
   ]
 
   useEffect(() => {
     let isMounted = true
-    if (!localStorage.getItem('accessToken')) return;
+    const token = localStorage.getItem('accessToken') || localStorage.getItem('token')
+    if (!token) return;
 
-    if (role === 'admin') {
-      const fetchMetrics = async () => {
-        try {
-          const token = localStorage.getItem('accessToken') || localStorage.getItem('token')
-          if (!token) return;
+    const loadRoleDashboard = async () => {
+      try {
+        if (role === 'admin') {
           const res = await fetch(`${getApiBaseURL()}/v1/admin/dashboard-metrics`, {
             headers: { Authorization: `Bearer ${token}` },
           })
@@ -120,16 +123,75 @@ export default function DashboardHome({ role, routes = [] }) {
             const data = await safeJson(res)
             if (isMounted) setAdminMetrics((prev) => ({ ...prev, ...data }))
           }
-        } catch {
-          // Graceful fallback to initial realistic metrics
+        } else if (role === 'student') {
+          const sid = user?.rollNumber || user?.rollNo || user?.id || '1'
+          const [attRes, marksRes] = await Promise.all([
+            fetch(`${getApiBaseURL()}/v1/attendance/student/${encodeURIComponent(sid)}`, { headers: { Authorization: `Bearer ${token}` } }).catch(() => null),
+            fetch(`${getApiBaseURL()}/v1/academics/marks`, { headers: { Authorization: `Bearer ${token}` } }).catch(() => null),
+          ])
+          const attData = attRes?.ok ? await safeJson(attRes) : null
+          const marksData = marksRes?.ok ? await safeJson(marksRes) : null
+          if (isMounted && (attData || marksData)) {
+            const pct = attData?.attendancePercentage ?? '—'
+            const subs = Array.isArray(marksData?.subjects) ? marksData.subjects.length : 0
+            setLiveStats([
+              { label: 'Attendance %', value: typeof pct === 'number' ? `${pct}%` : String(pct), numericValue: typeof pct === 'number' ? pct : 0 },
+              { label: 'Present Classes', value: String(attData?.presentClasses ?? 0) },
+              { label: 'Total Sessions', value: String(attData?.totalClasses ?? 0) },
+              { label: 'Active Subjects', value: String(subs) },
+            ])
+            const recentRecs = (attData?.periodRecords || attData?.records || []).slice(0, 3).map(r => `${r.course_code || 'Class'} (${r.date || 'Today'}) — ${r.status || 'PRESENT'}`)
+            setLiveWidgets([
+              { title: 'Recent Class Attendance', data: recentRecs.length ? recentRecs : ['No class attendance records yet'] },
+              { title: 'Academic Actions', data: ['Check Subject Attendance & Photo Records', 'Review Grades & Assessments'] },
+            ])
+          }
+        } else if (role === 'faculty' || role === 'hod' || role === 'staff') {
+          const [statsRes, riskRes] = await Promise.all([
+            fetch(`${getApiBaseURL()}/v1/attendance/stats`, { headers: { Authorization: `Bearer ${token}` } }).catch(() => null),
+            fetch(`${getApiBaseURL()}/v1/attendance/at-risk`, { headers: { Authorization: `Bearer ${token}` } }).catch(() => null),
+          ])
+          const statsData = statsRes?.ok ? await safeJson(statsRes) : null
+          const riskData = riskRes?.ok ? await safeJson(riskRes) : null
+          if (isMounted && statsData) {
+            setLiveStats([
+              { label: 'Overall Attendance', value: `${statsData.overallAttendance ?? 0}%`, numericValue: Number(statsData.overallAttendance || 0) },
+              { label: 'Students Tracked', value: String(statsData.totalTracked ?? 0) },
+              { label: 'At-Risk (<75%)', value: String(statsData.atRiskCount ?? 0) },
+              { label: 'Connected Sources', value: String(statsData.sourcesConnected ?? 0) },
+            ])
+            const flagged = (riskData?.students || []).slice(0, 3).map(s => `${s.name} (${s.rollNumber || s.roll_no}) — ${s.percentage ?? s.attendance_percentage}%`)
+            setLiveWidgets([
+              { title: 'At-Risk Students (<75%)', data: flagged.length ? flagged : ['All tracked students meet 75% attendance threshold'] },
+              { title: 'Faculty Workflows', data: ['Capture Whole-Class Photo Attendance', 'Review Escalations & SpeedGrader Submissions'] },
+            ])
+          }
+        } else if (role === 'parent') {
+          const ovRes = await fetch(`${getApiBaseURL()}/v1/campus/parent/overview`, { headers: { Authorization: `Bearer ${token}` } }).catch(() => null)
+          const ovData = ovRes?.ok ? await safeJson(ovRes) : null
+          if (isMounted && ovData?.overview) {
+            const ov = ovData.overview
+            setLiveStats([
+              { label: 'Ward Attendance', value: `${ov.attendancePct ?? '—'}%`, numericValue: Number(ov.attendancePct || 0) },
+              { label: 'Pending Fee', value: `₹${Number(ov.pendingFee || 0).toLocaleString('en-IN')}` },
+              { label: 'Active Alerts', value: String((ov.alerts || []).length) },
+              { label: 'CGPA', value: String(ov.cgpa ?? '—') },
+            ])
+            setLiveWidgets([
+              { title: 'Ward Notices & Alerts', data: (ov.alerts || []).length ? ov.alerts : ['No pending guardian alerts'] },
+              { title: 'Guardian Actions', data: ['View Subject Attendance Breakdown', 'Review Fee Clearance & PTM Slots'] },
+            ])
+          }
         }
+      } catch {
+        // Graceful fallback when API unreachable
       }
-      fetchMetrics()
     }
+    loadRoleDashboard()
     return () => {
       isMounted = false
     }
-  }, [role, navigate])
+  }, [role, navigate, user])
 
   return (
     <div style={{ animation: 'fadeInUp 0.45s ease' }}>
@@ -354,7 +416,7 @@ export default function DashboardHome({ role, routes = [] }) {
                   <span className="badge bg-primary-subtle text-primary small">Finance Overview</span>
                 </div>
                 <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#7C3AED', lineHeight: 1.1 }}>
-                  98.8%
+                  {adminMetrics.collectionEfficiencyPct ?? 100}%
                 </div>
                 <div style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--app-text-muted)', textTransform: 'uppercase', marginTop: '0.3rem', letterSpacing: '0.04em' }}>
                   Collection Efficiency (View)
@@ -378,9 +440,9 @@ export default function DashboardHome({ role, routes = [] }) {
               <div className="d-flex gap-2">
                 <button
                   className="btn btn-outline-primary btn-sm"
-                  onClick={() => navigate('/finance-dashboard#scholarships')}
+                  onClick={() => navigate('/finance-dashboard/scholarships')}
                 >
-                  Review Pending Waivers (1)
+                  Review Pending Waivers ({adminMetrics.pendingApprovals || 0})
                 </button>
                 <button
                   className="btn btn-outline-secondary btn-sm"
@@ -471,7 +533,7 @@ export default function DashboardHome({ role, routes = [] }) {
       ) : (
         /* Non-admin Stats Row */
         <div className="row g-3 mb-4">
-          {instituteStats.map((stat) => (
+          {(liveStats || instituteStats).map((stat) => (
             <div key={stat.label} className="col-6 col-md-3">
               <div className="card border-0 shadow-sm h-100" style={{ borderRadius: '1rem', padding: '1.25rem', textAlign: 'center' }}>
                 <div style={{ fontSize: '1.75rem', fontWeight: 800, color: config.accentColor, lineHeight: 1.1 }}>{stat.value}</div>
@@ -531,7 +593,7 @@ export default function DashboardHome({ role, routes = [] }) {
         
         <div className="col-12 col-lg-4">
           <div style={{ display: 'grid', gap: '1rem', height: '100%' }}>
-            {config.widgets.map((widget, i) => (
+            {(liveWidgets || config.widgets).map((widget, i) => (
               <div key={widget.title || `widget-${i}`} className="card border-0 shadow-sm" style={{ borderRadius: '1.25rem', flex: 1 }}>
                 <div className="card-body p-4">
                   <h3 style={{ fontSize: '0.95rem', fontWeight: 700, marginBottom: '1rem', color: config.accentColor }}>{widget.title}</h3>

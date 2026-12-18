@@ -51,7 +51,7 @@ export default function BuildManager() {
           hasApk: true,
           hasAab: true
         }))
-        setBuilds([...mapped, ...DEFAULT_BUILDS])
+        setBuilds(mapped)
       }
     } catch (err) {
       setError(err.message || 'Error communicating with build runners')

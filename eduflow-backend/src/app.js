@@ -57,6 +57,7 @@ import { ProctoringController } from './controllers/ProctoringController.js'
 import { ProcurementController } from './controllers/ProcurementController.js'
 import { BulkImportController } from './controllers/BulkImportController.js'
 import { CertificateController } from './controllers/CertificateController.js'
+import { ParentEngagementService } from './services/parent/ParentEngagementService.js'
 import { auditLogger } from './middleware/auditLogger.js'
 import { cacheService } from './services/CacheService.js'
 import { authMiddleware } from './middleware/auth.js'
@@ -247,8 +248,14 @@ export function createApp({ db } = {}) {
   // API v1 routes
   app.use(['/api/v1/search', '/api/search', '/v1/search', '/search'], createSearchRouter(db))
   app.use(['/api/v1/auth', '/api/auth', '/v1/auth', '/auth'], createAuthRouter())
-  app.get(['/api/v1/default-institution', '/api/default-institution', '/v1/default-institution', '/default-institution'], (req, res) => {
-    res.json({ id: 1, name: 'EduFlow Campus' })
+  app.get(['/api/v1/default-institution', '/api/default-institution', '/v1/default-institution', '/default-institution'], async (_req, res) => {
+    try {
+      const dbRes = await (db || pool).query('SELECT id, name FROM institutions ORDER BY created_at ASC LIMIT 1')
+      if (dbRes?.rows?.length > 0) {
+        return res.json({ id: dbRes.rows[0].id, name: dbRes.rows[0].name })
+      }
+    } catch {}
+    return res.json({ id: 1, name: 'EduFlow Campus' })
   })
   app.use(['/api/v1/backup', '/api/backup', '/v1/backup', '/backup'], backupRouter)
   app.use(['/api/v1/translate', '/api/translate', '/v1/translate', '/translate'], createTranslateRouter())
@@ -304,7 +311,18 @@ export function createApp({ db } = {}) {
   app.use(['/api/v1/campus', '/v1/campus', '/api/campus', '/campus'], createCampusRouter())
   app.use(['/api/v1/network', '/v1/network', '/api/network', '/network'], createNetworkRouter())
   app.use(['/api/v1/advanced-tech', '/v1/advanced-tech', '/api/advanced-tech', '/advanced-tech', '/api/v1', '/v1', '/api'], createAdvancedTechRouter())
-  app.use(['/api/v1/institution-operations', '/v1/institution-operations', '/institution-operations', '/api/v1/institutional-needs', '/v1/institutional-needs', '/api/institutional-needs', '/institutional-needs'], createInstitutionalNeedsRouter())
+  app.use(['/api/v1/institution-operations', '/v1/institution-operations', '/institution-operations', '/api/v1/institutional-needs', '/v1/institutional-needs', '/api/institutional-needs', '/institutional-needs', '/api/v1', '/v1', '/api'], createInstitutionalNeedsRouter())
+  app.post(['/api/v1/parents/dispatch-alert', '/v1/parents/dispatch-alert', '/api/parents/dispatch-alert', '/parents/dispatch-alert'], async (req, res) => {
+    try {
+      const result = await ParentEngagementService.dispatchAlert({
+        ...(req.body || {}),
+        institutionId: req.user?.institutionId || 1,
+      })
+      res.status(200).json(result)
+    } catch (err) {
+      res.status(500).json({ error: err.message || 'Failed to dispatch parent alert' })
+    }
+  })
   app.use(['/api/v1/campus-operations', '/v1/campus-operations', '/api/campus-operations', '/campus-operations', '/api/v1', '/v1', '/api'], createCampusOperationsRouter())
   app.use(['/api/v1/lti', '/api/lti', '/v1/lti', '/lti'], createLTIRouter())
   app.get('/.well-known/jwks.json', LTIController.getJWKS)
@@ -320,20 +338,42 @@ export function createApp({ db } = {}) {
   app.post(['/api/v1/procurement/analyze-quote', '/api/procurement/analyze-quote', '/v1/procurement/analyze-quote', '/procurement/analyze-quote'], ProcurementController.analyzeQuote)
   app.get(['/api/v1/procurement/history', '/api/procurement/history', '/v1/procurement/history', '/procurement/history'], ProcurementController.getHistory)
 
-  // SpeedGrader Rubric Submission Endpoint
-  app.post(['/api/v1/grades/submit', '/v1/grades/submit', '/api/grades/submit', '/grades/submit'], (req, res) => {
+  // SpeedGrader Rubric Submission Endpoint (persisted to PostgreSQL or shared fallback)
+  const memoryGradeSubmissions = []
+  app.post(['/api/v1/grades/submit', '/v1/grades/submit', '/api/grades/submit', '/grades/submit'], async (req, res) => {
     const { rollNumber, assignmentId, grades, totalScore, feedback } = req.body || {}
+    if (!rollNumber || totalScore === undefined || totalScore === null) {
+      return res.status(400).json({ error: 'rollNumber and totalScore are required' })
+    }
+    const recorded = {
+      rollNumber: String(rollNumber).trim(),
+      assignmentId: assignmentId || 1,
+      totalScore: Number(totalScore),
+      grades: grades || {},
+      feedback: String(feedback || ''),
+      submittedBy: req.user?.email || req.user?.id || 'faculty',
+      submittedAt: new Date().toISOString()
+    }
+    let persisted = false
+    try {
+      const rawInst = String(req.user?.institutionId || '')
+      const uuidInst = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawInst)
+        ? rawInst
+        : '00000000-0000-4000-8000-000000000001'
+      await (db || pool).query(
+        `INSERT INTO audit_logs (institution_id, action, metadata, created_at)
+         VALUES ($1, 'SPEEDGRADER_SUBMISSION', $2, NOW())`,
+        [uuidInst, JSON.stringify(recorded)]
+      )
+      persisted = true
+    } catch {
+      memoryGradeSubmissions.push(recorded)
+    }
     res.status(200).json({
       success: true,
+      persisted,
       message: 'Grade and rubric evaluation saved successfully',
-      recorded: {
-        rollNumber: rollNumber || '2024-CSE-042',
-        assignmentId: assignmentId || 1,
-        totalScore: totalScore || 12,
-        grades: grades || {},
-        feedback: feedback || '',
-        submittedAt: new Date().toISOString()
-      }
+      recorded
     })
   })
   

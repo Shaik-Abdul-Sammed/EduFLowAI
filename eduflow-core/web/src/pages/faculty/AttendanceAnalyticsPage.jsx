@@ -18,10 +18,22 @@ export default function AttendanceAnalyticsPage() {
     setLoading(true)
     setError(null)
     try {
-      const res = await wakeUpFetch('/api/attendance/audit')
+      const token = (typeof localStorage !== 'undefined' && (localStorage.getItem('accessToken') || localStorage.getItem('token'))) || ''
+      const res = await wakeUpFetch('/api/attendance/audit', {
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      })
       if (!res.ok) throw new Error(`HTTP ${res.status}: Failed to synchronize attendance threshold telemetry`)
       const data = await res.json()
-      if (Array.isArray(data) && data.length > 0) {
+      if (Array.isArray(data?.students) && data.students.length > 0) {
+        setAtRiskStudents(data.students.map(s => ({
+          roll: s.rollNumber || s.roll_no || String(s.id),
+          name: s.name || 'Student',
+          attendance: `${Number(s.attendance_percentage ?? s.percentage ?? 0).toFixed(1)}%`,
+          classesMissed: Number(s.absent_days ?? s.totalAbsent ?? 0),
+          risk: (Number(s.percentage ?? 75) < 65 ? 'Critical (< 65%)' : 'Warning (< 75%)'),
+          notified: Boolean(s.notified),
+        })))
+      } else if (Array.isArray(data) && data.length > 0) {
         setAtRiskStudents(prev => [
           ...prev,
           { roll: 'CS22B1012', name: 'Alok Nath', attendance: '64.0%', classesMissed: 13, risk: 'Critical (< 65%)', notified: false }

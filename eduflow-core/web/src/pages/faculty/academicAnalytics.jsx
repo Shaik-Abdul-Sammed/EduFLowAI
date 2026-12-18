@@ -45,7 +45,7 @@ export default function Page() {
   const fetchAttendanceRecords = async () => {
     setLoading(true)
     try {
-      const token = localStorage.getItem('token') || ''
+      const token = localStorage.getItem('accessToken') || localStorage.getItem('token') || ''
       const res = await fetch(getFullApiUrl('/api/v1/attendance/records?limit=50'), {
         headers: token ? { Authorization: `Bearer ${token}` } : {}
       })
@@ -53,13 +53,23 @@ export default function Page() {
         const data = await res.json()
         const records = Array.isArray(data) ? data : data.records || []
         if (records.length > 0) {
-          // Calculate section specific presence
-          const presentCount = records.filter(r => r.status === 'present').length
+          // Aggregate live attendance per student roll number where available, or compute overall ratio
+          const byRoll = new Map()
+          for (const r of records) {
+            const key = String(r.roll_number || r.student_name || '').toLowerCase()
+            if (!key) continue
+            const cur = byRoll.get(key) || { total: 0, present: 0 }
+            cur.total += 1
+            if (['present', 'late'].includes(String(r.status).toLowerCase())) cur.present += 1
+            byRoll.set(key, cur)
+          }
+          const presentCount = records.filter(r => ['present', 'late'].includes(String(r.status).toLowerCase())).length
           const computedPct = Math.min(100, Math.round((presentCount / Math.max(records.length, 1)) * 100))
-          setMetrics(prev => prev.map(m => ({
-            ...m,
-            attendance: Math.max(65, Math.min(99, computedPct + (m.id % 15 - 7)))
-          })))
+          setMetrics(prev => prev.map(m => {
+            const stats = byRoll.get(String(m.roll || '').toLowerCase()) || byRoll.get(String(m.name || '').toLowerCase())
+            const pct = stats ? Math.round((stats.present / stats.total) * 100) : computedPct
+            return { ...m, attendance: pct, risk: pct < 75 }
+          }))
         }
       }
     } catch (err) {

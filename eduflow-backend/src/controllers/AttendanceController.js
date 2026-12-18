@@ -210,16 +210,146 @@ export class AttendanceController {
 
   static async getStats(req, res) {
     try {
+      const instId = req.user?.institutionId || 1
+      let overallAttendance = null
+      let totalTracked = 0
+      let atRiskCount = 0
+      let sourcesConnected = 0
+
+      try {
+        const { pool } = await import('../db/pool.js')
+        const dsStats = await pool.query(
+          `SELECT
+             COUNT(*)::int AS total,
+             COALESCE(ROUND(AVG(attendance_percentage)::numeric, 1), 0) AS avg_pct,
+             COUNT(*) FILTER (WHERE attendance_percentage < 75)::int AS risk_count
+           FROM demo_students`
+        )
+        const total = Number(dsStats.rows[0]?.total || 0)
+        if (total > 0) {
+          totalTracked = total
+          overallAttendance = Number(dsStats.rows[0]?.avg_pct || 0)
+          atRiskCount = Number(dsStats.rows[0]?.risk_count || 0)
+        } else {
+          const saStats = await pool.query(
+            `SELECT
+               COUNT(*)::int AS total,
+               COALESCE(ROUND(AVG(CASE WHEN total_classes > 0 THEN (attended_classes::numeric / total_classes) * 100 ELSE 0 END), 1), 0) AS avg_pct,
+               COUNT(*) FILTER (WHERE total_classes > 0 AND (attended_classes::float / total_classes) * 100 < 75)::int AS risk_count
+             FROM student_attendance`
+          )
+          totalTracked = Number(saStats.rows[0]?.total || 0)
+          overallAttendance = Number(saStats.rows[0]?.avg_pct || 0)
+          atRiskCount = Number(saStats.rows[0]?.risk_count || 0)
+        }
+        const srcStats = await pool.query(`SELECT COUNT(*)::int AS n FROM attendance_sources WHERE status = 'ACTIVE'`).catch(() => ({ rows: [{ n: 0 }] }))
+        sourcesConnected = Number(srcStats.rows[0]?.n || 0)
+      } catch (err) {
+        logger.debug(`getStats DB fallback: ${err.message}`)
+      }
+
+      if (totalTracked === 0) {
+        const photoSessions = PhotoAttendanceService.listPhotoSessions({ institutionId: instId })
+        const allPhotoRecs = photoSessions.flatMap(s => s.records || [])
+        totalTracked = Math.max(adminStudents.length, allPhotoRecs.length)
+        if (allPhotoRecs.length > 0) {
+          const present = allPhotoRecs.filter(r => ['PRESENT', 'LATE'].includes(String(r.status).toUpperCase())).length
+          overallAttendance = Number(((present / allPhotoRecs.length) * 100).toFixed(1))
+        } else {
+          overallAttendance = 0
+        }
+        const risk = await AttendanceAnalysis.flagAtRiskStudents(75.0, instId)
+        atRiskCount = risk.flaggedCount || 0
+      }
+
       return res.status(200).json({
         success: true,
-        overallAttendance: 86.4,
-        totalTracked: 1840,
-        atRiskCount: 42,
-        sourcesConnected: 4,
+        overallAttendance: overallAttendance ?? 0,
+        totalTracked,
+        atRiskCount,
+        sourcesConnected,
         lastSyncedAt: new Date().toISOString(),
       })
     } catch (err) {
       return res.status(500).json({ error: 'Failed to fetch attendance stats' })
+    }
+  }
+
+  static async getRecords(req, res) {
+    try {
+      const instId = req.user?.institutionId || 1
+      const limit = Math.min(Math.max(1, parseInt(req.query.limit, 10) || 100), 500)
+      const records = []
+
+      try {
+        const { pool } = await import('../db/pool.js')
+        const dbRes = await pool.query(
+          `SELECT ar.id, ar.student_id, ar.student_external_id AS roll_number,
+                  COALESCE(ds.full_name, u.name, ar.student_external_id) AS student_name,
+                  LOWER(ar.status) AS status, ar.date, ar.course_code, 'DB_LEDGER' AS source
+           FROM attendance_records ar
+           LEFT JOIN demo_students ds ON LOWER(ds.roll_number) = LOWER(ar.student_external_id)
+           LEFT JOIN users u ON CAST(u.id AS TEXT) = CAST(ar.student_id AS TEXT)
+           ORDER BY ar.date DESC, ar.id DESC
+           LIMIT $1`,
+          [limit]
+        )
+        records.push(...(dbRes.rows || []))
+      } catch (err) {
+        logger.debug(`getRecords DB query skipped: ${err.message}`)
+      }
+
+      const photoSessions = PhotoAttendanceService.listPhotoSessions({ institutionId: instId })
+      for (const sess of photoSessions) {
+        for (const r of sess.records || []) {
+          records.push({
+            id: `${sess.sessionId}:${r.rollNumber}`,
+            student_id: r.studentId,
+            roll_number: r.rollNumber,
+            student_name: r.studentName,
+            status: String(r.status || 'PRESENT').toLowerCase(),
+            date: sess.sessionDate,
+            course_code: sess.courseCode,
+            period_label: sess.periodLabel,
+            source: r.source || 'CV_CLASSROOM_SCAN',
+          })
+        }
+      }
+
+      return res.status(200).json({
+        success: true,
+        count: records.length,
+        records: records.slice(0, limit),
+      })
+    } catch (err) {
+      return res.status(500).json({ error: 'Failed to fetch attendance records' })
+    }
+  }
+
+  static async getAudit(req, res) {
+    try {
+      const instId = req.user?.institutionId || 1
+      const threshold = Number(req.query.threshold) || 75.0
+      const riskReport = await AttendanceAnalysis.flagAtRiskStudents(threshold, instId)
+      const sessions = PhotoAttendanceService.listPhotoSessions({ institutionId: instId })
+      return res.status(200).json({
+        success: true,
+        threshold,
+        students: riskReport.students || [],
+        flaggedCount: riskReport.flaggedCount || 0,
+        sessions: sessions.map(s => ({
+          id: s.sessionId,
+          courseCode: s.courseCode,
+          section: s.section,
+          date: s.sessionDate,
+          detectedFacesCount: s.detectedFacesCount,
+          matchedCount: s.matchedCount,
+          unknownPersonCount: s.unknownPersonCount,
+        })),
+        auditedAt: new Date().toISOString(),
+      })
+    } catch (err) {
+      return res.status(500).json({ error: 'Failed to fetch attendance audit telemetry' })
     }
   }
 
@@ -334,14 +464,40 @@ export class AttendanceController {
 
       try {
         const { pool } = await import('../db/pool.js')
+        const lookupKeys = [
+          String(studentId),
+          req.user?.rollNo,
+          req.user?.rollNumber,
+          matchedRoster?.roll,
+          matchedRoster?.id,
+        ].filter(Boolean).map(v => String(v))
+
         const result = await pool.query(
-          `SELECT date, status, course_code FROM attendance_records WHERE student_id = $1 AND institution_id = $2 ORDER BY date DESC LIMIT 100`,
-          [studentId, instId]
+          `SELECT date, status, course_code FROM attendance_records
+           WHERE CAST(student_id AS TEXT) = ANY($1::text[])
+              OR LOWER(student_external_id) = LOWER($2)
+           ORDER BY date DESC LIMIT 100`,
+          [lookupKeys, String(studentId)]
         )
-        if (result.rows && result.rows.length > 0) {
-          const combined = [...periodRecords, ...result.rows]
-          const total = combined.length
-          const present = combined.filter(r => r.status === 'PRESENT' || r.status === 'LATE').length
+        const saResult = await pool.query(
+          `SELECT sa.course_id AS course_code, sa.total_classes, sa.attended_classes, sa.last_updated AS date
+           FROM student_attendance sa
+           JOIN users u ON u.id = sa.student_id
+           WHERE CAST(u.id AS TEXT) = $1 OR LOWER(COALESCE(u.metadata->>'rollNumber', '')) = LOWER($1)`,
+          [String(studentId)]
+        ).catch(() => ({ rows: [] }))
+
+        if ((result.rows && result.rows.length > 0) || periodRecords.length > 0 || (saResult.rows && saResult.rows.length > 0)) {
+          const dbRows = result.rows || []
+          const combined = [...periodRecords, ...dbRows]
+          let total = combined.length
+          let present = combined.filter(r => r.status === 'PRESENT' || r.status === 'LATE').length
+          for (const sa of saResult.rows || []) {
+            if (dbRows.length === 0) {
+              total += Number(sa.total_classes || 0)
+              present += Number(sa.attended_classes || 0)
+            }
+          }
           const percentage = total > 0 ? Math.round((present / total) * 100 * 10) / 10 : 0
           const recordsWithBadge = combined.map(r => ({
             ...r,

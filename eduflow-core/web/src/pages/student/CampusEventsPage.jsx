@@ -38,7 +38,7 @@ export default function CampusEventsPage() {
   useEffect(() => {
     async function loadCalendarEvents() {
       try {
-        const token = localStorage.getItem('token') || ''
+        const token = localStorage.getItem('accessToken') || localStorage.getItem('token') || ''
         const res = await fetch(getFullApiUrl('/api/v1/calendar'), {
           headers: token ? { Authorization: `Bearer ${token}` } : {}
         })
@@ -47,15 +47,15 @@ export default function CampusEventsPage() {
           const calEvents = data?.events || data?.calendar?.events || []
           if (calEvents.length > 0) {
             const mapped = calEvents.map((ce, idx) => ({
-              id: 10 + idx,
+              id: ce.id || (10 + idx),
               title: ce.title || ce.name || 'Campus Academic Assembly',
-              date: ce.date || 'Dec 12, 2026 • 10:00 AM',
+              date: ce.date || 'TBA',
               venue: ce.venue || 'Campus Central Quad',
-              category: ce.type || 'Institutional',
-              organizer: 'Academic Affairs Cell',
+              category: ce.type || ce.event_type || 'Institutional',
+              organizer: ce.organizer || 'Academic Affairs Cell',
               registered: false
             }))
-            setEvents(prev => [...prev, ...mapped])
+            setEvents(mapped)
           }
         }
       } catch (err) {
@@ -73,7 +73,7 @@ export default function CampusEventsPage() {
     setEvents(prev => prev.map(e => e.id === id ? { ...e, registered: nextState } : e))
 
     try {
-      const token = localStorage.getItem('token') || ''
+      const token = localStorage.getItem('accessToken') || localStorage.getItem('token') || ''
       await fetch(getFullApiUrl('/v1/support/tickets'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },

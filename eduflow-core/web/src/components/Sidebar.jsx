@@ -194,10 +194,10 @@ export default function Sidebar({ isOpen, setOpen }) {
                 { to: '/finance-dashboard/fee-reminders', icon: '🔔', label: 'Fee Reminders' },
                 { to: '/finance-dashboard/invoices', icon: '💳', label: 'Invoice Generator' },
                 { to: '/finance-dashboard/upi-collection', icon: '📲', label: 'UPI Collection' },
-                { to: '/finance-dashboard#reconciliation', icon: '🔄', label: 'Reconciliation Queue' },
-                { to: '/finance-dashboard#scholarships', icon: '🎓', label: 'Scholarships & Waivers' },
+                { to: '/finance-dashboard/scholarships', icon: '🎓', label: 'Scholarships & Waivers' },
+                { to: '/finance-dashboard/payroll', icon: '🧾', label: 'Payroll & Payslips' },
                 { to: '/officer/finance', icon: '🏛️', label: 'Financial Reports' },
-                { to: '/admin-dashboard/insights/finance', icon: '📈', label: 'Budget Tracking' },
+                { to: '/finance-dashboard/budget', icon: '📈', label: 'Budget Tracking' },
               ].filter(item => !isHiddenInDemo(item.to)).map(item => (
                 <NavLink
                   key={item.to}

@@ -38,7 +38,7 @@ export default function PublicationRepositoryPage() {
   const fetchPublications = async () => {
     setLoading(true)
     try {
-      const token = localStorage.getItem('token') || ''
+      const token = localStorage.getItem('accessToken') || localStorage.getItem('token') || ''
       const res = await fetch(getFullApiUrl('/v1/support/tickets?category=faculty_publication'), {
         headers: token ? { Authorization: `Bearer ${token}` } : {}
       })
@@ -54,7 +54,7 @@ export default function PublicationRepositoryPage() {
           indexed: 'Scopus Q1 Indexed'
         }))
         if (live.length > 0) {
-          setPublications([...live, ...INITIAL_PUBLICATIONS])
+          setPublications(live)
         }
       }
     } catch (err) {
@@ -89,7 +89,7 @@ export default function PublicationRepositoryPage() {
     setShowAddForm(false)
 
     try {
-      const token = localStorage.getItem('token') || ''
+      const token = localStorage.getItem('accessToken') || localStorage.getItem('token') || ''
       await fetch(getFullApiUrl('/v1/support/tickets'), {
         method: 'POST',
         headers: {

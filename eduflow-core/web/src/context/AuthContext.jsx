@@ -77,6 +77,7 @@ export function AuthProvider({ children }) {
     localStorage.removeItem(LEGACY_USER_KEY)
     if (response.token) {
       localStorage.setItem('accessToken', response.token)
+      localStorage.setItem('token', response.token)
     }
     return response
   }
@@ -90,6 +91,7 @@ export function AuthProvider({ children }) {
     localStorage.removeItem(LEGACY_USER_KEY)
     if (response.token) {
       localStorage.setItem('accessToken', response.token)
+      localStorage.setItem('token', response.token)
     }
     return response
   }

@@ -74,7 +74,7 @@ echo -e "\n${BOLD}${BLUE}======================================================$
 echo -e "${BOLD}   Deployed Service Access Endpoints:                 ${NC}"
 echo -e "${BOLD}${BLUE}======================================================${NC}"
 echo -e "   🌐 Frontend SPA : ${GREEN}https://eduflow-web.onrender.com${NC}"
-echo -e "   🔌 Backend API  : ${GREEN}https://eduflow-backend.onrender.com/api/health${NC}"
+echo -e "   🔌 Backend API  : ${GREEN}https://eduflow-backend-jvn8.onrender.com/health${NC}"
 echo -e "   📋 Lead Intake  : ${GREEN}https://eduflow-web.onrender.com/for-colleges${NC}"
 echo -e "   🎭 Observation  : ${GREEN}https://eduflow-web.onrender.com/demo/observe?observe=true${NC}"
 echo -e "${BOLD}${BLUE}======================================================${NC}\n"

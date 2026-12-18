@@ -46,15 +46,15 @@ export default function CommandPalette({ isOpen: propIsOpen, onClose: propOnClos
 
   const commands = [
     { id: 'dashboard', title: 'Dashboard', subtitle: 'Go to main portal home', path: user?.role ? `/${user.role}-dashboard` : '/admin-dashboard', icon: Home, category: 'Navigation' },
-    { id: 'students', title: 'Student Management', subtitle: 'View, filter and edit enrolled students', path: '/admin/students', icon: Users, category: 'Academic' },
+    { id: 'students', title: 'Student Management', subtitle: 'View, filter and edit enrolled students', path: user?.role === 'faculty' ? '/faculty-dashboard/student-management' : '/admin-dashboard/student-management', icon: Users, category: 'Academic' },
     { id: 'attendance', title: 'BLE & Wi-Fi Attendance', subtitle: 'Track student presence and auto-sync records', path: '/admin/attendance', icon: CheckSquare, category: 'Academic' },
-    { id: 'fees', title: 'Fees & Invoicing', subtitle: 'View fee defaulters and fee collection tracking', path: '/admin/finance/invoices', icon: DollarSign, category: 'Finance' },
+    { id: 'fees', title: 'Fees & Invoicing', subtitle: 'View fee defaulters and fee collection tracking', path: '/finance-dashboard/invoices', icon: DollarSign, category: 'Finance' },
     { id: 'officers', title: 'AI Officers Hub', subtitle: 'Access Accreditation, Timetable, and Admissions AI', path: '/officers', icon: Brain, category: 'AI Tools' },
     { id: 'degree-audit', title: 'Degree Audit Engine', subtitle: 'Evaluate graduation credit compliance', path: '/admin/degree-audit', icon: GraduationCap, category: 'Academic' },
-    { id: 'admissions', title: 'AI Admission Review', subtitle: 'Analyze applicant applications and financial criteria', path: '/admin/admissions-ai', icon: FileText, category: 'Admissions' },
+    { id: 'admissions', title: 'AI Admission Review', subtitle: 'Analyze applicant applications and financial criteria', path: '/officer/admissions', icon: FileText, category: 'Admissions' },
     { id: 'certificates', title: 'Bonafide Certificates', subtitle: 'Generate verifiable student certificates with QR code', path: '/student/certificates', icon: FileText, category: 'Certificates' },
     { id: 'bulk-import', title: 'Bulk CSV Importer', subtitle: 'Import faculty and courses with zero partial state', path: '/admin/bulk-import', icon: Upload, category: 'Admin' },
-    { id: 'settings', title: 'Institution Settings', subtitle: 'Configure campus branding and parameters', path: '/institution-settings', icon: Settings, category: 'System' },
+    { id: 'settings', title: 'Institution Settings', subtitle: 'Configure campus branding and parameters', path: '/admin-dashboard/settings', icon: Settings, category: 'System' },
   ]
 
   const filtered = commands.filter((c) =>

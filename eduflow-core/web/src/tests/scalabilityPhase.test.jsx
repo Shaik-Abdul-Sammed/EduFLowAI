@@ -177,17 +177,30 @@ describe('SpeedGraderPage Component', () => {
   })
 
   test('adjusting rubric slider updates total score and saving grade triggers submit', async () => {
-    render(
-      <MemoryRouter>
-        <SpeedGraderPage />
-      </MemoryRouter>
-    )
-    const grammarSlider = screen.getByLabelText(/Grammar Rubric Slider/i)
-    fireEvent.change(grammarSlider, { target: { value: '5' } })
-    expect(screen.getByText(/Adjust criteria sliders/i)).toBeInTheDocument()
+    const originalFetch = global.fetch
+    global.fetch = jest.fn(() => Promise.resolve({
+      ok: true,
+      json: async () => ({ success: true }),
+    }))
+    try {
+      render(
+        <MemoryRouter>
+          <SpeedGraderPage />
+        </MemoryRouter>
+      )
+      const grammarSlider = screen.getByLabelText(/Grammar Rubric Slider/i)
+      fireEvent.change(grammarSlider, { target: { value: '5' } })
+      expect(screen.getByText(/Adjust criteria sliders/i)).toBeInTheDocument()
 
-    const saveBtn = screen.getByRole('button', { name: /Save Grade/i })
-    fireEvent.click(saveBtn)
-    expect(await screen.findByText(/Grade Saved Successfully/i)).toBeInTheDocument()
+      const saveBtn = screen.getByRole('button', { name: /Save Grade/i })
+      fireEvent.click(saveBtn)
+      expect(await screen.findByText(/Grade Saved Successfully/i)).toBeInTheDocument()
+      expect(global.fetch).toHaveBeenCalledWith(
+        expect.stringContaining('/api/v1/grades/submit'),
+        expect.objectContaining({ method: 'POST' })
+      )
+    } finally {
+      global.fetch = originalFetch
+    }
   })
 })

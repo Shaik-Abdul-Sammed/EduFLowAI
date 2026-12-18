@@ -139,7 +139,10 @@ export async function loginWithRole({ role, username, email, password, instituti
     const data = await safeJson(loginResponse)
 
     // 3. Store tokens
-    if (data.accessToken) localStorage.setItem('accessToken', data.accessToken)
+    if (data.accessToken) {
+      localStorage.setItem('accessToken', data.accessToken)
+      localStorage.setItem('token', data.accessToken)
+    }
     if (data.refreshToken) localStorage.setItem('refreshToken', data.refreshToken)
 
     return {
@@ -184,7 +187,10 @@ export async function registerInstitution(registrationData) {
       throw err
     }
 
-    if (data.accessToken) localStorage.setItem('accessToken', data.accessToken)
+    if (data.accessToken) {
+      localStorage.setItem('accessToken', data.accessToken)
+      localStorage.setItem('token', data.accessToken)
+    }
     if (data.refreshToken) localStorage.setItem('refreshToken', data.refreshToken)
 
     return {
@@ -244,6 +250,7 @@ export async function refreshSession() {
 
   const data = await safeJson(response)
   localStorage.setItem('accessToken', data.accessToken)
+  localStorage.setItem('token', data.accessToken)
   localStorage.setItem('refreshToken', data.refreshToken)
   
   return data.accessToken

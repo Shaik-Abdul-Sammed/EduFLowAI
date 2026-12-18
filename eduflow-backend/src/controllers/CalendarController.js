@@ -310,6 +310,54 @@ export class CalendarController {
     }
   }
 
+  static async listAllEvents(req, res) {
+    try {
+      const instId = req.user?.institutionId || req.query.institutionId || 1
+      const academicYear = req.query.academicYear || '2026-2027'
+      const stateCode = req.query.stateCode || req.query.state || 'KA'
+      let events = []
+
+      try {
+        const { pool } = await import('../db/pool.js')
+        const dbRes = await pool.query(
+          `SELECT id, name AS title, start_date, end_date, event_type, description, created_at
+           FROM calendar_events
+           ORDER BY start_date ASC LIMIT 200`
+        )
+        for (const r of dbRes.rows || []) {
+          events.push({
+            id: r.id,
+            title: r.title,
+            date: r.start_date ? new Date(r.start_date).toISOString().slice(0, 10) : '',
+            start_date: r.start_date,
+            end_date: r.end_date,
+            type: r.event_type || 'Academic',
+            description: r.description || '',
+            source: 'database',
+          })
+        }
+      } catch {}
+
+      if (CalendarController._customEvents?.length) {
+        for (const ce of CalendarController._customEvents) {
+          if (!events.some(e => String(e.id) === String(ce.id))) {
+            events.push(ce)
+          }
+        }
+      }
+
+      if (events.length === 0) {
+        const calendar = await CalendarGenerator.generateAcademicYear(Number(instId) || 1, academicYear, stateCode, req.query)
+        events = calendar.events || []
+      }
+
+      return res.status(200).json({ success: true, count: events.length, events })
+    } catch (err) {
+      logger.error(`Error in listAllEvents: ${err.message}`)
+      return res.status(500).json({ error: 'Failed to list calendar events' })
+    }
+  }
+
   static async createEvent(req, res) {
     try {
       const { title, startDate, endDate, eventType = 'ACADEMIC', description = '', institutionId, audience = 'ALL' } = req.body || {}
@@ -318,7 +366,23 @@ export class CalendarController {
       }
       const instId = institutionId || req.user?.institutionId || 1
 
-      const mockEvent = {
+      try {
+        const { pool } = await import('../db/pool.js')
+        const uuidInst = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(instId)) ? String(instId) : null
+        const result = await pool.query(
+          `INSERT INTO calendar_events (institution_id, name, start_date, end_date, event_type, description, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6, NOW())
+           RETURNING id, name AS title, start_date, end_date, event_type, description, created_at`,
+          [uuidInst, title, startDate, endDate || startDate, eventType, description]
+        )
+        if (result.rows && result.rows.length > 0) {
+          return res.status(201).json({ success: true, persisted: true, event: { ...result.rows[0], audience } })
+        }
+      } catch {
+        // Memory-mode fallback below
+      }
+
+      const fallbackEvent = {
         id: `evt_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
         institution_id: instId,
         title,
@@ -333,24 +397,9 @@ export class CalendarController {
       if (!CalendarController._customEvents) {
         CalendarController._customEvents = []
       }
-      CalendarController._customEvents.push(mockEvent)
+      CalendarController._customEvents.push(fallbackEvent)
 
-      try {
-        const { pool } = await import('../db/pool.js')
-        const result = await pool.query(
-          `INSERT INTO calendar_events (institution_id, title, start_date, end_date, event_type, description, created_at)
-           VALUES ($1, $2, $3, $4, $5, $6, NOW())
-           RETURNING *`,
-          [instId, title, startDate, endDate || startDate, eventType, description]
-        )
-        if (result.rows && result.rows.length > 0) {
-          return res.status(201).json({ success: true, event: { ...result.rows[0], audience } })
-        }
-      } catch {
-        // memory fallback
-      }
-
-      return res.status(201).json({ success: true, event: mockEvent })
+      return res.status(201).json({ success: true, persisted: false, event: fallbackEvent })
     } catch {
       return res.status(500).json({ error: 'Failed to create calendar event' })
     }

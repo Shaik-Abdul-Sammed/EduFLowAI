@@ -111,9 +111,13 @@ class AVLTree:
   const handleSaveGrade = async () => {
     setSaveStatus('saving')
     try {
+      const token = (typeof localStorage !== 'undefined' && (localStorage.getItem('accessToken') || localStorage.getItem('token'))) || ''
       const response = await fetch(getFullApiUrl('/api/v1/grades/submit'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
         body: JSON.stringify({
           rollNumber: currentStudent.rollNumber,
           assignmentId: currentStudent.id,
@@ -122,16 +126,14 @@ class AVLTree:
           feedback
         })
       })
-      if (response.ok) {
-        setSaveStatus('saved')
-        setTimeout(() => setSaveStatus('idle'), 3500)
-      } else {
-        setSaveStatus('saved') // Fallback mock success
+      if (!response.ok) {
+        setSaveStatus('error')
+        return
       }
-    } catch (_err) {
-      // In offline or mock mode, gracefully record success
       setSaveStatus('saved')
       setTimeout(() => setSaveStatus('idle'), 3500)
+    } catch (_err) {
+      setSaveStatus('error')
     }
   }
 
@@ -328,10 +330,17 @@ class AVLTree:
             >
               {saveStatus === 'saved' ? (
                 <><Check size={16} /> Grade Saved Successfully</>
+              ) : saveStatus === 'error' ? (
+                <>Retry Save Grade</>
               ) : (
                 <><Check size={16} /> Save Grade</>
               )}
             </button>
+            {saveStatus === 'error' && (
+              <div style={{ marginTop: 8, fontSize: 12, color: '#dc2626', fontWeight: 600 }}>
+                Failed to save grade to backend. Check authentication and retry.
+              </div>
+            )}
           </div>
         </div>
       </div>

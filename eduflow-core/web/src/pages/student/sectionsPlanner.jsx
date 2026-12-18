@@ -18,7 +18,7 @@ export default function Page() {
   useEffect(() => {
     async function loadSectionClassmates() {
       try {
-        const token = localStorage.getItem('token') || ''
+        const token = localStorage.getItem('accessToken') || localStorage.getItem('token') || ''
         const res = await fetch(getFullApiUrl('/api/v1/attendance/records'), {
           headers: token ? { Authorization: `Bearer ${token}` } : {}
         })
@@ -28,7 +28,7 @@ export default function Page() {
           if (records.length > 0) {
             const names = [...new Set(records.map(r => r.student_name).filter(Boolean))]
             if (names.length > 0) {
-              setClassmates(prev => [...new Set([...names, ...prev])])
+              setClassmates(names)
             }
           }
         }

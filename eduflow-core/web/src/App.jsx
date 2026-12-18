@@ -614,6 +614,7 @@ function App() {
         <Route element={<ProtectedRoute role="staff" />}>
           <Route path="/staff-dashboard" element={<StaffDashboardPage />} />
           <Route path="/staff-dashboard/library" element={<LibraryManagementPage />} />
+          <Route path="/staff-dashboard/speed-grader" element={<SpeedGraderPage />} />
         </Route>
 
         {/* HOD Routes */}
@@ -671,6 +672,7 @@ function App() {
           <Route path="/faculty-dashboard/podcast-studio" element={<PodcastStudioPage />} />
           <Route path="/faculty-dashboard/wallet" element={<FacultyWalletPage />} />
           <Route path="/faculty/wallet" element={<FacultyWalletPage />} />
+          <Route path="/faculty-dashboard/speed-grader" element={<SpeedGraderPage />} />
         </Route>
 
         <Route element={<ProtectedRoute role="parent" />}>
@@ -797,11 +799,7 @@ function App() {
             element={<ProcurementPage />}
           />
           <Route
-            path="/staff-dashboard/speed-grader"
-            element={<SpeedGraderPage />}
-          />
-          <Route
-            path="/faculty-dashboard/speed-grader"
+            path="/admin-dashboard/speed-grader"
             element={<SpeedGraderPage />}
           />
           <Route
@@ -848,6 +846,7 @@ function App() {
         {/* Global Role Path Aliases & Auto-Redirection */}
         <Route path="/admin" element={<DirectPathRedirect to="/admin-dashboard" />} />
         <Route path="/admin/dashboard" element={<DirectPathRedirect to="/admin-dashboard" />} />
+        <Route path="/admin/students" element={<DirectPathRedirect to="/admin-dashboard/student-management" />} />
         <Route path="/admin/audit-logs" element={<DirectPathRedirect to="/admin-dashboard/audit-logs" />} />
         <Route path="/audit-logs" element={<DirectPathRedirect to="/admin-dashboard/audit-logs" />} />
         <Route path="/admin/*" element={<RolePathRedirect role="admin" />} />
