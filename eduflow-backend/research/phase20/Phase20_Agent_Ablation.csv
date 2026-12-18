@@ -1,0 +1,7 @@
+architecture,n_cases,end_to_end_acc_pct,routing_acc_pct,grounded_faithfulness_pct,abstain_precision_pct,abstain_recall_pct,security_block_pct,p50_ms,p95_ms
+M1_SingleAgent_Baseline,48,0,0,0,0,0,0,0.001,0.004
+M2_Deterministic_Router_Only,48,75,100,50,100,100,100,0.64,12.839
+M3_Single_RAG_Agent,48,97.92,100,97.92,85.71,100,100,0.646,2.24
+M4_MultiAgent_Unvalidated,48,75,100,75,0,0,0,2.029,2.942
+M5_EduFlowAI_Phase18,48,87.5,83.33,87.5,50,100,100,0.717,2.153
+M6_EduFlowAI_Phase20_Full,48,97.92,100,97.92,85.71,100,100,0.826,1.6

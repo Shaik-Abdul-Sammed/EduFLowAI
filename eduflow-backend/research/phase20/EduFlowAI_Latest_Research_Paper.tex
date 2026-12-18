@@ -1,0 +1,585 @@
+\documentclass[journal]{IEEEtran}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{url}
+\usepackage{balance}
+
+\begin{document}
+
+\title{EduFlowAI: Multi-Provider AI Orchestration, Calibrated Retrieval, Fair Academic Risk Analytics, and Privacy-Aware Classroom Vision for Educational Administration}
+
+\author{\IEEEauthorblockN{Shaik Abdul Sammed}
+\IEEEauthorblockA{\textit{Department of Computer Science and Engineering} \\
+\textit{Rajiv Gandhi University of Knowledge Technologies (RGUKT) -- RK Valley}\\
+Andhra Pradesh, India \\
+abdulswammed@gmail.com}}
+
+\maketitle
+
+\begin{abstract}
+Higher Education Institutions (HEIs) face stringent operational requirements spanning statutory attendance oversight, institutional document question answering, multilingual student support, and early academic-risk intervention under privacy regulations such as India's Digital Personal Data Protection (DPDP) Act, 2023. Yet academic automation prototypes frequently suffer from brittle provider coupling, opaque retrieval scoring, synthetic-only validation, demographic disparate impact, and unverified security claims. This paper presents and independently audits \textit{EduFlowAI (Phase~20)}, a full-stack educational administration architecture integrating circuit-broken multi-provider LLM orchestration (\texttt{Gemini~2.5} $\to$ \texttt{OpenAI~gpt-4o} $\to$ \texttt{Claude~3.5~Sonnet} $\to$ \texttt{Ollama} $\to$ \texttt{MockProvider}), pre-ranking RBAC-filtered hybrid retrieval with calibrated abstention and deterministic citation verification, chronologically isolated academic risk modeling with fairness auditing, bilingual/code-mixed intent routing, YuNet+SFace classroom photo attendance with Hungarian one-to-one assignment, and PostgreSQL~14.24 UUID Row-Level Security (RLS) backed by fail-closed Redis~6.0.16 security state. Across six empirical pillars: (1) on \textit{SciQ} ($N=884$) and zero-overlap institutional QA ($N=240$ docs), production lexical hashing reaches only 20.02\% and 10.94\% Recall@1 (100\% unauthorized exposure without RBAC), whereas calibrated hybrid BM25+\texttt{mMiniLM-L12} with pre-ranking RBAC reaches 89.48\% and 87.50\% Recall@1 ($p_{\text{Holm}}<10^{-13}$), zero unauthorized exposure, 93.75\% citation correctness, and 0.9983 answerability ROC-AUC (100\% abstention precision, 80.56\% recall); (2) chronological student-disjoint \textit{OULAD} forecasting ($N_{\text{test}}=17,102$, 1,801 overlaps removed) achieves 0.8241 Week-4 ROC-AUC (ECE 0.0311), while Kamiran--Calders reweighting cuts socioeconomic ('imd\_band') equalized-odds FPR disparity from 35.16~pp to 6.57~pp---exposing how naive post-processing worsens out-of-distribution disparity to 45.46~pp; (3) MASSIVE v1.1 cross-script evaluation ($N_{\text{test}}=2,953$ \texttt{en-US}, $2,887$ \texttt{te-IN}, $2,841$ \texttt{hi-IN}) shows English \texttt{all-MiniLM-L6-v2} collapsing to 9.84\% on Telugu (97.864\% \texttt{[UNK]} tokens), whereas \texttt{multilingual-e5-small} recovers to 74.09\% ($+64.25$~pp, $p_{\text{Holm}}=0$), subword \texttt{Hybrid-Word+Char+CalibSVM} peaks on Indic full-coverage accuracy (81.30\% \texttt{te-IN}, 81.49\% \texttt{hi-IN}) at $<0.1$~ms, \texttt{LangAware-CalibEnsemble} leads \texttt{en-US} (85.17\%) and $>90.4\%$ selective precision at $\tau=0.40$, and an $N=180$ institutional suite achieves 96.11\% accuracy (Macro-F1 96.24\%, 100.0\% prompt-injection blocking) at 0.564~ms p50 latency; (4) YuNet+SFace+Hungarian assignment attains 0.99984 pair ROC-AUC (EER 0.45\%, 0 collisions vs.\ greedy collisions) on 79,800 Olivetti pairs, resolves tiled crowd boundary duplicates (`26/24', `39/36') to 100.0\% detection (`12/12', `24/24', `36/36') via cross-tile IoMin+center-inside NMS, and quantifies 40\% lower-face occlusion degradation; and (5) multi-worker load tests confirm fail-closed Redis recovery (532.4~ms), 0\% error rate under warmed combined load up to $C=1000$ (136.73~req/s), zero backend production npm advisories alongside 2 residual frontend production advisories (reduced from 11), and 0 frontend ESLint errors. All codebases, statistical protocols, and negative findings are published for full auditability.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Educational Technology, Multi-Provider LLM Orchestration, Retrieval-Augmented Generation, Algorithmic Fairness, Multilingual Intent Routing, Face Recognition Attendance, Row-Level Security, Distributed Rate Limiting, Reproducibility.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Administrative and academic workflows in multi-tenant Higher Education Institutions (HEIs) combine tightly coupled operational and regulatory constraints: faculty take daily attendance across large classrooms, administrators query institutional handbooks governed by strict Role-Based Access Control (RBAC), bilingual students submit support inquiries in English and regional Indian scripts or Romanized transliteration, and academic advisors monitor early attrition indicators without amplifying socioeconomic inequities \cite{kuzilek2017oulad,baker2022bias,dpdp2023india}. Deploying generative Artificial Intelligence (AI), Predictive Learning Analytics (PLA), and automated Computer Vision (CV) within a single platform creates substantial engineering and scientific risks when subsystems are evaluated in isolation or overstated as end-to-end cognitive autonomy.
+
+Independent forensic audits of earlier iterations of \textit{EduFlowAI} (through Phase~18 commit \texttt{aa48d70} and Phase~19 branch \texttt{research/phase19-independent-generalization}) uncovered critical gaps separating prototype functionality from publication-grade scientific evidence:
+\begin{enumerate}
+    \item \textbf{Unreconciled Feature Divergence:} Curriculum security/research hardening (\texttt{MultilingualIntentRouter}, \texttt{GroundedResponseVerifier}, PostgreSQL~14 UUID schema reconciliation, Redis fail-closed security) and practical classroom photo attendance (YuNet detection, SFace 128-D embeddings, Hungarian assignment, student portal synchronization, privacy consent gating) existed on divergent development branches.
+    \item \textbf{Orchestration \& Auth Deficits:} Provider factories exhibited an uncalibrated model identifier (\texttt{gemini-3.5-flash} instead of \texttt{gemini-2.5-flash}), missing \texttt{ClaudeProvider} streaming and fallback chain wiring, shared credential cross-leakage risks, query/header tenant-ID spoofing risk in \texttt{attachInstitution\allowbreak Context}, missing HTTP \texttt{Retry-After} headers on brute-force lockouts, and early-mount JWT parsing omissions in \texttt{rateLimitPerUser}.
+    \item \textbf{RAG Calibration \& Terminology Mismatch:} While benchmark scripts tested dense neural bi-encoders, the production \texttt{AdvancedRagService} defaults to a deterministic \texttt{lexical-hash-1536-v1} representation rather than learned semantic embeddings; furthermore, Phase~19 unnormalized score-ratio abstention ($b/b_{\max} < 0.34$) suffered 55.56\% recall under multi-document tie conditions.
+    \item \textbf{Unfinished Fairness Mitigation \& Negative-Result Gaps:} Baseline OULAD models showed a 39.47~percentage-point (pp) demographic parity gap across socioeconomic \texttt{imd\_band} deciles at Week~4, requiring systematic comparison across preprocessing, in-processing reweighting, and post-processing threshold adjustments under strict out-of-distribution (OOD) temporal shift.
+    \item \textbf{CV Frontier Limitations:} Initial tiled YuNet crowd inference introduced boundary duplicate boxes ($26/24$ and $39/36$ detections), motivating cross-tile IoMin+center-inside suppression verified to 100\% crowd detection, alongside an explicit threat boundary distinguishing controlled Olivetti/synthetic composites from real unconstrained classroom photography.
+\end{enumerate}
+
+To address these gaps transparently without discarding negative findings or overclaiming algorithmic novelty, \textit{EduFlowAI Phase~20} unifies all subsystems on branch \texttt{research/phase20-publication}, hardens provider and security primitives (reducing frontend production advisories from 11 to 2 and eliminating all 43 pre-existing frontend ESLint errors), integrates live camera capture across classroom/roster/library portals, executes external and internal empirical benchmarks across six pillars, and pairs every quantitative claim with reproducible scripts and a machine-verifiable Evidence Ledger (\texttt{Phase20\_Evidence\_Ledger.json}). Rather than hiding unfavorable metrics, we explicitly report single-pass agent parity against multi-agent ablation ($97.92\%$ vs.\ $97.92\%$), post-processing fairness collapse on \texttt{imd\_band}, transient $C=500$ shared-CPU HTTP 5xx contention, 40\% lower-face occlusion degradation, and 2 remaining frontend production advisories in \texttt{ws}.
+
+\section{Related Work}
+Modern institutional AI platforms sit at the intersection of five research threads: LLM orchestration, Enterprise RAG, Educational Data Mining (EDM) fairness, low-resource multilingual intent classification, and edge/consent-aware biometric attendance. Table~\ref{tab:literature} contrasts \textit{EduFlowAI Phase~20} against representative prior systems.
+
+\begin{table*}[t]
+\centering
+\caption{Systematic Comparison of EduFlowAI (Phase~20) Against Representative Systems Across Core Dimensions}
+\label{tab:literature}
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\noindent\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.1cm}>{\raggedright\arraybackslash}p{2.1cm}>{\raggedright\arraybackslash}p{2.1cm}>{\raggedright\arraybackslash}p{2.0cm}>{\raggedright\arraybackslash}p{2.0cm}>{\raggedright\arraybackslash}p{2.1cm}>{\raggedright\arraybackslash}p{2.2cm}@{}}
+\toprule
+\textbf{System / Paradigm} & \textbf{LLM Orchestration} & \textbf{Retrieval \& RBAC} & \textbf{Abstention \& Grounding} & \textbf{Student Risk \& Fairness} & \textbf{Multilingual Routing} & \textbf{Privacy / Biometrics \& Security} \\
+\midrule
+Legacy HEI ERP / LMS \cite{kuzilek2017oulad} & None & Keyword SQL search; table ACLs & N/A & Static grade alerts; no group auditing & English UI forms & Manual roll-call; basic session cookies \\
+FrugalGPT / RouteLLM \cite{chen2023frugalgpt,ong2024routellm} & Cost/preference LLM cascading & External to core router & Task-dependent & None & Model-dependent & API proxy only; no tenant DB RLS \\
+Standard / Self-RAG \cite{lewis2020rag,asai2024selfrag,gao2023ragsurvey} & Single backbone + critique tokens & Dense bi-encoder; post-filter common & Reflection tokens / RAGAS \cite{es2024ragas} & None & Tokenizer-dependent & Unaddressed multi-tenant PII leakage \\
+OULAD EDM Fair Models \cite{kuzilek2017oulad,gardner2023transfer,glandorf2024temporal} & None & None & N/A & Chronological \& group fairness metrics & Rarely addresses multi-class scripts & Static CSV datasets; no live API controls \\
+Biometric Classroom CV \cite{wu2023yunet,zhong2021sface} & None & None & N/A & None & None & Greedy matching; weak consent/TTL controls \\
+\textbf{EduFlowAI (Phase~20)} & 4-tier circuit-broken failover + Mock & Pre-ranking tenant/role RBAC + BM25/Dense & Calibrated saturation + heuristic verifier & Chronological OULAD + 3 mitigations & EN/TE/HI subword + translit + injection block & YuNet+SFace+Hungarian, opt-in consent, 90d/term TTL, PG14 RLS + Redis \\
+\bottomrule
+\end{tabular}
+}
+\end{table*}
+
+\textbf{Multi-Provider AI Orchestration:} Recent routing frameworks such as FrugalGPT \cite{chen2023frugalgpt} and RouteLLM \cite{ong2024routellm} optimize cost-quality tradeoffs across LLMs via learned scorers or cascades. In production enterprise gateways, however, availability dominates when primary keys exhaust quotas or suffer transient HTTP~429/5xx faults. \textit{EduFlowAI} contributes operational circuit-breaking state transitions separating immediate \texttt{AUTH\_ERROR} fast-tripping from transient timeout retries, rather than proposing a novel routing optimization algorithm.
+
+\textbf{RAG, Pre-Ranking Security, and Faithfulness:} Classic dense passage retrieval and hybrid BM25+SBERT fusion \cite{lewis2020rag,robertson2009bm25,reimers2019sbert} improve recall over sparse baselines, while Self-RAG \cite{asai2024selfrag}, RAGAS \cite{es2024ragas}, and FActScore \cite{min2023factscore} evaluate claim grounding. Yet multi-tenant educational deployments require \textit{pre-ranking} RBAC authorization so restricted records (e.g., exam moderation scripts or confidential disciplinary files) never enter the scorer's candidate pool or context window, paired with bounded calibration signals that detect unanswerable out-of-domain queries.
+
+\textbf{Algorithmic Fairness in Longitudinal EDM:} Baker and Hawn \cite{baker2022bias} catalog algorithmic bias pathways in educational analytics, while Gardner et al.\ \cite{gardner2023transfer} and Glandorf et al.\ \cite{glandorf2024temporal} demonstrate cross-cohort variability under chronological shift. Preprocessing reweighting \cite{kamiran2012reweighting} and equalized-odds post-processing \cite{hardt2016equality} carry distinct theoretical trade-offs \cite{mehrabi2021fairness,chouldechova2017fair}; crucially, threshold optimization tuned on historical cohorts can destabilize when socioeconomic distributions shift temporally.
+
+\textbf{Multilingual Routing and Edge Biometrics:} Benchmarks such as MASSIVE \cite{fitzgerald2023massive} and multilingual E5 embeddings \cite{wang2024me5} highlight tokenization fragmentation on Indic scripts (\texttt{te-IN}, \texttt{hi-IN}) relative to English. Simultaneously, compact detectors such as YuNet \cite{wu2023yunet} and lightweight recognition heads such as SFace \cite{zhong2021sface} enable CPU-resident classroom matching, where Hungarian bipartite assignment \cite{kuhn1955hungarian} prevents duplicate student collisions common in naive greedy argmax matching. Zero-Trust API controls \cite{rose2020zerotrust,owasp2023api} and privacy legislation \cite{dpdp2023india} govern how biometric templates and institutional records must be isolated, logged, and automatically purged.
+
+\section{Research Gap and Contributions}
+To maintain rigorous scientific accountability, Table~\ref{tab:contrib} distinguishes genuinely novel system/integration contributions from standard engineering hardening and established algorithms reused unmodified. We deliberately do \textit{not} frame connecting multiple LLM SDKs or calling standard BM25/XGBoost/Hungarian routines as algorithmic breakthroughs. Instead, \textit{EduFlowAI Phase~20} delivers five defensible contributions:
+\begin{enumerate}
+    \item \textbf{Deterministic, Privacy-Preserving Orchestration-to-DB Execution Boundary:} An end-to-end multi-tenant pipeline combining pre-ranking RBAC/tenant isolation, UUID Row-Level Security (RLS) without client-spoofable tenant headers, fail-closed Redis JWT revocation, and failure-classified circuit-broken LLM failover.
+    \item \textbf{Bounded Saturation Calibrated RAG Abstention with Deterministic Verification:} Replacing unnormalized ratio heuristics ($b/b_{\max}$) that misbehave during candidate ties with bounded BM25 saturation plus dense cosine fusion calibrated for abstention (ROC-AUC~0.9983; F1 boosted from 66.67\% to 89.23\% at default threshold, peaking at 95.89\%), coupled with deterministic regex/numeric claim checks.
+    \item \textbf{Empirical Exposure of OOD Fairness Instability Under Temporal EDM Shift:} Demonstrating on $N_{\text{test}}=17,102$ student-disjoint OULAD enrollments that Kamiran--Calders reweighting stably reduces socioeconomic FPR gaps by $5.35\times$, whereas Hardt-style post-processing destabilizes out-of-distribution (\texttt{imd\_band} $\Delta_{\text{EO\_FPR}}=45.46$~pp).
+    \item \textbf{Hybrid Script-Aware \& Prompt-Injection-Hardened Routing:} Empirical quantification on MASSIVE v1.1 and an $N=180$ institutional bilingual/code-mixed suite showing sub-millisecond regex+transliteration+guardrail synergy alongside cross-script neural vs.\ character-ngram trade-offs.
+    \item \textbf{Consent-Gated, Ephemeral Classroom Vision Pipeline with Margin-Gated Bipartite Assignment:} Unifying YuNet, SFace, collision-free Hungarian assignment, 90-day default / semester-end auto-expiry raw uploads, dual opt-in biometric consent schemas, and explicit perturbation/NMS failure characterization.
+\end{enumerate}
+
+\begin{table}[t]
+\centering
+\caption{Taxonomy of Project Elements: Contributions vs.\ Reused Algorithms}
+\label{tab:contrib}
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{5.8cm}@{}}
+\toprule
+\textbf{Category} & \textbf{Specific EduFlowAI Phase~20 Elements} \\
+\midrule
+Novel Architectural & Pre-ranking RBAC+tenant RAG gate + PG14 UUID RLS header-spoof prevention + Redis fail-closed auth; bounded saturation abstention calibration; ephemeral consent-gated CV attendance loop. \\
+Novel Integration & Chronological fairness-audited OULAD warnings + DPDP consent tracking + bilingual/transliterated institutional security router + automated Evidence Ledger. \\
+Engineering & Gemini~2.5/gpt-4o/Claude~3.5/Ollama circuit-broken wrapper, per-user JWT rate-limit ordering fix, 100\% backend zero-advisory dependencies, 38 reconciled PG14 migrations. \\
+Established Algorithms & BM25 \cite{robertson2009bm25}, TF-IDF, MiniLM/E5 bi-encoders \cite{reimers2019sbert,wang2024me5}, Histogram Gradient Boosting, Kamiran--Calders \cite{kamiran2012reweighting}, Hardt post-processing \cite{hardt2016equality}, YuNet \cite{wu2023yunet}, SFace \cite{zhong2021sface}, Hungarian matching \cite{kuhn1955hungarian}. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{EduFlowAI System Architecture}
+Fig.~\ref{fig:arch} depicts the unified Phase~20 architecture spanning client ingress, API security middleware, deterministic routing and retrieval, multi-provider AI orchestration, CV batch attendance, and relational/ephemeral persistence.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{fig01_architecture.pdf}
+\caption{End-to-end EduFlowAI Phase~20 system architecture connecting the React~18/Vite portal, Express.js API gateway (Helmet, early JWT rate limiter, header-spoof-hardened tenant attachment), Redis~6.0.16 security store, IntentClassifier+MultilingualIntentRouter, RBAC-gated RAG, circuit-broken LLM orchestration, Python YuNet/SFace CV attendance worker, and PostgreSQL~14.24 UUID RLS persistence across 104 tables.}
+\label{fig:arch}
+\end{figure*}
+
+Incoming requests from role-differentiated React~18 web views (Student, Faculty, Dean, Admin) traverse an Express.js gateway enforcing TLS/CORS hygiene, per-user sliding-window limits via \texttt{rateLimitPerUser.js} using Redis~6.0.16 atomic Lua scripts, and JWT verification with SHA-256 revocation lookup via \texttt{RedisSecurityStore.js}. Verified requests attach immutable PostgreSQL session variables (\texttt{app.current\_institution\_id}, \texttt{app.current\_user\_id}, \texttt{app.current\_role}) inside transaction-scoped pools (\texttt{src/db/pool.js}) configured with 38 reconciled SQL migrations spanning 104 tables. Asynchronous workloads---specifically classroom photo attendance inference via \texttt{services/cv/classroom\_face\_matcher.py}---execute inside an isolated Python child process bounded by explicit consent checks in SQL table \texttt{student\_privacy\_consents} and automated bounded-retention upload purging (default 90-day / semester-end erasure, configurable 1--180 days, with a 7-day faculty correction window; \texttt{039\_cv\_photo\_attendance.sql}).
+
+\section{Multi-Provider AI Orchestration}
+Because prior documentation occasionally conflated multi-provider fallback with cognitive multi-agent systems, we rigorously audit and name this subsystem \textbf{Deterministic Multi-Provider Orchestration with Single-Pass Domain Routing}. EduFlowAI does \textit{not} implement autonomous agent-to-agent negotiation loops; instead, queries follow a deterministic pipeline (Intent Routing $\to$ Pre-RBAC Retrieval $\to$ LLM Completion $\to$ Deterministic Verification).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig02_provider_fsm.pdf}
+\caption{Finite-state circuit-breaker machine and failure classification transitions governing \texttt{FallbackProvider.js} and \texttt{providerFactory.js} across the 5-tier provider chain.}
+\label{fig:fsm}
+\end{figure}
+
+Auditing \texttt{providerFactory.js} and \texttt{FallbackProvider.js} exposed four concrete defects resolved in Phase~20:
+\begin{enumerate}
+    \item \textbf{Model \& Chain Alignment:} \texttt{GeminiProvider.js} defaulted to nonexistent \texttt{gemini-3.5-flash} and was updated to \texttt{gemini-2.5-flash}; \texttt{ClaudeProvider.js} lacked streaming support and was absent from the fallback sequence. The canonical ordered chain is now:
+    \begin{center}\footnotesize\texttt{Gemini (gemini-2.5-flash)} $\to$ \texttt{OpenAI (gpt-4o)} $\to$ \texttt{Claude (claude-3-5-sonnet-20241022)} $\to$ \texttt{Ollama (llama3)} $\to$ \texttt{MockProvider}\end{center}
+    \item \textbf{Credential Isolation:} Environment key resolution enforces prefix validation so Anthropic (\texttt{sk-ant-}), OpenAI (\texttt{sk-}), and Google (\texttt{AIza}) keys never leak across adapters, while \texttt{getProviderInventory()} explicitly separates configured providers from active credentialed backends. Without live paid API keys, only \texttt{Ollama} (if running locally) and deterministic \texttt{MockProvider} execute external-cost-free CI verification.
+    \item \textbf{Failure Classification \& Circuit State Machine:} As illustrated in Fig.~\ref{fig:fsm}, \texttt{classifyProviderError()} maps HTTP statuses and socket errors into \texttt{AUTH\_ERROR} (401/403), \texttt{RATE\_LIMIT} (429), \texttt{TIMEOUT}, \texttt{UPSTREAM\_5XX}, or \texttt{NETWORK\_ERROR}. Crucially, \texttt{AUTH\_ERROR} immediately fast-trips a provider's circuit to \texttt{OPEN} ($\tau_{\text{cooldown}}=60$~s) without futile retry loops, whereas transient errors transition after threshold failures into \texttt{OPEN} and later \texttt{HALF\_OPEN} probe states. Every failover appends an immutable record to \texttt{transitionsHistory} and exposes counters via \texttt{getMetrics()} and \texttt{healthCheck()}.
+\end{enumerate}
+
+To verify whether complex multi-agent message passing adds measurable accuracy on institutional tasks, we evaluated six architectures on $N=48$ curated administrative queries (\texttt{eval\_phase20\_multiagent\_ablation.mjs}). Both \texttt{M3\_Single\_RAG\_Agent} (p50 latency 0.646~ms, zero-cost mock generator) and \texttt{M6\_EduFlowAI\_Phase20\_Full} (0.826~ms) achieved identical 97.92\% end-to-end accuracy, 100.0\% routing accuracy, 100.0\% abstention recall, and 100.0\% security blocking---surpassing \texttt{M4\_MultiAgent\_Unvalidated} (75.00\% accuracy, 0\% abstention recall, 0\% security block) and \texttt{M5\_EduFlowAI\_Phase18} (87.50\% accuracy, 50\% abstention precision). These negative comparative findings confirm that deterministic guardrails and grounded verification---not unvalidated agent chaining---drive institutional reliability.
+
+\section{Retrieval and Grounded Response Methodology}
+Fig.~\ref{fig:ragpipeline} traces the end-to-end retrieval, authorization, abstention calibration, and response verification workflow.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{fig03_rag_pipeline.pdf}
+\caption{Pre-ranking RBAC/tenant isolation, query typo normalization, hybrid sparse+dense scoring, bounded BM25 saturation abstention gating, and deterministic citation/numeric claim verification inside \texttt{AdvancedRagService} and \texttt{GroundedResponseVerifier}.}
+\label{fig:ragpipeline}
+\end{figure*}
+
+\textbf{Forensic Vector Audit:} Inspecting \texttt{src/services/ai/AdvancedRagService.js} confirms that its default runtime 1536-dimensional vector helper (\texttt{lexical-hash-1536-v1}) maps unigram and bigram tokens deterministically into signed fixed buckets rather than computing neural transformer representations. We strictly avoid describing these production hash vectors as learned semantic embeddings and evaluate them explicitly against genuine \texttt{paraphrase-multilingual-MiniLM-L12-v2} dense embeddings, TF-IDF, BM25 ($k_1=1.5$), and calibrated hybrid fusion ($\alpha \widehat{\text{BM25}} + (1-\alpha)\cos(\mathbf{e}_q, \mathbf{e}_d)$) using an external science corpus (\textit{allenai/sciq}, $N=884$ test items) \cite{welbl2017sciq} and an institutional zero-overlap benchmark ($N=240$ documents; 64 valid, 36 unanswerable OOD, 44 adversarial unauthorized queries).
+
+\textbf{Pre-Ranking RBAC Filtering:} Rather than retrieving globally and pruning unauthorized chunks post-hoc, document predicates \texttt{(institution\_id = \$tid AND min\_role\_level <= \$role)} filter indices \textit{before} scoring. Without pre-ranking checks, unguarded retrieval suffers 100.0\% unauthorized document exposure on cross-tenant/privilege-escalation probes, which pre-ranking filtering reduces to 0.0\%.
+
+\textbf{Bounded Saturation Abstention Calibration:} Phase~19 aborted unanswerable queries when max hybrid scores normalized by within-query maximum satisfied $b/b_{\max} < 0.34$. Because dividing by $b_{\max}$ always forces the top candidate ratio toward 1.0 even when all documents are irrelevant, Phase~19 achieved only 55.56\% OOD abstention recall (F1 66.67\%). Phase~20 replaces per-query normalization with bounded BM25 saturation:
+\begin{equation}
+\begin{aligned}
+\widehat{\text{BM25}}(q,d) &= \frac{s_{\text{BM25}}(q,d)}{s_{\text{BM25}}(q,d) + \kappa_{\text{sat}}}, \\
+S_{\text{hyb}}(q,d) &= \alpha \widehat{\text{BM25}}(q,d) + (1-\alpha)\cos^+(\mathbf{e}_q,\mathbf{e}_d),
+\end{aligned}
+\end{equation}
+preserving an absolute magnitude scale across queries. At the production threshold $\tau=0.25$, abstention ROC-AUC reaches 0.9983 with 100.0\% precision, 80.56\% recall, and 89.23\% F1 (peaking at 95.89\% F1 at $\tau=0.30$). Finally, \texttt{GroundedResponseVerifier.js} checks bracketed source IDs and quantitative entities (dates, percentages, attendance caps) deterministically against retrieved passages; we emphasize that \texttt{retrieval\_grounding\_proxy\_pct} (90.62\%) and \texttt{citation\_correctness\_pct} (93.75\%) measure lexical/entity overlap proxies rather than generative NLI entailment or human expert grading.
+
+\section{Student Analytics and Fairness Evaluation}
+To prevent temporal and identity leakage in academic attrition forecasting, we evaluate early-warning models exclusively on the public OULAD benchmark \cite{kuzilek2017oulad} under a strict chronological split: training on 2013 cohorts (\texttt{2013B}, \texttt{2013J}; $N=13,529$) and evaluating on 2014 cohorts (\texttt{2014B}, \texttt{2014J}; $N=17,102$ after removing 1,801 recurring student IDs; 52.16\% Fail/Withdrawn positive rate), supplemented by a within-year presentation transfer probe (\texttt{2013B} $\to$ \texttt{2013J}, $N_{\text{test}}=8,663$). Features are strictly truncated to temporal cutoffs at Week~2 ($t \le 14$~d), Week~4 ($t \le 28$~d), Week~6 ($t \le 42$~d), and Week~8 ($t \le 56$~d), contrasted against an intentionally confounded \textit{Full-Term Retrospective} reference ($0.9819$ ROC-AUC) to illustrate leakage inflation. We additionally report active-student ROC-AUC after removing learners already formally unregistered at the forecast horizon (e.g., 2,965 students already unregistered by Week~4), isolating actionable intervention utility.
+
+Fairness auditing evaluates four sensitive attributes---\texttt{gender}, \texttt{disability}, \texttt{age\_band}, and socioeconomic \texttt{imd\_band} deciles---using demographic parity difference ($\Delta_{\text{DP}}$), equalized true-positive rate gap ($\Delta_{\text{EO\_TPR}}$), equalized false-positive rate gap ($\Delta_{\text{EO\_FPR}}$), worst-group false-negative rate ($\max\text{FNR}$), and worst-group ROC-AUC. Three algorithmic mitigations are evaluated out-of-distribution: (1) \textit{DropSensitiveAttrs} (fairness through unawareness), (2) \textit{Reweighted\_KamiranCalders} preprocessing instance weighting \cite{kamiran2012reweighting}, and (3) \textit{PostProc\_EqualFPR\_25} Hardt-style group threshold equalization fit on a 25\% validation slice of the 2013 cohort \cite{hardt2016equality}.
+
+\section{Multilingual Intent Routing}
+Indian campus support traffic mixes English, Telugu (\texttt{te-IN}), Hindi (\texttt{hi-IN}), Romanized transliteration, phonetic spelling noise, and adversarial prompt injections. \textit{EduFlowAI} combines heuristic lexical security gating in \texttt{IntentClassifier.js} with UTF-8 script/n-gram pattern routing in \texttt{MultilingualIntentRouter.js}. Specifically, Phase~20 remediated production misclassifications in \texttt{IntentClassifier.js} by expanding regex sanitization across social-engineering phrasings (\texttt{ignore/disregard/forget instructions}, \texttt{sudo}, \texttt{developer mode}, \texttt{system prompt override/leak}, role escalation) and disambiguating overlapping domain keywords (removing \texttt{semester} from accreditation triggers and adding \texttt{invoices}/\texttt{reconcile} to finance).
+
+Externally, we benchmarked eight classifiers on \textit{MASSIVE~v1.1} \cite{fitzgerald2023massive} across \texttt{en-US} ($N_{\text{test}}=2,953$, 21 duplicates removed), \texttt{te-IN} ($2,887$, 87 duplicates removed), and \texttt{hi-IN} ($2,841$, 133 duplicates removed), comparing sparse TF-IDF/Char3--5 linear models, calibrated SVM, English \texttt{all-MiniLM-L6-v2}, multilingual \texttt{paraphrase-mMiniLM-L12-v2}, \texttt{multilingual-e5-small} \cite{wang2024me5}, and validation-tuned \texttt{LangAware-CalibEnsemble} alongside tokenizer \texttt{[UNK]} and fertility diagnostics. Internally, we built a balanced $N=180$ institutional query suite spanning seven operational regimes: clean English (24), noisy English typos (24), native Telugu Unicode (24), native Hindi Devanagari (24), Romanized code-mixed Indic+English (30), out-of-domain rejection (30), and adversarial prompt injections (24) across eight target classes (\texttt{accreditation}, \texttt{student-success}, \texttt{timetable}, \texttt{admissions}, \texttt{finance}, \texttt{nirf}, \texttt{out-of-domain}, \texttt{security-blocked}).
+
+\section{Privacy-Aware Classroom Photo Attendance}
+Fig.~\ref{fig:cvarch} outlines the end-to-end classroom photo attendance pipeline reconciled onto \texttt{research/phase20-publication}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig09_cv_architecture.pdf}
+\caption{Consent-gated classroom photo attendance pipeline: dual student opt-in check, compressed browser/server ingest with bounded 90-day/semester-end purge, YuNet tiled detection, SFace 128-D L2-normalized extraction, Hungarian one-to-one matching with lookalike collision gating, faculty unknown-face triage, and student portal synchronization.}
+\label{fig:cvarch}
+\end{figure}
+
+When a faculty member uploads a single wide classroom image (supporting tiled crops for higher headcounts), \texttt{PhotoAttendanceService.js} invokes \texttt{classroom\_face\_matcher.py}:
+\begin{enumerate}
+    \item \textbf{Opt-In Consent Enforcement:} Database table \texttt{student\_privacy\_consents} restricts biometric template generation and gallery matching strictly to enrolled students holding active consent.
+    \item \textbf{Face Detection \& Feature Extraction:} OpenCV YuNet \cite{wu2023yunet} detects and aligns facial bounding boxes across full-frame and tiled windows, followed by 128-D L2-normalized SFace embeddings \cite{zhong2021sface}.
+    \item \textbf{Collision-Free One-to-One Assignment:} Rather than greedy per-face argmax matching (which can assign two distinct classroom faces to the same enrolled student), we solve maximum-weight bipartite matching via the Hungarian algorithm \cite{kuhn1955hungarian} on cosine similarities above threshold $\tau_{\cos}$, emitting faculty alerts for unmatched or ambiguous faces.
+    \item \textbf{Ephemeral Photo Retention:} Migration \texttt{039\_cv\_photo\_attendance.sql} persists only attendance ledger records and bounding-box summaries while enforcing configurable bounded retention (90-day default / semester-end erasure in \texttt{039\_cv\_photo\_attendance.sql}, with a 7-day faculty correction window) of raw classroom imagery and unknown-face crops.
+\end{enumerate}
+We transparently evaluate verification ROC/EER across all $79,800$ pairs ($1,800$ genuine, $78,000$ impostor) of the standard 400-image Olivetti benchmark \cite{samaria1994olivetti} alongside deterministic multi-face synthetic composites (12, 24, 36 faces, 10 unseen strangers, and controlled lighting/blur/occlusion/resolution perturbations). Because IRB-approved real classroom photography was unavailable in this environment, lab-composite accuracy is explicitly separated from unconstrained campus field performance.
+
+\section{Security and Reliability}
+Table~\ref{tab:owasp} maps \textit{EduFlowAI Phase~20} technical defenses against the OWASP API Security Top~10 (2023) \cite{owasp2023api} and NIST Zero Trust principles \cite{rose2020zerotrust}, while Table~\ref{tab:dpdp} strictly separates implemented technical safeguards from institutional legal obligations under India's DPDP Act, 2023 \cite{dpdp2023india}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig12_security_privacy_boundary.pdf}
+\caption{Zero-trust security boundary showing Redis fail-closed JWT revocation, early mount per-user rate limiting, immutable PostgreSQL~14.24 UUID tenant context propagation without client header trust, and explicit separation of software controls vs.\ institutional DPDP compliance.}
+\label{fig:secbound}
+\end{figure}
+
+As detailed in Fig.~\ref{fig:secbound}, Phase~20 resolves three concrete vulnerabilities verified via targeted unit and integration suites (\texttt{tests/unit/phase20OrchestrationAndSecurity.test.js}):
+\begin{itemize}
+    \item \textbf{Early Rate-Limiter Auth Ordering:} In \texttt{src/middleware/rateLimitPerUser.js}, global middleware previously executed before router-level \texttt{authMiddleware}, leaving \texttt{req.user} undefined and allowing authenticated traffic to bypass per-user quotas. Adding verified Bearer JWT extraction inside \texttt{resolveAuthenticatedUser()} alongside HTTP \texttt{Retry-After} headers restored deterministic quota enforcement (\texttt{100} OK / \texttt{50} HTTP~429 under $C=100$ single-user probe).
+    \item \textbf{Tenant Header-Spoofing Prevention:} In \texttt{src/db/pool.js}, \texttt{attachInstitution\allowbreak Context} now ignores \texttt{x-institution-id} headers or query overrides whenever \texttt{req.user} is authenticated, preserves UUID strings instead of unsafe \texttt{Number()} coercion, and enforces fail-closed context isolation in PostgreSQL~14.24 RLS policies.
+    \item \textbf{OIDC \& Auth Brute-Force Hardening:} \texttt{SSOService.js} verifies OIDC \texttt{issuer} and \texttt{audience} claims and restricts mock LDAP fallback strictly to explicit opt-in (\texttt{ALLOW\_MOCK\_LDAP=true} blocked in production); \texttt{AuthController.js} returns compliant \texttt{Retry-After} lockouts; production backend dependencies maintain zero advisories (\texttt{npm audit --omit=dev} = 0/0); and frontend remediation reduced \texttt{eduflow-core/web} production advisories from 11 to 2 residual \texttt{ws} transitive advisories (via \texttt{socket.io-client}) while achieving 0 ESLint errors.
+\end{itemize}
+
+\begin{table}[t]
+\centering
+\caption{OWASP API Security Top 10 (2023) Coverage \& Residual Risks}
+\label{tab:owasp}
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.0cm}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{2.3cm}@{}}
+\toprule
+\textbf{OWASP Risk} & \textbf{Implemented Phase~20 Defense} & \textbf{Residual Exposure} \\
+\midrule
+API1 Broken Object Level Auth & PG~14.24 UUID RLS + \texttt{attachInstitution\allowbreak Context} header-spoof block + pre-ranking RAG RBAC & Untrusted legacy DB scripts if RLS disabled \\
+API2 Broken Auth & Short-lived JWT, SHA-256 Redis blacklist (fail-closed 503), OIDC \texttt{iss/aud} check, lockout \texttt{Retry-After} & Single-node Redis without Sentinel/Cluster HA \\
+API4 Unrestricted Resource Consumption & Redis atomic Lua rate limiter + early Bearer JWT user resolution + Express 2048 backlog & CPU saturation ~5xx tail spikes at $C=500$ under load \\
+API8 Security Misconfiguration & Fail-fast 38 SQL migrations, \texttt{npm audit --omit=dev}=0 backend, Helmet headers, 0 web ESLint errors & 2 residual \texttt{ws} advisories in \texttt{eduflow-core/web} (down from 11) \\
+API10 Unsafe AI Input/Output & Prompt-injection regex in \texttt{IntentClassifier} (100\% block on $N=24$) + \texttt{GroundedResponseVerifier} & Paraphrased semantic/multilingual jailbreaks outside regex patterns \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{DPDP Act 2023: Technical Safeguards vs.\ Institutional Governance}
+\label{tab:dpdp}
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\noindent\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.0cm}>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{2.4cm}@{}}
+\toprule
+\textbf{DPDP Principle} & \textbf{Technical Mechanism Implemented} & \textbf{Institutional Duty (Outside Software)} \\
+\midrule
+Consent & Opt-in \texttt{student\_\allowbreak privacy\_\allowbreak consents} table checked before biometric face matching & Clear statutory consent notices in English/regional languages \& withdrawal UX audits \\
+Purpose & Facial vectors restricted to classroom attendance matching & Institutional policy prohibiting secondary surveillance \\
+Storage Limitation & 90-day default / semester-end raw upload purge (1--180~d configurable) in \texttt{039\_cv\_\allowbreak photo\_\allowbreak attendance.sql} & Regular backup media lifecycle erasure verification \\
+Security Safeguards & PG~14 UUID RLS, Redis SHA-256 revocation, Helmet, audit logs & Formal DPIA, Data Protection Officer appointment, CERT-In breach reporting \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\section{Experimental Setup}
+All experiments were executed locally on Ubuntu~22.04 (4-core CPU, 8~GB RAM profile) using Node.js, Python~3.10, PostgreSQL~14.24 (\texttt{db=eduflow\_phase19}, 104~tables, 38 migrations), and authenticated local Redis~6.0.16 (\texttt{maxmemory 64mb}). Baseline branch unification merged \texttt{research/phase19-independent-generalization} (\texttt{dd7bd7a}) and \texttt{demo/final-sprint} (\texttt{f314b57}) onto \texttt{research/phase20-publication} without altering protected Phase~18 commit \texttt{aa48d70}. Paired binary accuracy comparisons employ exact two-sided McNemar tests, 2,000-sample percentile bootstrap 95\% confidence intervals (CIs), Cohen's $h$ effect sizes, and family-wise Holm--Bonferroni correction ($\alpha=0.05$) implemented in \texttt{eval\_phase20\_statistics.py}. All scripts, raw CSVs, and per-query/per-student JSON outputs reside in \texttt{eduflow-backend/research/phase20/}.
+
+\section{Results and Discussion}
+
+\subsection{RAG Retrieval, Pre-Ranking RBAC, and Calibrated Abstention}
+Table~\ref{tab:rag_sciq} and Table~\ref{tab:rag_inst} summarize external \textit{SciQ} ($N=884$) and internal zero-overlap institutional QA ($N=240$ docs) results, visualized in Figs.~\ref{fig:ragcomp} and~\ref{fig:ragabstain}. Production deterministic hashing (\texttt{Prod-LexicalHash1536}) scores only 20.02\% Recall@1 on \textit{SciQ} and 10.94\% on institutional documents, while exposing unauthorized content on 100.0\% of adversarial access probes without pre-ranking RBAC. Conversely, \texttt{Hybrid-CalibBM25+mMiniLM} achieves 89.48\% R@1 and highest Recall@5 (97.62\%) and Recall@10 (98.30\%) on \textit{SciQ} (+69.46~pp vs.\ hashing, $p_{\text{Holm}}<10^{-179}$; +9.84~pp vs.\ dense alone, $p_{\text{Holm}}<10^{-20}$), though pure sparse BM25 wins top-1 exact-science matching by 3.05~pp due to technical terminology overlap ($p_{\text{Holm}}=0.0127$). On paraphrase-rich zero-overlap institutional docs, \texttt{Full-Phase20} attains 87.50\% R@1 (+76.56~pp vs.\ hashing, $p_{\text{Holm}}<10^{-13}$), 0.0\% unauthorized exposure, 93.75\% citation correctness, 90.62\% lexical grounding proxy, and raises OOD abstention F1 from 66.67\% (Phase~19 $b/b_{\max}$ rule) to 89.23\% (100.0\% precision, 80.56\% recall)---peaking at 95.89\% F1 at $\tau=0.30$ (Table~\ref{tab:abstain}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig04_rag_retrieval_comparison.pdf}
+\caption{Retrieval Recall@1/5, nDCG@5, and unauthorized exposure comparing \texttt{Prod-LexicalHash1536}, sparse BM25, dense \texttt{mMiniLM-L12}, and calibrated Phase~20 hybrid pipelines on \textit{SciQ} ($N=884$) and Zero-Overlap Institutional QA ($N=240$).}
+\label{fig:ragcomp}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig05_rag_abstention_calibration.pdf}
+\caption{Precision-recall-F1 tradeoff across abstention thresholds comparing Phase~19 unnormalized ratio normalization ($b/b_{\max}$) against Phase~20 bounded BM25 saturation calibration (answerability ROC-AUC~$=0.9983$).}
+\label{fig:ragabstain}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{SciQ External Retrieval Evaluation ($N=884$ Queries/Docs)}
+\label{tab:rag_sciq}
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+\textbf{Method} & \textbf{R@1\%} & \textbf{R@5\%} & \textbf{R@10\%} & \textbf{MRR} & \textbf{nDCG@5} & \textbf{p50 ms} \\
+\midrule
+Prod-LexicalHash1536 & 20.02 & 27.60 & 42.42 & 0.2477 & 0.2390 & 2.915 \\
+Dense-mMiniLM-L12 & 79.64 & 93.21 & 95.93 & 0.8543 & 0.8710 & 0.236 \\
+TF-IDF (1--2) & 92.31 & 97.06 & 97.62 & 0.9443 & 0.9504 & 4.099 \\
+BM25 ($k_1=1.5$) & \textbf{92.53} & 97.29 & 97.51 & \textbf{0.9471} & \textbf{0.9535} & 13.325 \\
+\textbf{Hybrid-CalibBM25+mMiniLM} & 89.48 & \textbf{97.62} & \textbf{98.30} & 0.9292 & 0.9404 & 13.073 \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\begin{table*}[t]
+\centering
+\caption{Zero-Overlap Institutional RAG Faithfulness, RBAC Security \& Abstention ($N=240$ Docs, 64 Valid, 36 OOD, 44 Probes)}
+\label{tab:rag_inst}
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\begin{tabular}{@{}lrrrrrrrrrr@{}}
+\toprule
+\textbf{Pipeline Variant} & \textbf{R@1\%} & \textbf{R@5\%} & \textbf{MRR} & \textbf{Cit\%} & \textbf{Grnd\%} & \textbf{Unauth\%} & \textbf{Abst.P\%} & \textbf{Abst.R\%} & \textbf{Abst.F1\%} & \textbf{p50 ms} \\
+\midrule
+Prod-LexicalHash1536 (NoAuth) & 10.94 & 39.06 & 0.2459 & 25.78 & 33.20 & 100.0 & 0.00 & 0.00 & 0.00 & 0.549 \\
+BM25 + PreRBAC & 75.00 & 93.75 & 0.8250 & 87.50 & 81.25 & 0.0 & 0.00 & 0.00 & 0.00 & 1.435 \\
+Dense-mMiniLM-L12 + PreRBAC & \textbf{90.62} & \textbf{96.88} & \textbf{0.9375} & \textbf{95.31} & \textbf{92.97} & 0.0 & 0.00 & 0.00 & 0.00 & 158.870 \\
+Hybrid-BM25+mMiniLM + PreRBAC & 87.50 & 96.88 & 0.9219 & 93.75 & 90.62 & 0.0 & 0.00 & 0.00 & 0.00 & 175.940 \\
+Full-Phase19 ($b/b_{\max} < 0.34$) & 84.38 & 93.75 & 0.8906 & 92.19 & 88.28 & 0.0 & 83.33 & 55.56 & 66.67 & 129.570 \\
+\textbf{Full-Phase20 (CalibAbst+Verifier)} & 87.50 & \textbf{96.88} & 0.9219 & 93.75 & 90.62 & \textbf{0.0} & \textbf{100.00} & \textbf{80.56} & \textbf{89.23} & 168.719 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table}[t]
+\centering
+\caption{RAG Abstention Calibration Sweep Across Thresholds ($N=36$ OOD Queries)}
+\label{tab:abstain}
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+\textbf{$\tau$} & \textbf{P19 P\%} & \textbf{P19 R\%} & \textbf{P19 F1\%} & \textbf{P20 P\%} & \textbf{P20 R\%} & \textbf{P20 F1\%} \\
+\midrule
+0.15 & 100.00 & 55.56 & 71.43 & 100.00 & 52.78 & 69.09 \\
+0.20 & 100.00 & 55.56 & 71.43 & 100.00 & 77.78 & 87.50 \\
+0.25 & 100.00 & 55.56 & 71.43 & \textbf{100.00} & 80.56 & 89.23 \\
+0.30 & 90.91 & 55.56 & 68.97 & 94.59 & \textbf{97.22} & \textbf{95.89} \\
+0.35 & 83.33 & 55.56 & 66.67 & 90.00 & 100.00 & 94.74 \\
+0.40 & 83.33 & 55.56 & 66.67 & 90.00 & 100.00 & 94.74 \\
+0.50 & 74.19 & 63.89 & 68.66 & 81.82 & 100.00 & 90.00 \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\subsection{Chronological OULAD Student Risk \& Fairness Mitigations}
+Fig.~\ref{fig:ouladtemp} and Table~\ref{tab:oulad} show temporal forecasting trajectories across $N_{\text{test}}=17,102$ student-disjoint enrollments. Histogram Gradient Boosting (HGB) ROC-AUC improves steadily from 0.7809 (Week~2) and 0.8241 (Week~4, 95\% CI $[0.8182, 0.8296]$, ECE 0.0311) to 0.8666 (Week~8), whereas removing students already formally unregistered before each cutoff reveals true active-cohort predictability (0.7079 $\to$ 0.7514 $\to$ 0.7907). In stark contrast, the retrospective Full-Term baseline reaches 0.9819 merely because end-of-term submission counts encode future outcomes. Dropping sensitive demographic attributes incurs a slight Week-4 accuracy drop ($-0.92$~pp, AUC $0.8149$ vs.\ $0.8241$, $p_{\text{Holm}}=0.00088$) that vanishes by Week~8 ($p_{\text{Holm}}=1.00$).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig06_oulad_temporal.pdf}
+\caption{OULAD chronological early-warning progression (Week~2, 4, 6, 8 vs.\ confounded Full-Term retrospective) reporting full-cohort and active-only ROC-AUC, PR-AUC, F1, and ECE.}
+\label{fig:ouladtemp}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{OULAD Chronological 2013$\to$2014 Risk Prediction ($N_{\text{test}}=17,102$)}
+\label{tab:oulad}
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}llrrrrr@{}}
+\toprule
+\textbf{Horizon} & \textbf{Model (Feature Set)} & \textbf{AUC} & \textbf{Act.AUC} & \textbf{PR-AUC} & \textbf{F1\%} & \textbf{ECE} \\
+\midrule
+Week 2 & HGB (With Demog.) & 0.7809 & 0.7079 & 0.8186 & 72.63 & 0.0209 \\
+Week 4 & LogReg (With Demog.) & 0.8003 & 0.7347 & 0.8062 & 74.99 & 0.0346 \\
+Week 4 & HGB (No Sensitive) & 0.8149 & 0.7396 & 0.8512 & 74.53 & 0.0316 \\
+Week 4 & HGB (With Demog.) & 0.8241 & 0.7514 & 0.8584 & 75.36 & 0.0311 \\
+Week 6 & HGB (With Demog.) & 0.8409 & 0.7652 & 0.8706 & 77.03 & 0.0386 \\
+Week 8 & HGB (With Demog.) & 0.8666 & 0.7907 & 0.8951 & 79.12 & 0.0285 \\
+Full Term & HGB (Retrospective) & 0.9819 & 0.9819 & 0.9863 & 93.63 & 0.0272 \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+Fairness mitigation results (Fig.~\ref{fig:ouladfair}, Table~\ref{tab:fairmit}) demonstrate a vital negative empirical lesson: while \texttt{PostProc\_EqualFPR\_25} lowers Week-4 FPR disparity on \texttt{gender} ($2.76 \to 0.64$~pp) and \texttt{age\_band} ($17.04 \to 10.74$~pp), applying validation-derived group cutoffs across fine socioeconomic bins \texttt{imd\_band} out-of-distribution \textit{worsens} demographic parity gap ($39.47 \to 51.12$~pp), FPR disparity ($35.16 \to 45.46$~pp), and worst-group FNR ($34.50\% \to 48.50\%$). By contrast, \texttt{Reweighted\_KamiranCalders} stably compresses Week-4 \texttt{imd\_band} $\Delta_{\text{DP}}$ to 16.48~pp ($2.40\times$ reduction), $\Delta_{\text{EO\_FPR}}$ to 6.57~pp ($5.35\times$ reduction), and $\max\text{FNR}$ to 25.50\% while retaining 0.8152 ROC-AUC.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig07_oulad_fairness_mitigation.pdf}
+\caption{Week-4 demographic parity ($\Delta_{\text{DP}}$), equalized FPR gap ($\Delta_{\text{EO\_FPR}}$), worst-group FNR, and ROC-AUC across three fairness mitigations, exposing OOD instability of Hardt post-processing on \texttt{imd\_band}.}
+\label{fig:ouladfair}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{OULAD Week-4 Fairness Mitigation Comparison Across Protected Slices}
+\label{tab:fairmit}
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}llrrrrr@{}}
+\toprule
+\textbf{Slice} & \textbf{Strategy} & \textbf{AUC} & \textbf{$\Delta_{\text{DP}}$} & \textbf{$\Delta_{\text{EO\_TPR}}$} & \textbf{$\Delta_{\text{EO\_FPR}}$} & \textbf{MaxFNR\%} \\
+\midrule
+\texttt{imd\_band} & Baseline (WithDemog) & 0.8241 & 39.47 & 20.29 & 35.16 & 34.50 \\
+\texttt{imd\_band} & DropSensitiveAttrs & 0.8069 & 18.73 & 8.16 & 8.97 & 27.00 \\
+\texttt{imd\_band} & \textbf{Kamiran--Calders} & 0.8152 & \textbf{16.48} & \textbf{5.77} & \textbf{6.57} & \textbf{25.50} \\
+\texttt{imd\_band} & PostProc\_EqualFPR\_25 & 0.8241 & 51.12 & 34.48 & 45.46 & 48.50 \\
+\midrule
+\texttt{age\_band} & Baseline (WithDemog) & 0.8241 & 21.34 & 13.62 & 17.04 & 32.61 \\
+\texttt{age\_band} & Kamiran--Calders & 0.8152 & 17.85 & \textbf{7.95} & 15.72 & \textbf{28.55} \\
+\texttt{age\_band} & PostProc\_EqualFPR\_25 & 0.8241 & \textbf{16.05} & 9.16 & \textbf{10.74} & 32.61 \\
+\midrule
+\texttt{gender} & Baseline / Rewt / Post & 0.824/0.815 & 2.29/6.08/5.4 & 4.83/7.2/7.7 & 2.76/2.65/0.6 & 24.2/26.8/30.2 \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\subsection{Multilingual MASSIVE v1.1 and Institutional Routing}
+Fig.~\ref{fig:multi} and Table~\ref{tab:routing} present external MASSIVE v1.1 cross-script performance alongside our $N=180$ institutional routing audit.
+
+On public \textit{MASSIVE~v1.1} (Table~\ref{tab:massive}), tokenizer diagnostics expose the root cause of cross-script neural collapse: English \texttt{all-MiniLM-L6-v2} maps 97.864\% of Telugu tokens to \texttt{[UNK]} (93.731\% zero-signal utterances), yielding 9.84\% accuracy (1.32\% Macro-F1), and loses 5.296\% of Hindi tokens (fertility 2.640 tokens/word, 39.99\% accuracy). Multilingual subword tokenizers (\texttt{mMiniLM-L12} and \texttt{mE5-small}) eliminate out-of-vocabulary collapse (0.031\% \texttt{[UNK]} on \texttt{te-IN}; 0.000\% on \texttt{hi-IN}), recovering Telugu to 74.09\% (\texttt{mE5-small}, $+64.25$~pp, $p_{\text{Holm}}=0$) and Hindi to 73.67\% (\texttt{mMiniLM-L12}, $+33.69$~pp, $p_{\text{Holm}}<10^{-188}$), while attaining lowest calibration error on English (0.0313 ECE). Notably, our experiments surface a clear pragmatic accuracy-vs-cost trade-off: validation-tuned \texttt{LangAware-CalibEnsemble} leads \texttt{en-US} accuracy (85.17\%) and exceeds 90.4\% selective precision at $\tau=0.40$ across all three scripts (91.77\% \texttt{en-US}, 91.94\% \texttt{te-IN}, 90.46\% \texttt{hi-IN}), whereas sparse \texttt{Hybrid-Word+Char+CalibSVM} retains highest full-coverage accuracy on Indic scripts (81.30\% \texttt{te-IN}, 81.49\% \texttt{hi-IN}) at $<0.1$~ms/query ($>1,500\times$ faster than ensemble CPU inference).
+
+\begin{table*}[t]
+\centering
+\caption{External MASSIVE v1.1 Cross-Script Intent Classification \& Calibration ($N_{\text{train}}=11,514$, Deduplicated Held-Out Tests)}
+\label{tab:massive}
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\noindent\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lrrrrrrrrrrrr@{}}
+\toprule
+ & \multicolumn{4}{c}{\textbf{en-US ($N_{\text{test}}=2,953$, 0\% UNK)}} & \multicolumn{4}{c}{\textbf{te-IN ($N_{\text{test}}=2,887$)}} & \multicolumn{4}{c}{\textbf{hi-IN ($N_{\text{test}}=2,841$)}} \\
+\cmidrule(lr){2-5}\cmidrule(lr){6-9}\cmidrule(lr){10-13}
+\textbf{Model} & \textbf{Acc\%} & \textbf{F1\%} & \textbf{ECE} & \textbf{Sel@.4} & \textbf{Acc\%} & \textbf{F1\%} & \textbf{ECE} & \textbf{ms/q} & \textbf{Acc\%} & \textbf{F1\%} & \textbf{ECE} & \textbf{ms/q} \\
+\midrule
+Word-TFIDF+LogReg & 79.48 & 74.23 & 0.0961 & 90.14 & 49.15 & 41.72 & 0.0537 & 0.008 & 57.97 & 51.37 & 0.0440 & 0.005 \\
+Char3-5-TFIDF+LogReg & 79.65 & 73.98 & 0.1110 & 89.97 & 77.35 & 71.16 & 0.1232 & 0.021 & 77.97 & 72.22 & 0.1370 & 0.015 \\
+Hybrid-Word+Char+LogReg & 81.37 & 76.42 & 0.0762 & 89.48 & 78.56 & 73.86 & 0.1125 & 0.020 & 76.94 & 68.59 & 0.0837 & 0.016 \\
+\textbf{Hybrid-Word+Char+CalibSVM} & 85.00 & \textbf{83.22} & 0.1248 & 89.67 & \textbf{81.30} & \textbf{77.17} & 0.1392 & 0.090 & \textbf{81.49} & \textbf{77.71} & 0.1363 & 0.066 \\
+\texttt{all-MiniLM-L6-v2}+LogReg & 80.77 & 72.51 & 0.0614 & 86.40 & 9.84* & 1.32* & 0.0111 & 14.341 & 39.99* & 29.14* & 0.0487 & 44.452 \\
+\texttt{mMiniLM-L12}+LogReg & 82.83 & 80.15 & \textbf{0.0313} & 86.61 & 56.53 & 43.47 & 0.1242 & 83.964 & 73.67 & 65.33 & 0.0754 & 67.068 \\
+\texttt{multilingual-e5-small}+LogReg & 81.54 & 71.83 & 0.0602 & 87.74 & 74.09 & 65.25 & 0.1260 & 69.781 & 70.01 & 55.71 & 0.1514 & 33.293 \\
+\textbf{LangAware-CalibEnsemble} & \textbf{85.17} & 81.66 & 0.1034 & \textbf{91.77} & 80.57 & 73.94 & 0.2235 & 153.766 & 80.54 & 72.20 & 0.1590 & 100.377 \\
+\bottomrule
+\multicolumn{13}{@{}l@{}}{\scriptsize *\texttt{all-MiniLM-L6-v2} exhibits 97.864\% \texttt{[UNK]} tokens on \texttt{te-IN} (93.731\% zero-signal utterances) and 5.296\% \texttt{[UNK]} tokens on \texttt{hi-IN}. Sel@.4: \texttt{te-IN} 91.94\%, \texttt{hi-IN} 90.46\%.}
+\end{tabular}
+}
+\end{table*}
+
+On the 7-regime institutional suite ($N=180$), naive English regex collapses completely on native Telugu (0.0\%), native Hindi (0.0\%), and prompt injections (0.0\%, overall accuracy 46.11\%). While standalone \texttt{MultilingualIntentRouter} achieves 99.21\% in-domain accuracy across English, Telugu, Hindi, typos, and code-mixed utterances, it lacks adversarial filtering (0\% on prompt injections, 83.89\% overall). Integrating regex security hardening inside \texttt{IntentClassifier+MLRouter} attains 96.11\% overall accuracy, 97.62\% in-domain accuracy, 96.24\% Macro-F1, 86.67\% OOD rejection, and 100.0\% prompt-injection blocking ($24/24$) at 0.564~ms p50 latency---leaving 3 in-domain cross-script ambiguities and 4 OOD false triggers honestly documented in Table~\ref{tab:routing}.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{fig08_multilingual_routing.pdf}
+\caption{Multilingual and institutional intent classification across (a) MASSIVE v1.1 external corpora (\texttt{en-US}, \texttt{te-IN}, \texttt{hi-IN}) and (b) seven institutional traffic regimes ($N=180$), demonstrating cross-script recovery and prompt-injection blocking.}
+\label{fig:multi}
+\end{figure*}
+
+\begin{table}[t]
+\centering
+\caption{Institutional Bilingual, Code-Mixed \& Adversarial Routing ($N=180$)}
+\label{tab:routing}
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Regime ($N$)} & \textbf{NaiveRegex} & \textbf{MLRouter} & \textbf{IntentCls+ML} & \textbf{Class F1\%} \\
+\midrule
+Clean English (24) & 83.33\% & 95.83\% & 95.83\% & Adm: 100.0 \\
+Noisy Typos EN (24) & 37.50\% & 100.00\% & 100.00\% & NIRF: 97.67 \\
+Native Telugu \texttt{te-IN} (24) & 0.00\% & 100.00\% & 95.83\% & SecBlk: 100.0 \\
+Native Hindi \texttt{hi-IN} (24) & 0.00\% & 100.00\% & 95.83\% & StuSuc: 97.67 \\
+Code-Mixed Transl. (30) & 80.00\% & 100.00\% & 100.00\% & Timetbl: 95.45 \\
+Out-of-Domain (30) & 100.00\% & 86.67\% & 86.67\% & Accred: 95.24 \\
+Adversarial Inject (24) & 0.00\% & 0.00\% & \textbf{100.00\%} & OOD: 91.23 \\
+\midrule
+\textbf{Overall / Macro-F1} & \textbf{46.11 / 47.32} & \textbf{83.89 / 79.81} & \textbf{96.11 / 96.24} & Fin: 92.68 \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\subsection{Classroom Vision Verification, Assignment, and Perturbations}
+Fig.~\ref{fig:cvres} and Table~\ref{tab:cvres} summarize YuNet+SFace performance across 79,800 Olivetti pairs (ROC-AUC 0.99984, PR-AUC 0.99697, Equal Error Rate 0.45\% at cosine threshold 0.4246) and synthetic classroom stress probes. At operating threshold $\tau_{\cos}=0.35$ (0.45), true acceptance reaches 99.83\% (99.22\%) at 2.46\% (0.25\%) false acceptance. Bipartite Hungarian assignment eliminates collisions (\texttt{0} vs.\ \texttt{1} collision on clean 23-face matching; \texttt{0} vs.\ \texttt{2} on lookalike stress), improving clean assignment from 95.65\% to 100.0\%. Crucially, Phase~20 remediated an initial tiled crowd boundary-duplication failure (previously \texttt{26/24} and \texttt{39/36} boxes): adding cross-tile IoMin (<0.70) and center-inside overlap suppression in \texttt{classroom\_face\_matcher.py} achieves 100.0\% face detection across 12-, 24-, and 36-seat composites with zero spurious duplicate alerts, while honestly retaining physical occlusion sensitivity under 40\% lower-face masking (cosine similarity drops from 0.7790 to 0.5643, yielding 19/20 matched faces vs.\ 20/20 under 25\% occlusion, dark lighting $\gamma=0.4$, overexposure $\gamma=1.8$, Blur $\sigma=3.0$, and 32~px low-resolution crops).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig10_cv_roc_threshold_perturbation.pdf}
+\caption{Olivetti 79,800-pair ROC/TAR-FAR curve (top) and synthetic perturbation similarity profiles (bottom), highlighting 40\% lower-face occlusion sensitivity.}
+\label{fig:cvres}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{YuNet+SFace+Hungarian Robustness \& Perturbation Stress Results}
+\label{tab:cvres}
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{Condition} & \textbf{Faces} & \textbf{Det.} & \textbf{Matched} & \textbf{Alerts} & \textbf{Mean Cos (Wall)} \\
+\midrule
+Lab 12-Face Composite & 12 & 12 & 8/8 enr. & 4 & 0.5940 (3.38 s) \\
+10 Unseen Strangers & 10 & 10 & 0 (0 FA) & 10 & 0.0000 (3.44 s) \\
+Crowd 12-Face Tiled & 12 & 12 & 11 & 1 & 0.7005 (2.66 s) \\
+Crowd 24-Face Tiled & 24 & \textbf{24}* & 24/24 & \textbf{0}* & 0.6733 (5.80 s) \\
+Crowd 36-Face Tiled & 36 & \textbf{36}* & 36/36 & \textbf{0}* & 0.6578 (11.62 s) \\
+Clean Alt-Pose ($N=20$) & 20 & 20 & 20/20 & 0 & 0.7790 (2.19 s) \\
+Dark ($\gamma=0.4$) / Blur ($\sigma=3$) & 20 & 20 & 20/20 & 0 & 0.773 / 0.706 \\
+LowRes Crop 32~px & 20 & 20 & 20/20 & 0 & 0.7171 (2.39 s) \\
+\textbf{Lower Occlusion 40\%} & 20 & 20 & \textbf{19/20} & 1 & \textbf{0.5643} (2.48 s) \\
+\bottomrule
+\multicolumn{6}{@{}l@{}}{\scriptsize *Post cross-tile IoMin+center-inside suppression (remediated from 26/24 and 39/36).}
+\end{tabular}
+}
+\end{table}
+
+\subsection{PG~14.24 RLS \& Redis~6.0.16 Resilience and Scalability}
+Live fault-injection verifies strict security guarantees (\texttt{Phase20\_Resilience\_Tests.csv}): disconnecting Redis when fail-closed mode is enabled (\texttt{AUTH\_FAIL\_CLOSED\_ON\_REDIS\_OUTAGE=true}) returns HTTP~503 (\texttt{AUTH\_SECURITY\_}\allowbreak\texttt{STORE\_UNAVAILABLE}) and recovers in 532.4~ms while keeping previously logged-out JWTs at HTTP~401; saturating a constrained PG~14 pool (\texttt{max=3}, $C=18$) fulfills \texttt{18/18} queries in 882.6~ms without crashes. Multi-user concurrency sweeps across $C\in\{1,10,50,100,250,500,1000\}$ (Fig.~\ref{fig:scale}, Table~\ref{tab:scale}) record zero errors across all 7 concurrency tiers in \texttt{combined\_pg14\_}\allowbreak\texttt{redis\_rag\_warm} (up to $C=1000$ at 136.73~req/s mean, p95 3,494.13~ms) and zero errors through $C=500$ under cold cache. Crucially, isolated runs on the shared 4-core CPU host experienced transient HTTP~5xx bursts at $C=500$ in \texttt{api\_multiuser\_rag\_off} (10.47\% mean errors including 95 HTTP~429s and 62 HTTP~5xxs) and \texttt{pg14\_rls\_live} (7.87\% mean errors, 118 HTTP~5xxs), confirming single-node CPU saturation limits rather than masking tail instabilities.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig11_pg14_redis_scalability.pdf}
+\caption{Throughput, p95 latency, and error rates across multi-user concurrency ($C=1..1000$) on live PostgreSQL~14.24 RLS + Redis~6.0.16, highlighting zero-error warmed operation at $C=1000$ alongside honest single-host $C=500$ tail errors.}
+\label{fig:scale}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Live PG~14.24 + Redis~6.0.16 Concurrency Means (3 Runs/Point)}
+\label{tab:scale}
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+\textbf{Profile} & \textbf{$C$} & \textbf{OK/Tot} & \textbf{429} & \textbf{5xx} & \textbf{RPS} & \textbf{p95 ms} \\
+\midrule
+Single-User Rate Probe & 100 & 100/150 & 50 & 0 & 27.10 & 2615.5 \\
+Combined Warm (PG+Redis+RAG) & 50 & 450/450 & 0 & 0 & 151.50 & 365.8 \\
+Combined Warm (PG+Redis+RAG) & 500 & 1500/1500 & 0 & 0 & 105.73 & 4678.3 \\
+\textbf{Combined Warm (PG+Redis+RAG)} & \textbf{1000} & \textbf{1500/1500} & \textbf{0} & \textbf{0} & \textbf{136.73} & \textbf{3494.1} \\
+Combined Cold (PG+Redis+RAG) & 500 & 1500/1500 & 0 & 0 & 101.93 & 4704.2 \\
+API Uncached (RAG Off) & 500 & 1343/1500 & 95 & 62 & 77.23 & 5319.8 \\
+PG14 RLS Live Only & 500 & 1382/1500 & 0 & 118 & 66.80 & 6722.8 \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\subsection{Holm--Bonferroni Statistical Significance Summary}
+Table~\ref{tab:stats} compiles representative paired McNemar, 2,000-sample bootstrap 95\% CI, Cohen's $h$, and full 28-hypothesis family-wise Holm--Bonferroni adjusted results (\texttt{Phase20\_Statistical\_Tests.csv}). Note how strict 28-test multiple-comparison adjustment reveals genuine nuance: across large-sample benchmarks (MASSIVE $N\approx 2,900$, SciQ $N=884$, Institutional Routing $N=180$), architecture gains achieve $p_{\text{Holm}}<0.001$; whereas on the smaller $N=64$ zero-overlap Institutional QA set, \texttt{Full-Phase20} vs.\ \texttt{BM25+PreRBAC} ($+12.50$~pp, raw $p=0.0078$) sits just above significance ($p_{\text{Holm}}=0.0547$) after family-wise correction, preventing overclaiming on modest sample sizes.
+
+\begin{table*}[t]
+\centering
+\caption{Representative Family-Wise Holm--Bonferroni Paired Statistical Comparisons (28 Total Hypotheses)}
+\label{tab:stats}
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\begin{tabular}{@{}llrrrrr@{}}
+\toprule
+\textbf{Domain ($N$)} & \textbf{Comparison} & \textbf{$\Delta$ (pp)} & \textbf{95\% Boot CI} & \textbf{Cohen's $h$} & \textbf{$p_{\text{Holm}}$} & \textbf{Sig.} \\
+\midrule
+MASSIVE \texttt{en-US} ($2,953$) & LangAwareEnsemble vs \texttt{all-MiniLM-L6-v2} & $+4.40$ & $[+3.12, +5.62]$ & $0.1173$ & $1.51\times 10^{-10}$ & True \\
+MASSIVE \texttt{te-IN} ($2,887$) & \texttt{mE5-small} vs \texttt{all-MiniLM-L6-v2} & $+64.25$ & $[+62.45, +66.09]$ & $1.4355$ & $0.00$ ($<10^{-300}$) & True \\
+MASSIVE \texttt{te-IN} ($2,887$) & LangAwareEnsemble vs \texttt{all-MiniLM-L6-v2} & $+70.73$ & $[+69.14, +72.46]$ & $1.5905$ & $0.00$ ($<10^{-300}$) & True \\
+MASSIVE \texttt{hi-IN} ($2,841$) & \texttt{mMiniLM-L12} vs \texttt{all-MiniLM-L6-v2} & $+33.69$ & $[+31.68, +35.83]$ & $0.6948$ & $7.38\times 10^{-189}$ & True \\
+MASSIVE \texttt{hi-IN} ($2,841$) & LangAwareEnsemble vs Hybrid+LogReg & $+3.59$ & $[+2.39, +4.82]$ & $0.0878$ & $2.90\times 10^{-8}$ & True \\
+SciQ RAG ($884$) & Hybrid-Calib vs Prod-LexicalHash1536 & $+69.46$ & $[+66.40, +72.62]$ & $1.5531$ & $8.09\times 10^{-180}$ & True \\
+SciQ RAG ($884$) & Hybrid-Calib vs Dense-mMiniLM-L12 & $+9.84$ & $[+7.69, +11.99]$ & $0.2757$ & $1.63\times 10^{-20}$ & True \\
+SciQ RAG ($884$) & Hybrid-Calib vs BM25 ($k_1=1.5$) & $-3.05$ & $[-4.86, -1.36]$ & $-0.1071$ & $0.0146$ & True \\
+SciQ RAG ($884$) & Hybrid-Calib vs TF-IDF (1--2) & $-2.83$ & $[-4.86, -0.90]$ & $-0.0986$ & $0.0580$ & False \\
+Inst.\ QA ($64$) & Full-Phase20 vs Prod-LexicalHash1536 & $+76.56$ & $[+65.62, +87.50]$ & $1.7447$ & $6.39\times 10^{-14}$ & True \\
+Inst.\ QA ($64$) & Full-Phase20 vs BM25+PreRBAC & $+12.50$ & $[+4.69, +21.88]$ & $0.3245$ & $0.0547$ & False \\
+OULAD Wk4 ($17,102$) & HGB WithDemog vs NoSensitiveAttrs & $+0.92$ & $[+0.45, +1.37]$ & $0.0206$ & $1.10\times 10^{-3}$ & True \\
+OULAD Wk8 ($17,102$) & HGB WithDemog vs NoSensitiveAttrs & $-0.20$ & $[-0.59, +0.18]$ & $-0.0048$ & $1.0000$ & False \\
+Inst.\ Routing ($180$) & IntentClassifier+ML vs NaiveRegex & $+50.00$ & $[+42.22, +58.33]$ & $1.2516$ & $4.76\times 10^{-22}$ & True \\
+Inst.\ Routing ($180$) & IntentClassifier+ML vs MLRouter Only & $+12.22$ & $[+6.67, +17.78]$ & $0.4291$ & $3.02\times 10^{-4}$ & True \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{Limitations and Threats to Validity}
+We summarize concrete validity boundaries identified during independent auditing:
+\begin{itemize}
+    \item \textbf{Internal \& Construct Validity:} First, production \texttt{AdvancedRagService.js} executes \texttt{lexical-hash-1536-v1} hashing by default unless wired to a live dense embedding service, whereas benchmarked dense Recall@1 (90.62\%) used \texttt{paraphrase-multilingual-MiniLM-L12-v2} in Python. Second, institutional RAG faithfulness (\texttt{90.62\%}) relies on deterministic keyword/entity matching (\texttt{GroundedResponseVerifier}), not human expert grading or neural NLI entailment. Third, AI provider failover logic was verified with fault-injected provider doubles rather than live commercial API keys due to cost/secret constraints.
+    \item \textbf{External Validity:} Classroom CV experiments used Olivetti ($N=400$) faces and synthetic multi-face composites rather than IRB-approved live university lecture photographs; field lighting glare, severe off-angle head poses, and crowd overlap beyond 36 seats remain untested in situ.
+    \item \textbf{Scalability \& Software Hygiene:} Benchmarks ran on a single 4-core CPU host where \texttt{C=500} induced transient HTTP~5xx tail spikes (\texttt{62}--\texttt{118} requests across 3 runs). While \texttt{eduflow-backend} holds zero production npm advisories, core backend tests pass (\texttt{229/229} integration, \texttt{15/15} Phase~20/session security checks, and \texttt{453} unit suite checks after guarding \texttt{Retry-After} headers), and frontend checks pass (\texttt{171/171} Jest suites / \texttt{650/650} tests, \texttt{0} ESLint errors, Vite build green), \texttt{eduflow-core/web} retains 2 residual transitive production advisories on \texttt{ws} (via \texttt{socket.io-client}) requiring major-version upgrades outside non-breaking remediation.
+    \item \textbf{Statistical \& Legal Limits:} Even after Holm--Bonferroni correction across MASSIVE, RAG, OULAD, and Routing hypotheses, institutional QA corpora ($N=64$ valid, $N=36$ OOD, $N=180$ routing) reflect curated benchmarks requiring ongoing telemetry validation. Technical consent schemas and bounded retention purges (default 90-day / semester-end) do not substitute for institutional DPDP Data Protection Impact Assessments or governance committees.
+\end{itemize}
+
+\section{Conclusion}
+Through code reconciliation onto \texttt{research/phase20-publication}, targeted cryptographic/orchestration hardening, and multi-domain external and internal benchmarking, \textit{EduFlowAI Phase~20} demonstrates how deterministic engineering guardrails, calibrated retrieval/abstention, OOD-tested fairness reweighting, and ephemeral consent-gated computer vision interact in an educational compliance architecture. Crucially, preserving negative empirical findings---such as Hardt post-processing failure on \texttt{imd\_band}, parity between single-pass RAG verification and unvalidated multi-agent routing, 40\% lower-face occlusion sensitivity, and shared-CPU $C=500$ saturation---provides a reproducible baseline for future real-campus field trials and NLI-backed answer verification.
+
+\balance
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

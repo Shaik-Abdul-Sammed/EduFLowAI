@@ -1,0 +1,10 @@
+language,encoder,n_utts,unk_token_rate_pct,zero_signal_utt_pct,fertility_tokens_per_word
+en-US,all-MiniLM-L6-v2,2953,0.0,0.0,1.083
+en-US,paraphrase-multilingual-MiniLM-L12-v2,2953,0.0,0.0,1.177
+en-US,multilingual-e5-small,2953,0.0,0.0,1.177
+te-IN,all-MiniLM-L6-v2,2887,97.864,93.731,1.015
+te-IN,paraphrase-multilingual-MiniLM-L12-v2,2887,0.031,0.0,1.907
+te-IN,multilingual-e5-small,2887,0.031,0.0,1.907
+hi-IN,all-MiniLM-L6-v2,2841,5.296,0.352,2.64
+hi-IN,paraphrase-multilingual-MiniLM-L12-v2,2841,0.0,0.0,1.292
+hi-IN,multilingual-e5-small,2841,0.0,0.0,1.292

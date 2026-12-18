@@ -1,0 +1,4 @@
+test,mode,status,during_fault,post_recovery
+redis_fail_closed_outage_and_recovery,"AUTH_FAIL_CLOSED_ON_REDIS_OUTAGE=true",PASS,"http=503 code=AUTH_SECURITY_STORE_UNAVAILABLE","http=200 revoked_still_401=401 recovery_ms=532.4"
+redis_fail_open_degraded_and_recovery,"AUTH_FAIL_CLOSED_ON_REDIS_OUTAGE=false",PASS,"http=200 rl_mode=degraded_memory","http=200 store_ready=true"
+pg14_pool_saturation_max3_c18,"PostgreSQL 14.24 max=3",PASS,"fulfilled=18/18 queue_wall_ms=882.6","health_ok=1"

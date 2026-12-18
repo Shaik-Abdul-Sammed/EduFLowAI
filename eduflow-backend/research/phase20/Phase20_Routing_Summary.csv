@@ -1,0 +1,4 @@
+model,n_total,overall_acc_pct,indomain_acc_pct,macro_f1_pct,p50_ms,p95_ms
+Naive-English-Regex,180,46.11,42.06,47.32,0.0215,0.3691
+MultilingualIntentRouter,180,83.89,99.21,79.81,3.188,12.1606
+IntentClassifier+MLRouter,180,96.11,97.62,96.24,0.5637,3.7436

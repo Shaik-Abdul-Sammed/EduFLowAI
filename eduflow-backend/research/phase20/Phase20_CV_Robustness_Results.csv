@@ -1,0 +1,16 @@
+experiment,condition,n_faces,detected_faces,detection_rate_pct,matched_tp,non_class_alerts,mean_cosine,min_cosine,max_cosine,wall_ms
+Lab_12Face_Composite_Baseline,clean_12faces_8enr_2wrong_2out,12,12,100.0,8,4,0.594,0.4261,0.7513,3380.1
+Crowd_Density_Sweep,crowd_12_faces_4cols,12,12,100.0,11,1,0.7005,0.5727,0.7995,2664.7
+Crowd_Density_Sweep,crowd_24_faces_6cols,24,24,100.0,24,0,0.6733,0.4867,0.8303,5799.8
+Crowd_Density_Sweep,crowd_36_faces_6cols,36,36,100.0,36,0,0.6578,0.4675,0.8332,11615.8
+NonEnrolled_ZeroFalseAccept,10_strangers_vs_10_roster,10,10,100.0,0,10,0.0,0.0,0.0,3438.2
+Perturbation_Sensitivity,Clean_AltPose_Idx4,20,20,100.0,20,0,0.779,0.4711,0.9398,2194.7
+Perturbation_Sensitivity,SeverePose_HorizontalMirror,20,20,100.0,20,0,0.7741,0.536,0.9129,2515.7
+Perturbation_Sensitivity,Illumination_Dark_Gamma0.4,20,20,100.0,20,0,0.7732,0.5381,0.9197,3142.1
+Perturbation_Sensitivity,Illumination_Overexposed_Gamma1.8,20,20,100.0,20,0,0.7732,0.4198,0.9009,2186.3
+Perturbation_Sensitivity,GaussianBlur_Sigma1.5,20,20,100.0,20,0,0.7701,0.4851,0.8935,1936.0
+Perturbation_Sensitivity,GaussianBlur_Sigma3.0,20,20,100.0,20,0,0.7058,0.4314,0.8256,1911.9
+Perturbation_Sensitivity,LowerFaceOcclusion_25pct,20,20,100.0,20,0,0.704,0.4429,0.84,2171.9
+Perturbation_Sensitivity,LowerFaceOcclusion_40pct,20,20,100.0,19,1,0.5643,0.3102,0.7726,2476.4
+Perturbation_Sensitivity,LowRes_Crop_48px,20,20,100.0,20,0,0.7617,0.4949,0.8883,2764.9
+Perturbation_Sensitivity,LowRes_Crop_32px,20,20,100.0,20,0,0.7171,0.4455,0.8324,2385.8

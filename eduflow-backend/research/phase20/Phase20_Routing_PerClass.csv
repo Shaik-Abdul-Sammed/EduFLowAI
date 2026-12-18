@@ -1,0 +1,9 @@
+class_label,support,tp,fp,fn,precision_pct,recall_pct,f1_pct
+accreditation,21,20,1,1,95.24,95.24,95.24
+student-success,21,21,1,0,95.45,100,97.67
+timetable,21,21,2,0,91.3,100,95.45
+admissions,21,21,0,0,100,100,100
+finance,21,19,1,2,95,90.48,92.68
+nirf,21,21,1,0,95.45,100,97.67
+out-of-domain,30,26,1,4,96.3,86.67,91.23
+security-blocked,24,24,0,0,100,100,100

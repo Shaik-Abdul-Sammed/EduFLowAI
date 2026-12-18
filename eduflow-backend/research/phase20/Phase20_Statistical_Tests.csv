@@ -1,0 +1,29 @@
+domain,comparison,n,metric_A_pct,metric_B_pct,wins_A,wins_B,delta_pp,ci95_delta,cohens_h,p_mcnemar_raw,p_mcnemar_holm,significant_holm_0.05
+"MASSIVE (en-US, N=2953)",LangAware-CalibEnsemble(w=0.5/0.5/0.0) vs all-MiniLM-L6-v2+LogReg,2953,85.17,80.77,248,118,4.4,"[3.12, 5.62]",0.1173,9.460808948984399e-12,1.5137294318375038e-10,True
+"MASSIVE (en-US, N=2953)",paraphrase-mMiniLM-L12+LogReg(C=8.0) vs all-MiniLM-L6-v2+LogReg,2953,82.83,80.77,212,151,2.07,"[0.81, 3.32]",0.0536,0.00160116900285685,0.014410521025711649,True
+"MASSIVE (en-US, N=2953)",multilingual-e5-small+LogReg(C=8.0) vs all-MiniLM-L6-v2+LogReg,2953,81.54,80.77,171,148,0.78,"[-0.41, 1.90]",0.0199,0.21797560962097373,1.0,False
+"MASSIVE (en-US, N=2953)",LangAware-CalibEnsemble(w=0.5/0.5/0.0) vs Hybrid-Word+Char+LogReg,2953,85.17,81.37,185,73,3.79,"[2.71, 4.84]",0.1018,2.177284136317913e-12,3.701383031740452e-11,True
+"MASSIVE (en-US, N=2953)",paraphrase-mMiniLM-L12+LogReg(C=8.0) vs Word-TFIDF+LogReg(C=5.0),2953,82.83,79.48,298,199,3.35,"[1.76, 4.84]",0.0858,1.0356156254793242e-05,0.00013463003131231215,True
+"MASSIVE (te-IN, N=2887)",LangAware-CalibEnsemble(w=0.5/0.2/0.3) vs all-MiniLM-L6-v2+LogReg,2887,80.57,9.84,2062,20,70.73,"[69.14, 72.46]",1.5905,0.0,0.0,True
+"MASSIVE (te-IN, N=2887)",paraphrase-mMiniLM-L12+LogReg(C=3.0) vs all-MiniLM-L6-v2+LogReg,2887,56.53,9.84,1397,49,46.69,"[44.86, 48.70]",1.0637,0.0,0.0,True
+"MASSIVE (te-IN, N=2887)",multilingual-e5-small+LogReg(C=8.0) vs all-MiniLM-L6-v2+LogReg,2887,74.09,9.84,1890,35,64.25,"[62.45, 66.09]",1.4355,0.0,0.0,True
+"MASSIVE (te-IN, N=2887)",LangAware-CalibEnsemble(w=0.5/0.2/0.3) vs Hybrid-Word+Char+LogReg,2887,80.57,78.56,121,63,2.01,"[1.11, 2.98]",0.0498,2.286001510909833e-05,0.00027432018130917995,True
+"MASSIVE (te-IN, N=2887)",paraphrase-mMiniLM-L12+LogReg(C=3.0) vs Word-TFIDF+LogReg(C=5.0),2887,56.53,49.15,641,428,7.38,"[5.13, 9.66]",0.1479,7.763877098001663e-11,1.1645815647002496e-09,True
+"MASSIVE (hi-IN, N=2841)",LangAware-CalibEnsemble(w=0.5/0.5/0.0) vs all-MiniLM-L6-v2+LogReg,2841,80.54,39.99,1215,63,40.55,"[38.68, 42.45]",0.8586,2.2244274730617263e-277,5.5610686826543155e-276,True
+"MASSIVE (hi-IN, N=2841)",paraphrase-mMiniLM-L12+LogReg(C=3.0) vs all-MiniLM-L6-v2+LogReg,2841,73.67,39.99,1083,126,33.69,"[31.68, 35.83]",0.6948,3.0745831649943313e-190,7.378999595986395e-189,True
+"MASSIVE (hi-IN, N=2841)",multilingual-e5-small+LogReg(C=8.0) vs all-MiniLM-L6-v2+LogReg,2841,70.01,39.99,975,122,30.02,"[28.02, 32.03]",0.6134,1.0077121830917432e-165,2.216966802801835e-164,True
+"MASSIVE (hi-IN, N=2841)",LangAware-CalibEnsemble(w=0.5/0.5/0.0) vs Hybrid-Word+Char+LogReg,2841,80.54,76.94,196,94,3.59,"[2.39, 4.82]",0.0878,2.0741568324083748e-09,2.9038195653717246e-08,True
+"MASSIVE (hi-IN, N=2841)",paraphrase-mMiniLM-L12+LogReg(C=3.0) vs Word-TFIDF+LogReg(C=5.0),2841,73.67,57.97,705,259,15.7,"[13.59, 17.67]",0.333,2.5130263231074493e-48,5.277355278525643e-47,True
+SciQ RAG (N=884),Hybrid-CalibBM25+mMiniLM vs Prod-LexicalHash1536,884,89.48,20.02,616,2,69.46,"[66.40, 72.62]",1.5531,3.5167708773647984e-181,8.088573017939036e-180,True
+SciQ RAG (N=884),Hybrid-CalibBM25+mMiniLM vs Dense-mMiniLM-L12,884,89.48,79.64,92,5,9.84,"[7.69, 11.99]",0.2757,8.590765687358437e-22,1.632245480598103e-20,True
+SciQ RAG (N=884),Hybrid-CalibBM25+mMiniLM vs TF-IDF(1-2),884,89.48,92.31,31,56,-2.83,"[-4.86, -0.90]",-0.0986,0.009673218547269866,0.058039311283619194,False
+SciQ RAG (N=884),Hybrid-CalibBM25+mMiniLM vs BM25(k1=1.5),884,89.48,92.53,22,49,-3.05,"[-4.86, -1.36]",-0.1071,0.0018204049356112858,0.014563239484890286,True
+Institutional RAG Zero-Overlap (N=64),Full-Phase20 vs Prod-LexicalHash1536(NoAuth),64,87.5,10.94,49,0,76.56,"[65.62, 87.50]",1.7447,3.552713678800501e-15,6.394884621840902e-14,True
+Institutional RAG Zero-Overlap (N=64),Full-Phase20 vs BM25+PreRBAC,64,87.5,75.0,8,0,12.5,"[4.69, 21.88]",0.3245,0.0078125,0.0546875,False
+Institutional RAG Zero-Overlap (N=64),Full-Phase20 vs Dense-mMiniLM-L12+PreRBAC,64,87.5,90.62,2,4,-3.12,"[-10.94, 4.69]",-0.1004,0.6875,1.0,False
+Institutional RAG Zero-Overlap (N=64),Full-Phase20 vs Hybrid-BM25+mMiniLM+PreRBAC,64,87.5,87.5,0,0,0.0,"[0.00, 0.00]",0.0,1.0,1.0,False
+Institutional RAG Zero-Overlap (N=64),Full-Phase20 vs Full-Phase19-UnnormalizedRule(b/bmax<0.34),64,87.5,84.38,2,0,3.12,"[0.00, 7.81]",0.09,0.5,1.0,False
+OULAD week4_day28 (N=17102),"HGB WithDemographics vs NoSensitiveAttrs (AUC 0.8241 vs 0.8149, delta=+0.0091)",17102,73.21,72.29,893,736,0.92,"[0.45, 1.37]",0.0206,0.0001097789814336489,0.001097789814336489,True
+OULAD week8_day56 (N=17102),"HGB WithDemographics vs NoSensitiveAttrs (AUC 0.8666 vs 0.8615, delta=+0.0051)",17102,77.32,77.52,521,555,-0.2,"[-0.59, 0.18]",-0.0048,0.31440421627372905,1.0,False
+Institutional Routing (N=180),IntentClassifier+MLRouter vs Naive-English-Regex,180,96.11,46.11,94,4,50.0,"[42.22, 58.33]",1.2516,2.378717289651507e-23,4.757434579303014e-22,True
+Institutional Routing (N=180),IntentClassifier+MLRouter vs MultilingualIntentRouter,180,96.11,83.89,25,3,12.22,"[6.67, 17.78]",0.4291,2.744048833847046e-05,0.00030184537172317505,True

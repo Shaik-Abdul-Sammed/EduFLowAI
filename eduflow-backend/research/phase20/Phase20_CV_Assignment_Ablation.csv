@@ -1,0 +1,5 @@
+scenario,method,collisions,attendance_acc_pct
+Clean_23Faces_25Roster,Greedy_Argmax,1,95.65
+Clean_23Faces_25Roster,Hungarian_1to1_Margin,0,100.0
+NearLookalike_Collision_Stress,Greedy_Argmax,2,
+NearLookalike_Collision_Stress,Hungarian_1to1_Margin,0,
