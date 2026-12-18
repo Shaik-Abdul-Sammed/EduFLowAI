@@ -52,7 +52,14 @@ export default function Sidebar({ isOpen, setOpen }) {
       >
         <style>{`
           @media (min-width: 992px) {
-            .sidebar { transform: translateX(0) !important; }
+            .sidebar {
+              position: sticky !important;
+              top: 0 !important;
+              left: auto !important;
+              flex-shrink: 0 !important;
+              align-self: flex-start !important;
+              transform: translateX(0) !important;
+            }
           }
           .sidebar-link > span:last-child {
             overflow: hidden;

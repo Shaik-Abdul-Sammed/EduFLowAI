@@ -88,9 +88,6 @@ export default function Layout({ routes }) {
         transition: 'margin-left 0.3s ease'
       }} className="main-content-wrapper">
         <style>{`
-          @media (min-width: 992px) {
-            .main-content-wrapper { margin-left: 260px !important; }
-          }
           @media (max-width: 768px) {
             .main-content-area { padding: 0.75rem !important; }
           }

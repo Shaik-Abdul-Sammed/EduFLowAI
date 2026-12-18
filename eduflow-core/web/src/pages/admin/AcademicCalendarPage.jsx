@@ -657,7 +657,7 @@ export default function AcademicCalendarPage() {
   const eDays = calendarData?.evenSemester?.totalWorkingDays || calendarData?.evenSemester?.workingDays || totalWorkingDaysRequired || 92
 
   return (
-    <div className="container-fluid py-4 px-4 bg-light min-vh-100">
+    <div className="container-fluid py-3 px-2 px-lg-3 bg-light min-vh-100">
       {/* Header */}
       <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
         <div>
@@ -750,7 +750,7 @@ export default function AcademicCalendarPage() {
       <div className="card border-0 shadow-sm mb-4">
         <div className="card-body p-3">
           <div className="row g-3 align-items-center">
-            <div className="col-12 col-md-4">
+            <div className="col-12 col-md-6 col-xl-4">
               <label className="form-label small fw-bold text-muted mb-1">Academic Year</label>
               <div className="d-flex align-items-center gap-1">
                 <button
@@ -766,7 +766,7 @@ export default function AcademicCalendarPage() {
                   className="form-select form-select-sm"
                   value={academicYear}
                   onChange={(e) => setAcademicYear(e.target.value)}
-                  style={{ minWidth: '150px' }}
+                  style={{ minWidth: '130px' }}
                 >
                   {generateAcademicYearOptions(2018, 2038).map((opt) => (
                     <option key={opt.value} value={opt.value}>
@@ -785,7 +785,7 @@ export default function AcademicCalendarPage() {
                 </button>
               </div>
             </div>
-            <div className="col-12 col-md-4">
+            <div className="col-12 col-md-6 col-xl-4">
               <label htmlFor="state-holiday-rule-select" className="form-label small fw-bold text-muted mb-1">State Holiday Rule</label>
               <select
                 id="state-holiday-rule-select"
@@ -809,10 +809,10 @@ export default function AcademicCalendarPage() {
                 <option value="DL">Delhi NCR</option>
               </select>
             </div>
-            <div className="col-12 col-md-4 d-flex align-items-end justify-content-md-end">
-              <div className="text-end">
+            <div className="col-12 col-xl-4 d-flex align-items-center justify-content-xl-end">
+              <div className="text-xl-end">
                 <span className="small text-muted d-block">UGC/AICTE Norm Check:</span>
-                <span className="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">
+                <span className="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 text-wrap">
                   ✓ Compliant (≥ 90 Working Days / Sem)
                 </span>
               </div>
