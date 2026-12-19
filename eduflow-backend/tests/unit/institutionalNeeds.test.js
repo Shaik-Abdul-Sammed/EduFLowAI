@@ -146,15 +146,15 @@ test('Institutional Operations & 100 Real-World Needs Test Suite', async (t) => 
   })
 
   // --- Phase 7: Parent Engagement (Needs 61–70) ---
-  await t.test('Phase 7: Multilingual Parent Notice produces accurate regional language text', () => {
-    const teRes = ParentEngagementService.dispatchMultilingualParentNotice({ language: 'te' })
+  await t.test('Phase 7: Multilingual Parent Notice produces accurate regional language text', async () => {
+    const teRes = await ParentEngagementService.dispatchMultilingualParentNotice({ language: 'te' })
     assert.match(teRes.messageText, /హాజరు శాతం/)
-    const hiRes = ParentEngagementService.dispatchMultilingualParentNotice({ language: 'hi' })
+    const hiRes = await ParentEngagementService.dispatchMultilingualParentNotice({ language: 'hi' })
     assert.match(hiRes.messageText, /उपस्थिति/)
   })
 
-  await t.test('Phase 7: Hostel Outing Permission generates interactive approval buttons', () => {
-    const res = ParentEngagementService.processHostelOutingPermission({})
+  await t.test('Phase 7: Hostel Outing Permission generates interactive approval buttons', async () => {
+    const res = await ParentEngagementService.processHostelOutingPermission({})
     assert.equal(res.guardianApprovalStatus, 'PENDING_GUARDIAN_SIGN_OFF')
     assert.equal(res.whatsappInteractiveButtons.length, 2)
   })

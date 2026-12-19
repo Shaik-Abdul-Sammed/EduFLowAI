@@ -147,20 +147,29 @@ export async function wakeUpFetch(url, options = {}) {
 
   try {
     const res = await fetch(targetUrl, mergedOptions)
+    // Never retry rate limits (429) — retrying worsens backoff windows and keeps banners stuck
+    if (res.status === 429) {
+      hideWakeUpBanner()
+      return res
+    }
     // Render returns 502/503/504 while warming up
     if (res.status === 502 || res.status === 503 || res.status === 504) {
       showWakeUpBanner('Server is waking up... Please wait a moment.')
-      await new Promise((resolve) => setTimeout(resolve, 3000))
+      await new Promise((resolve) => setTimeout(resolve, 2500))
       const retryRes = await fetch(targetUrl, mergedOptions)
       hideWakeUpBanner()
       return retryRes
     }
     hideWakeUpBanner()
     return res
-  } catch {
-    // Network error or offline
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      hideWakeUpBanner()
+      throw err
+    }
+    // Network error or cold-start wake-up retry once
     showWakeUpBanner('Server is waking up... Please wait a moment.')
-    await new Promise((resolve) => setTimeout(resolve, 3000))
+    await new Promise((resolve) => setTimeout(resolve, 2500))
     try {
       const retryRes = await fetch(targetUrl, mergedOptions)
       hideWakeUpBanner()

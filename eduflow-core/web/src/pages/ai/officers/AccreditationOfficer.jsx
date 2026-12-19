@@ -137,18 +137,17 @@ export default function AccreditationOfficer() {
   const payloadBuilder = (promptText) => {
     let criterionToSend = selectedCriterion;
     if (!criterionToSend && promptText) {
-      criterionToSend = detectCriterionFromText(promptText) || 'All Criteria';
+      criterionToSend = detectCriterionFromText(promptText) || '';
     }
     return {
       reportType: promptText,
       action: promptText,
-      criterion: criterionToSend,
-      selectedCriterion: criterionToSend,
+      ...(criterionToSend ? { criterion: criterionToSend, selectedCriterion: criterionToSend } : {}),
     };
   };
 
   const renderTopBarExtra = ({ setInputValue } = {}) => (
-    <div style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+    <div style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', width: '100%', minWidth: 0 }}>
       <label htmlFor="naac-criteria-select" style={{ fontSize: '0.78rem', color: '#c4b5fd', fontWeight: 500, display: 'flex', alignItems: 'center', gap: '0.3rem', whiteSpace: 'nowrap' }}>
         <Sparkles size={13} color="#8B5CF6" /> NAAC Criterion:
       </label>
@@ -173,7 +172,7 @@ export default function AccreditationOfficer() {
             }
           }
         }}
-        style={{ flex: 1, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(139, 92, 246, 0.4)', borderRadius: '8px', color: '#f8fafc', padding: '0.4rem 0.7rem', fontSize: '0.82rem', outline: 'none', cursor: 'pointer' }}
+        style={{ flex: '1 1 220px', minWidth: 0, maxWidth: '100%', width: '100%', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(139, 92, 246, 0.4)', borderRadius: '8px', color: '#f8fafc', padding: '0.4rem 0.7rem', fontSize: '0.82rem', outline: 'none', cursor: 'pointer' }}
       >
         {CRITERIA_OPTIONS.map((opt, idx) => (
           <option key={idx} value={opt.value} style={{ background: '#0f172a', color: '#f8fafc' }}>{opt.label}</option>

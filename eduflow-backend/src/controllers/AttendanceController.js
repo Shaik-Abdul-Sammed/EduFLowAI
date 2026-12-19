@@ -251,10 +251,12 @@ export class AttendanceController {
       if (totalTracked === 0) {
         const photoSessions = PhotoAttendanceService.listPhotoSessions({ institutionId: instId })
         const allPhotoRecs = photoSessions.flatMap(s => s.records || [])
-        totalTracked = Math.max(adminStudents.length, allPhotoRecs.length)
-        if (allPhotoRecs.length > 0) {
-          const present = allPhotoRecs.filter(r => ['PRESENT', 'LATE'].includes(String(r.status).toUpperCase())).length
-          overallAttendance = Number(((present / allPhotoRecs.length) * 100).toFixed(1))
+        const csvMemRecs = AttendanceIngestionService.getInMemoryRecords(instId)
+        const combinedRecs = allPhotoRecs.length > 0 ? allPhotoRecs : csvMemRecs
+        totalTracked = Math.max(adminStudents.length, combinedRecs.length)
+        if (combinedRecs.length > 0) {
+          const present = combinedRecs.filter(r => ['PRESENT', 'LATE', 'ON_DUTY'].includes(String(r.status).toUpperCase())).length
+          overallAttendance = Number(((present / combinedRecs.length) * 100).toFixed(1))
         } else {
           overallAttendance = 0
         }

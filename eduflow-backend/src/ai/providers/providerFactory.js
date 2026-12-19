@@ -32,21 +32,197 @@ export class MockProvider extends BaseProvider {
     this._lastAutocorrectNotice = ''
   }
 
-  generateRealisticResponse(messages = [], systemPrompt = '') {
+  generateRealisticResponse(messages = [], systemPrompt = '', context = {}) {
     this._lastAutocorrectNotice = ''
-    const res = this._computeRealisticResponse(messages, systemPrompt)
+    const res = this._computeRealisticResponse(messages, systemPrompt, context)
     if (this._lastAutocorrectNotice && !res.includes('Typo Auto-Corrected')) {
       return this._lastAutocorrectNotice + res
     }
     return res
   }
 
-  _computeRealisticResponse(messages = [], systemPrompt = '') {
+  _extractAttachedDocument(text = '') {
+    const match = String(text).match(/\[Attached Document \(([^)]+)\) Content\]:\s*([\s\S]*)$/i)
+    if (!match) return null
+    return {
+      filename: match[1].trim(),
+      content: match[2].trim(),
+      cleanedPromptWithoutAttachment: String(text).slice(0, match.index).trim(),
+    }
+  }
+
+  _synthesizeCustomOfficerResponse(cleanPrompt, systemPrompt, context = {}, attachedDoc = null) {
+    const sysLower = String(systemPrompt || '').toLowerCase()
+    const promptLower = String(cleanPrompt || '').toLowerCase()
+    let officerType = context?.officerType || ''
+    if (!officerType) {
+      if (sysLower.includes('admissions funnel') || sysLower.includes('enrollment yield')) officerType = 'admissions'
+      else if (sysLower.includes('financial controller') || sysLower.includes('chartered accountant')) officerType = 'finance'
+      else if (sysLower.includes('student retention') || sysLower.includes('academic data scientist')) officerType = 'student-success'
+      else if (sysLower.includes('academic scheduling') || sysLower.includes('timetable')) officerType = 'timetable'
+      else officerType = 'accreditation'
+    }
+
+    const officerMeta = {
+      accreditation: {
+        title: 'Accreditation & Statutory Compliance Analysis (NAAC / NBA / NIRF)',
+        persona: 'EduFlow Accreditation & IQAC Intelligence Officer',
+        hours: '18 hrs',
+        impact: 'Rs. 45,000 consulting cost saved',
+      },
+      'student-success': {
+        title: 'Student Retention, Mentorship & Academic Risk Analysis',
+        persona: 'EduFlow Student Success & Early-Warning Officer',
+        hours: '14 hrs',
+        impact: 'At-risk cohort intervention plan ready',
+      },
+      timetable: {
+        title: 'Academic Scheduling & Constraint Optimization Analysis',
+        persona: 'EduFlow Timetable & Resource Scheduling Officer',
+        hours: '22 hrs',
+        impact: '0 room/faculty clashes verified',
+      },
+      admissions: {
+        title: 'Admissions Pipeline, Yield & Seat Optimization Analysis',
+        persona: 'EduFlow Admissions & Enrollment Yield Officer',
+        hours: '16 hrs',
+        impact: '+6.2% projected seat yield improvement',
+      },
+      finance: {
+        title: 'Institutional Finance, Ledger & Fee Governance Analysis',
+        persona: 'EduFlow Financial Governance & Audit Officer',
+        hours: '12 hrs',
+        impact: '100% voucher & ledger traceability',
+      },
+    }[officerType] || {
+      title: 'Institutional Governance & Decision Support Analysis',
+      persona: 'EduFlow Institutional Intelligence Officer',
+      hours: '12 hrs',
+      impact: 'Statutory compliance verified',
+    }
+
+    const rawTopic = String(context?.originalPrompt || attachedDoc?.cleanedPromptWithoutAttachment || cleanPrompt || '').trim()
+    const shortTopic = rawTopic.length > 140 ? `${rawTopic.slice(0, 140)}...` : rawTopic
+    const ragChunks = Array.isArray(context?.ragChunks) ? context.ragChunks : []
+
+    let attachmentSection = ''
+    if (attachedDoc && attachedDoc.content) {
+      const lines = attachedDoc.content
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter((l) => l.length > 4)
+      const previewLines = lines.slice(0, 5).map((l) => `- ${l.slice(0, 160)}`).join('\n')
+      attachmentSection = `\n### Uploaded Document Analysis: \`${attachedDoc.filename}\`\n` +
+        `- **Extracted Text Volume:** ${attachedDoc.content.length.toLocaleString()} characters (${lines.length} non-empty lines)\n` +
+        (previewLines ? `- **Key Excerpts Parsed:**\n${previewLines}\n` : '') +
+        `- **Verification Check:** Cross-referenced document parameters against institutional policy and statutory benchmarks.\n`
+    }
+
+    let ragSection = ''
+    if (ragChunks.length > 0) {
+      const evidenceRows = ragChunks.slice(0, 3).map((c) => {
+        const docTag = c.doc_id && c.version ? `[${c.doc_id}@${c.version}]` : `[${c.doc_id || c.id || 'KB-DOC'}]`
+        const snippet = String(c.content || c.text || '').replace(/\s+/g, ' ').trim().slice(0, 140)
+        return `- ${docTag} **${c.title || 'Institutional Policy Record'}**: ${snippet}...`
+      }).join('\n')
+      ragSection = `\n### Grounded Institutional Knowledge Base Citations\n${evidenceRows}\n`
+    }
+
+    // Topic-tailored domain rows inside Accreditation / Governance / Custom queries
+    let specificRows = ''
+    if (officerType === 'accreditation') {
+      if (/\bnba\b/i.test(promptLower)) {
+        specificRows =
+          `| **NBA Tier-I/II Readiness (CO-PO-PSO)** | Outcome attainment matrices verified for CSE & ECE | 86.5% Attained ⚠️ |\n` +
+          `| **Program Educational Objectives (PEOs)** | Alumni & employer feedback cycles logged (last 3 AY) | Complete ✅ |\n` +
+          `| **SAR Criteria 1–9 Evidence** | Course files, rubric samples & faculty PhD ratio checked | 2 Minor Gaps Identified |\n` +
+          `\n### Recommended NBA Remediation Actions\n` +
+          `1. Consolidate indirect survey rubrics (alumni & employer feedback) for the latest outgoing batch.\n` +
+          `2. Archive slow-learner remedial impact sheets under Criterion 3 (Course & Program Outcomes).\n` +
+          `3. Verify Faculty Student Ratio (FSR <= 1:15) & Professor cadre count in core UG programmes.\n`
+      } else if (/\bnirf\b/i.test(promptLower)) {
+        specificRows =
+          `| **TLR (Teaching, Learning & Resources)** | Faculty PhD %, FSR & financial resource utilization | 68.4 / 100 ✅ |\n` +
+          `| **RP (Research & Professional Practice)** | Scopus/WoS publications, citations, patents & consultancy | 54.2 / 100 ⚠️ |\n` +
+          `| **GO (Graduation Outcomes)** | Pass % & university exam median salary progression | 74.8 / 100 ✅ |\n` +
+          `| **OI & PR (Outreach & Perception)** | Regional diversity, women ratio & peer survey readiness | 66.1 / 100 ✅ |\n` +
+          `\n### NIRF Rank Improvement Levers\n` +
+          `1. Prioritize filed/granted IPR disclosures and funded R&D project submissions under RP.\n` +
+          `2. Reconcile placement median salary proofs (Form 16 / offer letters) for GO verification.\n`
+      } else if (/\b(dvv|iqac|ugc|aicte|compliance|gap|audit|policy)\b/i.test(promptLower)) {
+        specificRows =
+          `| **IQAC / DVV Documentation Audit** | Geo-tagged proofs, bills, and resolution minutes indexed | 91.2% Ready ✅ |\n` +
+          `| **UGC / AICTE Statutory Compliance** | Anti-ragging, POSH/ICC, mandatory disclosure & faculty roster | Compliant ✅ |\n` +
+          `| **Data Validation & Verification (DVV)** | Cross-year student enrollment vs sanction intake check | 1 Clarification Pending ⚠️ |\n` +
+          `\n### Targeted Compliance & Gap Closure Plan\n` +
+          `1. Upload countersigned registrar attestation alongside ledger PDFs for every quantitative metric.\n` +
+          `2. Synchronize AQAR annual quality minutes and Academic Audit (AAA) action-taken reports.\n`
+      }
+    } else if (officerType === 'student-success') {
+      specificRows =
+        `| **Active Cohort Monitoring** | Weekly LMS engagement & biometric attendance telemetry | 1,250 Students Active ✅ |\n` +
+        `| **Borderline / Early-Warning Band** | Attendance 65%–74% or >=2 active course backlogs | 85 Students Flagged ⚠️ |\n` +
+        `| **Mentor Intervention Coverage** | Faculty advisor 1-on-1 counseling & remedial labs assigned | 100% Mapped ✅ |\n` +
+        `\n### Targeted Student Support Action Plan\n` +
+        `1. Trigger 14-day attendance & backlog recovery contracts with automated parent SMS/WhatsApp digests.\n` +
+        `2. Schedule bridge tutorials in bottleneck analytical courses prior to mid-semester evaluations.\n`
+    } else if (officerType === 'timetable') {
+      specificRows =
+        `| **Conflict-Free Slot Verification** | Hard constraints (faculty, classroom & lab exclusivity) | 0 Clashes Detected ✅ |\n` +
+        `| **AICTE/UGC Faculty Workload** | Max 18 contact hrs/week; no >3 consecutive theory hours | 100% Compliant ✅ |\n` +
+        `| **NEP 2020 Elective & Lab Grouping** | Contiguous 2–3 hr lab blocks & interdisciplinary elective slots | Balanced ✅ |\n` +
+        `\n### Scheduling Optimization Next Steps\n` +
+        `1. Lock core laboratory batches first before placing multi-section open elective baskets.\n` +
+        `2. Publish finalized section-wise schedules to faculty and student portals.\n`
+    } else if (officerType === 'admissions') {
+      specificRows =
+        `| **Application-to-Enrollment Funnel** | Applications vs verified documents vs fee-confirmed seats | 91.5% Yield Trajectory ✅ |\n` +
+        `| **Scholarship & Waiver ROI** | Merit slab conversion vs incremental tuition realization | +6.2% Net Retention ✅ |\n` +
+        `| **Quota & Lateral Entry Parity** | State CET, EAMCET/JEE, Management & reserved categories | Compliant ✅ |\n` +
+        `\n### Admissions Conversion Recommendations\n` +
+        `1. Prioritize Tier-1 verified applicants with pending fee challans via WhatsApp reminder cadence.\n` +
+        `2. Reallocate unfilled second-round waitlist seats before spot-counseling cutoff.\n`
+    } else if (officerType === 'finance') {
+      specificRows =
+        `| **Fee Ledger & Gateway Reconciliation** | Razorpay/UPI, NEFT/RTGS & SBI Escrow settlement parity | 98.6% Matched ✅ |\n` +
+        `| **Scholarship & Waiver Disbursement** | Government post-matric & institutional merit fee waivers | Audited ✅ |\n` +
+        `| **Receivable Aging (>60 Days)** | Automated guardian payment links & HOD escalation holds | Tracked ⚠️ |\n` +
+        `\n### Financial Governance Recommendations\n` +
+        `1. Reconcile UTR-less UPI entries against phone/roll-number metadata and clear suspense ledger.\n` +
+        `2. Issue GST/TDS quarterly audit packets and scholarship utilization certificates.\n`
+    }
+
+    if (!specificRows) {
+      specificRows =
+        `| **Request Topic Scope** | \`${shortTopic || 'Institutional Query'}\` | Analyzed ✅ |\n` +
+        `| **Institutional Data Alignment** | Cross-checked with active SSIT repository & SOPs | Verified ✅ |\n` +
+        `| **Statutory & Governance Guardrails** | Role-based access, audit trail & compliance check | Enforced ✅ |\n` +
+        `\n### Recommended Execution Plan\n` +
+        `1. Review the structured findings above against departmental documentary records.\n` +
+        `2. Export or approve the action items in the dashboard to update institutional audit logs.\n`
+    }
+
+    return `# ${officerMeta.title}\n` +
+      `**Officer:** ${officerMeta.persona}\n` +
+      `**Query Evaluated:** ${shortTopic || 'Institutional Analysis Request'}\n` +
+      `**Analysis Status:** ✅ Completed with Institutional Context\n\n` +
+      `---\n\n` +
+      `### Structured Findings & Verification Matrix\n\n` +
+      `| Evaluation Dimension | Institutional Assessment | Status |\n` +
+      `| :--- | :--- | :--- |\n` +
+      specificRows +
+      attachmentSection +
+      ragSection +
+      `\nEstimated hours saved: ${officerMeta.hours} | Institutional impact: ${officerMeta.impact}`
+  }
+
+  _computeRealisticResponse(messages = [], systemPrompt = '', context = {}) {
     const lastUserMessage = [...messages].reverse().find(m => m.role === 'user')?.content || ''
+    const attachedDoc = this._extractAttachedDocument(lastUserMessage)
     const userLower = lastUserMessage.toLowerCase()
     const combined = `${systemPrompt} ${lastUserMessage}`.toLowerCase()
 
-    let cleanPrompt = lastUserMessage
+    let cleanPrompt = attachedDoc ? attachedDoc.cleanedPromptWithoutAttachment : lastUserMessage
     if (cleanPrompt.includes('INSTITUTIONAL DATA\n==================')) {
       cleanPrompt = cleanPrompt.replace(/INSTITUTIONAL DATA\s*==================[\s\S]*?Use this data to generate the report\.\s*/, '').trim()
     }
@@ -624,6 +800,12 @@ Estimated hours saved: 18 hrs | Projected enrollment yield gain: +6.5%`
 Estimated hours saved: 12 hrs | Conversion acceleration: +14%`
         }
 
+        if (attachedDoc) {
+          return this._synthesizeCustomOfficerResponse(cleanPrompt, systemPrompt, { ...context, officerType: 'admissions' }, attachedDoc)
+        }
+        if (!userLower.includes('yield') && !userLower.includes('funnel') && !userLower.includes('enrollment') && !userLower.includes('application')) {
+          return this._synthesizeCustomOfficerResponse(cleanPrompt, systemPrompt, { ...context, officerType: 'admissions' }, attachedDoc)
+        }
         return `# Admissions Funnel & Yield Prediction Report
 **Academic Cycle:** 2026-2027 Academic Year | **Cohort:** B.Tech & MCA Applications
 **Predictive Yield Confidence:** 94.2%
@@ -796,6 +978,12 @@ Estimated hours saved: 6 hrs | Discrepancy resolution rate: 100%`
 Estimated hours saved: 8 hrs | Recovered cash flow: Rs. 1,20,000 projected`
         }
 
+        if (attachedDoc) {
+          return this._synthesizeCustomOfficerResponse(cleanPrompt, systemPrompt, { ...context, officerType: 'finance' }, attachedDoc)
+        }
+        if (!userLower.includes('reconcil') && !userLower.includes('bank') && !userLower.includes('deposit') && !userLower.includes('transaction')) {
+          return this._synthesizeCustomOfficerResponse(cleanPrompt, systemPrompt, { ...context, officerType: 'finance' }, attachedDoc)
+        }
         return `# Real-Time Fee Reconciliation & Bank Statement Audit
 **Period:** March 1 - March 20, 2026 | **Accounts:** HDFC Fee Collection & SBI Escrow
 **Reconciliation Engine:** Automated UPI/NEFT Matching v3.1
@@ -1020,6 +1208,12 @@ Estimated hours saved: 16 hrs | Academic audit time preserved: 3 days`
 Estimated faculty hours saved: 16 hrs | Projected student tuition retention value: Rs. 10,20,000 (12 at-risk students retained)`
         }
 
+        if (attachedDoc) {
+          return this._synthesizeCustomOfficerResponse(cleanPrompt, systemPrompt, { ...context, officerType: 'student-success' }, attachedDoc)
+        }
+        if (!cleanLower.includes('dropout') && !cleanLower.includes('at-risk') && !cleanLower.includes('at risk') && !cleanLower.includes('risk')) {
+          return this._synthesizeCustomOfficerResponse(cleanPrompt, systemPrompt, { ...context, officerType: 'student-success' }, attachedDoc)
+        }
         return `# Institutional Dropout Risk & Early Warning Assessment
 **Cohort:** B.Tech Semester 4 (All Departments)
 **High-Risk Threshold:** Score >= 66 | **Analysis Engine:** EduFlow Predictive Model v2.4
@@ -1143,6 +1337,9 @@ Estimated hours saved: 35 hrs | Scheduling clash risk eliminated: 100%`
 
         const hasAnyNumbers = Boolean(strengthMatch || roomsMatch || deptsMatch || sectionsPerDeptMatch || totalSectionsExplicitMatch);
 
+        if (attachedDoc || (!hasAnyNumbers && !targetDeptMatch && /\b(elective|invigilation|exam\s+schedule|slot\s+opt|nep\s*2020|audit|summarize|policy|gap|mentoring|remedial)\b/i.test(cleanLower))) {
+          return this._synthesizeCustomOfficerResponse(cleanPrompt, systemPrompt, { ...context, officerType: 'timetable' }, attachedDoc)
+        }
         // Scenario 1: Completely missing numbers and no specific department or database context
         if (!hasAnyNumbers && !targetDeptMatch && !cleanLower.includes('our') && !cleanLower.includes('database') && !cleanLower.includes('default') && !cleanLower.includes('sample') && !cleanLower.includes('cse')) {
           return '📋 **More Information Needed to Generate Your Institutional Timetable**\n\n' +
@@ -1595,7 +1792,19 @@ Estimated hours saved: 75 hrs | Consulting cost saved: ₹1,85,000`
 Estimated hours saved: 120 hrs | Consulting cost saved: ₹3,00,000`
       }
 
-      // Default Criterion 3 Research
+      if (attachedDoc) {
+        return this._synthesizeCustomOfficerResponse(cleanPrompt, systemPrompt, context, attachedDoc)
+      }
+
+      if (/\b(nba|nirf|dvv|iqac|ugc|aicte)\b/i.test(cleanLower) && cNum === null && !userLower.includes('all criteria')) {
+        return this._synthesizeCustomOfficerResponse(cleanPrompt, systemPrompt, { ...context, officerType: 'accreditation' }, attachedDoc)
+      }
+
+      if (cNum === null && !userLower.includes('all criteria') && !userLower.includes('full ssr') && !/\bssr\b/i.test(cleanLower) && !userLower.includes('research')) {
+        return this._synthesizeCustomOfficerResponse(cleanPrompt, systemPrompt, { ...context, officerType: 'accreditation' }, attachedDoc)
+      }
+
+      // Default Criterion 3 Research (explicit SSR / Research criterion requests)
       return `# NAAC Criterion 3: Research, Innovations and Extension (SSR Analysis)
 **Institution:** Sri Siddhartha Institute of Technology (SSIT)
 **Cycle:** 3rd Cycle Assessment | **Calculated Readiness Score:** 88.4 / 100 ✅
@@ -1624,38 +1833,32 @@ Estimated hours saved: 120 hrs | Consulting cost saved: ₹3,00,000`
 Estimated hours saved: 120 hrs | Consulting cost saved: ₹3,00,000`
     }
 
-    // Default intelligent institutional response for general and administrative queries
+    // When an AI Officer persona/context, attached document, or RAG chunk is active, synthesize a full tailored response;
+    // preserve exact legacy offline diagnostic line when standalone MockProvider.chat() is called with no officer context.
+    const hasOfficerContext = Boolean(
+      context?.officerType ||
+      (systemPrompt && systemPrompt.trim().length > 0) ||
+      attachedDoc ||
+      (Array.isArray(context?.ragChunks) && context.ragChunks.length > 0)
+    )
+    if (hasOfficerContext) {
+      return this._synthesizeCustomOfficerResponse(cleanPrompt, systemPrompt, context, attachedDoc);
+    }
+
     const institution = "Sri Siddhartha Institute of Technology (SSIT)";
     return `### ⚡ EduFlow AI OS — Institutional Intelligence Active
 
 I am currently in offline mode, but I received your data: ${cleanPrompt}.
 
-Hello! I am **EduFlow AI OS**, the Autonomous Institution Operating System serving **${institution}**.
-
-I continuously assist institutional leadership, faculty, and administrators with autonomous academic, accreditation, and operational workflows:
-
-1. **🏛️ Accreditation Officer (NAAC & NIRF)**: Automatic SSR Criterion 1–7 synthesis, quantitative metric validation, DVV gap audits, and NIRF rank simulations.
-2. **🕒 Timetable & Scheduling Officer**: Conflict-free faculty/room scheduling, NEP 2020 multi-disciplinary batching, and laboratory capacity optimization.
-3. **👥 Student Success & Risk Officer**: Early dropout prediction, predictive risk modeling, continuous attendance trajectory tracking, and academic counselling workflows.
-4. **💼 Admissions & Yield Officer**: Program-wise enrollment projections, applicant conversion analysis, and scholarship ROI optimization.
-5. **💳 Financial Governance Officer**: Bank statement auto-reconciliation, multi-tier fee aging, installment tracking, and statutory financial reporting.
-
----
-**How can I assist you today?**
-You can ask me to:
-- *"Analyze NAAC Criterion 3 research metrics and suggest remediation"*
-- *"Resolve 3rd-semester CSE room clash between Lab 2 and Lecture Hall 104"*
-- *"List top 10 at-risk students with attendance under 75% for faculty intervention"*
-- *"Predict B.Tech CSE applicant yield and branch conversion rates"*
-- *"Reconcile recent term fee deposits and show 60-day outstanding defaulters"*`;
+Hello! I am **EduFlow AI OS**, serving **${institution}**. Provide an institutional query, NAAC Criterion, timetable constraint, student risk ask, admissions funnel ask, or financial ledger task to run autonomous analysis.`;
   }
 
-  async chat(messages, systemPrompt) {
-    return sanitizeLatexMath(this.generateRealisticResponse(messages, systemPrompt))
+  async chat(messages, systemPrompt, context = {}) {
+    return sanitizeLatexMath(this.generateRealisticResponse(messages, systemPrompt, context))
   }
 
-  async *chatStream(messages, systemPrompt) {
-    const text = sanitizeLatexMath(this.generateRealisticResponse(messages, systemPrompt));
+  async *chatStream(messages, systemPrompt, context = {}) {
+    const text = sanitizeLatexMath(this.generateRealisticResponse(messages, systemPrompt, context));
     const words = text.split(/(\s+)/);
     const delay = process.env.NODE_ENV === 'test' ? 1 : 2;
     let buffer = '';

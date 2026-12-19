@@ -1045,7 +1045,7 @@ export default function AcademicCalendarPage() {
       {/* Tabs */}
       <div className="card border-0 shadow-sm">
         <div className="card-header bg-transparent border-bottom p-0">
-          <ul className="nav nav-tabs card-header-tabs m-0">
+          <ul className="nav nav-tabs card-header-tabs m-0 flex-wrap">
             <li className="nav-item">
               <button
                 className={`nav-link py-3 px-3 px-md-4 border-0 ${activeTab === 'overview' ? 'active fw-bold text-primary border-bottom border-primary border-2' : 'text-muted'}`}

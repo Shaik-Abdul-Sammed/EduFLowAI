@@ -829,8 +829,8 @@ export default function AttendanceEntryPage() {
 
           {/* Section 2: Auto-marked (confident) */}
           <div className="mb-4 border rounded p-3">
-            <div className="d-flex justify-content-between align-items-center">
-              <div className="d-flex align-items-center gap-2">
+            <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
+              <div className="d-flex flex-wrap align-items-center gap-2">
                 <span className="badge bg-success bg-opacity-10 text-success border border-success d-inline-flex align-items-center gap-1 px-2 py-1 fs-6">
                   <CheckCircle2 size={16} /> Auto-marked (confident) ({autoMarkedStudents.length})
                 </span>

@@ -304,7 +304,7 @@ export default function OfficerLayout({ config, topBarExtra = null, payloadBuild
   }, [status, tokens, isTemporaryChat]);
 
   // ── Send ───────────────────────────────────────────────────────────────────
-  const handleSend = (text) => {
+  const handleSend = async (text) => {
     errorToastShownRef.current = false;
     let promptText = (text || inputValue).trim();
 
@@ -312,6 +312,8 @@ export default function OfficerLayout({ config, topBarExtra = null, payloadBuild
       const p = payloadBuilder('', uploadedFile);
       if (p?.criterion) {
         promptText = `Generate NAAC SSR Report for ${p.criterion}`;
+      } else if (uploadedFile) {
+        promptText = `Analyze uploaded institutional document: ${uploadedFile.name}`;
       }
     }
 
@@ -322,9 +324,41 @@ export default function OfficerLayout({ config, topBarExtra = null, payloadBuild
       return;
     }
 
-    setMessages((prev) => [...prev, { role: 'user', content: promptText, timestamp: Date.now() }]);
+    const attachmentFile = uploadedFile;
+    setMessages((prev) => [
+      ...prev,
+      {
+        role: 'user',
+        content: attachmentFile ? `${promptText}\n\n📎 *Attached:* \`${attachmentFile.name}\`` : promptText,
+        timestamp: Date.now(),
+      },
+    ]);
     setInputValue('');
     setUploadedFile(null);
+
+    let augmentedPrompt = promptText;
+    if (attachmentFile) {
+      try {
+        const formData = new FormData();
+        formData.append('file', attachmentFile);
+        const token = localStorage.getItem('token') || localStorage.getItem('accessToken') || '';
+        const uploadRes = await fetch(`${getApiBaseURL()}/v1/officers/${type || 'accreditation'}/upload`, {
+          method: 'POST',
+          headers: {
+            ...(token ? { Authorization: `Bearer ${token}` } : { 'x-demo-mode': 'true' }),
+          },
+          body: formData,
+        });
+        if (uploadRes.ok) {
+          const uploadData = await safeJson(uploadRes);
+          if (uploadData?.extractedText) {
+            augmentedPrompt = `${promptText}\n\n[Attached Document (${uploadData.filename || attachmentFile.name}) Content]:\n${String(uploadData.extractedText).slice(0, 6000)}`;
+          }
+        }
+      } catch {
+        // Non-blocking fallback: continue with original prompt
+      }
+    }
 
     // Save prompt to session history & localStorage (only if NOT in temporary chat mode)
     if (!isTemporaryChat) {
@@ -348,8 +382,8 @@ export default function OfficerLayout({ config, topBarExtra = null, payloadBuild
 
     const fullEndpoint = `${getApiBaseURL()}${endpoint}`;
     const payload = payloadBuilder
-      ? payloadBuilder(promptText, uploadedFile)
-      : { reportType: promptText, action: promptText };
+      ? payloadBuilder(augmentedPrompt, attachmentFile)
+      : { reportType: augmentedPrompt, action: augmentedPrompt };
 
     start(fullEndpoint, payload);
   };
@@ -897,7 +931,7 @@ export default function OfficerLayout({ config, topBarExtra = null, payloadBuild
                 <span>{sidebarOpen ? 'Hide' : 'Sidebar'}</span>
               </button>
               <span style={{ fontSize: '1.3rem' }}>{icon}</span>
-              <h2 style={{ fontSize: '1.15rem', fontWeight: 'bold', margin: 0 }}>{headerTitle}</h2>
+              <h2 style={{ fontSize: '1.15rem', fontWeight: 'bold', margin: 0, color: '#F8FAFC' }}>{headerTitle}</h2>
               {(() => {
                 const isOffline = status === 'connecting' && connectionTimedOut;
                 return (
@@ -1134,7 +1168,7 @@ export default function OfficerLayout({ config, topBarExtra = null, payloadBuild
             <div style={{ width: '56px', height: '56px', borderRadius: '50%', background: accentLight, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.85rem', marginBottom: '0.75rem', border: `1px solid ${accentBorder}`, boxShadow: `0 0 24px ${accentLight}` }}>
               {icon}
             </div>
-            <h2 style={{ fontSize: '1.2rem', fontWeight: 'bold', marginBottom: '0.35rem' }}>{name} Workspace</h2>
+            <h2 style={{ fontSize: '1.2rem', fontWeight: 'bold', marginBottom: '0.35rem', color: '#F8FAFC' }}>{name} Workspace</h2>
             {isTemporaryChat && (
               <span style={{ background: 'rgba(245, 158, 11, 0.15)', color: '#fbbf24', border: '1px solid rgba(245, 158, 11, 0.35)', padding: '2px 8px', borderRadius: '4px', fontSize: '0.74rem', marginBottom: '0.65rem' }}>
                 ⚡ Temporary Chat Active (Incognito)

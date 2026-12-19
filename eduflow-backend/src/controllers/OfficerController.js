@@ -553,32 +553,41 @@ export class OfficerController {
         cleanPrompt = cleanPrompt.replace(/INSTITUTIONAL DATA\s*==================[\s\S]*?Use this data to generate the report\.\s*/, '').trim()
       }
 
-      let enrichedPrompt
+      let enrichedPrompt = cleanPrompt
       let retrievedRagChunks = []
       if (shouldInjectDatabaseContext(cleanPrompt)) {
         const instDataBlock = await buildInstitutionalDataContext(req.user?.institutionId || 1)
         enrichedPrompt = await enrichPromptWithDatabaseData(cleanPrompt, req.user?.institutionId || 1)
         enrichedPrompt = `${instDataBlock}\n\n${enrichedPrompt}`
-
-        // Phase 19: Role-aware, non-superseded hybrid RAG retrieval + citation framing
-        try {
-          const ragChunks = await AdvancedRagService.searchKnowledgeBase(prompt, req.user?.institutionId || 1, {
-            topK: 3,
-            userRole: req.user?.role || 'anonymous',
-            excludeSuperseded: true,
-          })
-          if (Array.isArray(ragChunks) && ragChunks.length > 0) {
-            retrievedRagChunks = ragChunks
-            const ragBlock = '\n\n[RELEVANT RETRIEVED KNOWLEDGE BASE CONTEXT (RERANKED & CITATION-TAGGED)]:\n' +
-              GroundedResponseVerifier.formatEvidenceContext(ragChunks)
-            enrichedPrompt += ragBlock
-          }
-        } catch (ragErr) {
-          logger.warn(`Advanced RAG search skipped: ${ragErr.message}`)
-        }
       } else {
-        enrichedPrompt = cleanPrompt
+        // Still enrich domain-specific entities (at-risk, room clash, intake, yield, defaulter) cleanly unless user supplied raw counts
+        const hasRawExternal = /\b(there\s+are|we\s+have|given|cohort\s+of|breakdown)\b/i.test(cleanPrompt)
+          || /\b(male|female|boys?|girls?|demographics?)\b/i.test(cleanPrompt)
+        if (!hasRawExternal) {
+          enrichedPrompt = await enrichPromptWithDatabaseData(cleanPrompt, req.user?.institutionId || 1)
+        }
       }
+
+      // Always run role-aware, non-superseded hybrid RAG retrieval for grounded knowledge base citations
+      try {
+        const ragChunks = await AdvancedRagService.searchKnowledgeBase(cleanPrompt, req.user?.institutionId || 1, {
+          topK: 3,
+          userRole: req.user?.role || 'anonymous',
+          excludeSuperseded: true,
+        })
+        if (Array.isArray(ragChunks) && ragChunks.length > 0) {
+          retrievedRagChunks = ragChunks
+          context.ragChunks = ragChunks
+          const ragBlock = '\n\n[RELEVANT RETRIEVED KNOWLEDGE BASE CONTEXT (RERANKED & CITATION-TAGGED)]:\n' +
+            GroundedResponseVerifier.formatEvidenceContext(ragChunks)
+          enrichedPrompt += ragBlock
+        }
+      } catch (ragErr) {
+        logger.warn(`Advanced RAG search skipped: ${ragErr.message}`)
+      }
+
+      context.officerType = officerType
+      context.originalPrompt = cleanPrompt
 
       for await (const token of AIService.streamPrompt(officerType, enrichedPrompt, context)) {
         accumulatedText += token

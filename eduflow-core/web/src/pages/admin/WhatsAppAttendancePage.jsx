@@ -105,7 +105,13 @@ export default function WhatsAppAttendancePage() {
       const res = await fetch(getFullApiUrl('/v1/whatsapp/status'), { headers: getAuthHeaders() })
       if (res.ok) {
         const data = await safeJson(res)
-        if (isMounted) setStatus(data)
+        if (isMounted && data && typeof data === 'object') {
+          setStatus((prev) => ({
+            ...prev,
+            ...data,
+            webhookUrl: data.webhookUrl ?? prev.webhookUrl ?? ''
+          }))
+        }
       }
     } catch {
       // Use defaults
@@ -495,7 +501,7 @@ export default function WhatsAppAttendancePage() {
             </div>
             <div className="mb-3">
               <label className="text-muted small d-block">Webhook Endpoint</label>
-              <input type="text" className="form-control form-control-sm bg-light" readOnly value={status.webhookUrl} />
+              <input type="text" className="form-control form-control-sm bg-light" readOnly value={status?.webhookUrl ?? ''} />
             </div>
             <div className="p-3 bg-light rounded small text-muted">
               <ShieldCheck size={16} className="text-success me-1" />

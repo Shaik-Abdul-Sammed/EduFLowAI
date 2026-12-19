@@ -80,20 +80,10 @@ export async function loginWithRole({ role, username, email, password, instituti
   const effectiveUsername = username || email
 
   try {
-    // 1. Get default institution for MVP or use provided institutionId
+    // 1. Resolve target institution ID (default 1 for demo/MVP without redundant HTTP round-trip)
     let targetInstId = institutionId
     if (!targetInstId || targetInstId === 'demo' || targetInstId === 1 || targetInstId === '1') {
-      try {
-        const instResponse = await wakeUpFetch(getFullApiUrl('/v1/auth/default-institution'))
-        if (instResponse.ok) {
-          const instData = await safeJson(instResponse)
-          targetInstId = instData?.id || 1
-        } else {
-          targetInstId = 1
-        }
-      } catch {
-        targetInstId = 1
-      }
+      targetInstId = 1
     }
 
     // Clear any stale tokens before initiating login

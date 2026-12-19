@@ -635,7 +635,11 @@ If the user asks for a chart or graph, output a JSON block formatted for Rechart
     // Return rich fallback response with live context prepended and appended
     let fallbackText = `[AI Fallback] Processed prompt: "${effectivePrompt}" successfully.`
     const mock = new MockProvider()
-    const mockResponse = mock.generateRealisticResponse([{ role: 'user', content: effectivePrompt }], systemMessage)
+    const mockResponse = mock.generateRealisticResponse(
+      [{ role: 'user', content: effectivePrompt }],
+      systemMessage,
+      { ...context, officerType: effectiveOfficer, originalPrompt: context?.originalPrompt || effectivePrompt }
+    )
     if (mockResponse && !mockResponse.includes('mock response from the fallback chain')) {
       fallbackText = mockResponse
     } else if (effectiveOfficer === 'accreditation') {
@@ -727,7 +731,11 @@ If the user asks for a chart or graph, output a JSON block formatted for Rechart
     if (!streamedTokens) {
       let fallbackText
       const mock = new MockProvider()
-      const mockResponse = mock.generateRealisticResponse([{ role: 'user', content: effectivePrompt }], systemMessage)
+      const mockResponse = mock.generateRealisticResponse(
+        [{ role: 'user', content: effectivePrompt }],
+        systemMessage,
+        { ...context, officerType: effectiveOfficer, originalPrompt: context?.originalPrompt || effectivePrompt }
+      )
       if (mockResponse && !mockResponse.includes('mock response from the fallback chain')) {
         fallbackText = mockResponse
       } else if (effectiveOfficer === 'accreditation') {

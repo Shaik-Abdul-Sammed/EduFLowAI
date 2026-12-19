@@ -1,7 +1,14 @@
 import { pool } from '../../db/pool.js'
 import { logger } from '../../utils/logger.js'
 
+const ingestedMemoryRecords = []
+
 export class AttendanceIngestionService {
+  static getInMemoryRecords(institutionId = null) {
+    if (!institutionId) return ingestedMemoryRecords
+    return ingestedMemoryRecords.filter((r) => String(r.institution_id) === String(institutionId))
+  }
+
   /**
    * Ingest attendance records from raw CSV text
    * Format: student_id,date,status,course_code
@@ -33,6 +40,13 @@ export class AttendanceIngestionService {
         status: (status || 'PRESENT').toUpperCase(),
         course_code: courseCode || 'GEN-101',
       })
+    }
+
+    if (records.length > 0) {
+      ingestedMemoryRecords.push(...records)
+      if (ingestedMemoryRecords.length > 5000) {
+        ingestedMemoryRecords.splice(0, ingestedMemoryRecords.length - 5000)
+      }
     }
 
     try {

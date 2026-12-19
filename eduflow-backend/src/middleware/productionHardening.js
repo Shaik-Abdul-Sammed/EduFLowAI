@@ -61,8 +61,18 @@ export function createProductionRateLimiter(overrides = {}) {
     standardHeaders: 'draft-7',
     legacyHeaders: false,
     skip: (req) => {
-      const p = req.originalUrl || req.path
-      return p === '/api/health' || p === '/api/health/db' || p.startsWith('/api/health')
+      if (req.method === 'OPTIONS') return true
+      const p = (req.originalUrl || req.path || '').split('?')[0]
+      return (
+        p === '/api/health' ||
+        p === '/api/health/db' ||
+        p.startsWith('/api/health') ||
+        p.startsWith('/health') ||
+        p === '/api/v1/default-institution' ||
+        p === '/api/v1/auth/default-institution' ||
+        p === '/api/v1/version.json' ||
+        /^\/api\/v1\/sso\/[^/]+\/providers$/.test(p)
+      )
     },
     handler: (req, res, _next, options) => {
       pinoInstance.warn({ ip: req.ip, path: req.path }, 'Rate limit exceeded for client')

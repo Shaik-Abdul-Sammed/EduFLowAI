@@ -1,28 +1,13 @@
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { io } from 'socket.io-client'
+import { getApiBaseURL } from '../config/apiConfig'
 
 function getSocketUrl() {
-  // 1. Try environment variable first
-  let apiBase
+  const apiBase = getApiBaseURL() || 'https://eduflow-backend-jvn8.onrender.com/api'
   try {
-    const metaEnv = new Function('try { return import.meta.env } catch { return undefined }')()
-    apiBase = (metaEnv && metaEnv.VITE_API_BASE_URL) ||
-      (typeof process !== 'undefined' && process.env?.VITE_API_BASE_URL)
-  } catch {
-    apiBase = undefined
-  }
-
-  // 2. Fallback to production backend if env is missing or relative
-  if (!apiBase || apiBase.startsWith('/')) {
-    apiBase = 'https://eduflow-backend-jvn8.onrender.com/api'
-  }
-
-  try {
-    // Socket.IO client expects http/https base origin; it automatically negotiates wss:// upgrades
-    const url = new URL(apiBase)
+    const url = new URL(apiBase, typeof window !== 'undefined' ? window.location.origin : 'https://eduflow-backend-jvn8.onrender.com')
     return url.origin
   } catch {
-    // Ultimate fallback
     return 'https://eduflow-backend-jvn8.onrender.com'
   }
 }
@@ -36,74 +21,88 @@ export function useSocketEvents() {
 
   useEffect(() => {
     const token = (typeof localStorage !== 'undefined' && (localStorage.getItem('accessToken') || localStorage.getItem('token'))) || ''
-    if (!token) {
+    if (!token || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
       setIsConnected(false)
       setIsFailed(false)
       return
     }
 
+    let cancelled = false
+    let socket = null
+    const apiBase = getApiBaseURL()
     const socketUrl = getSocketUrl()
 
-    let failedAttempts = 0
-
-    const socket = io(socketUrl, {
-      auth: { token },
-      transports: ['websocket', 'polling'],
-      reconnectionAttempts: 5,
-      reconnectionDelay: 1500,
-      reconnectionDelayMax: 5000,
-      timeout: 10000,
-    })
-
-    socket.on('connect', () => {
-      failedAttempts = 0
-      setIsFailed(false)
-      setIsConnected(true)
-    })
-    socket.on('disconnect', () => setIsConnected(false))
-    socket.on('connect_error', (err) => {
-      failedAttempts += 1
-      setIsConnected(false)
-      const errStr = String(err?.message || err?.description || '')
-      if (errStr.includes('Session ID unknown') || err?.description === 400 || errStr.includes('400')) {
-        // Server restarted on Render; disconnect stale session id and reconnect cleanly
-        try {
-          socket.disconnect()
-          setTimeout(() => {
-            if (socketRef.current) {
-              socketRef.current.connect()
-            }
-          }, 1500)
-        } catch (_err) {
-          void _err
+    async function initSocketIfHealthy() {
+      // Preflight health check avoids browser WebSocket 503/429 console error noise when server is sleeping/offline
+      try {
+        const res = await fetch(`${apiBase}/v1/health`, { method: 'GET' })
+        if (!res.ok) {
+          if (!cancelled) {
+            setIsConnected(false)
+            setIsFailed(false)
+          }
+          return
         }
+      } catch {
+        if (!cancelled) {
+          setIsConnected(false)
+          setIsFailed(false)
+        }
+        return
       }
-      if (failedAttempts >= 5) {
+
+      if (cancelled) return
+      let failedAttempts = 0
+
+      socket = io(socketUrl, {
+        auth: { token },
+        transports: ['polling'],
+        upgrade: false,
+        reconnectionAttempts: 3,
+        reconnectionDelay: 2500,
+        reconnectionDelayMax: 8000,
+        timeout: 8000,
+      })
+
+      socket.on('connect', () => {
+        failedAttempts = 0
+        setIsFailed(false)
+        setIsConnected(true)
+      })
+      socket.on('disconnect', () => setIsConnected(false))
+      socket.on('connect_error', () => {
+        failedAttempts += 1
+        setIsConnected(false)
+        if (failedAttempts >= 3) {
+          setIsFailed(true)
+          socket.disconnect()
+        }
+      })
+      socket.on('reconnect_failed', () => {
+        setIsConnected(false)
         setIsFailed(true)
         socket.disconnect()
-      }
-    })
-    socket.on('reconnect_failed', () => {
-      setIsConnected(false)
-      setIsFailed(true)
-      socket.disconnect()
-    })
+      })
 
-    const handleGenericEvent = (eventName) => (data) => {
-      const payload = { event: eventName, data, timestamp: new Date().toISOString() }
-      setLastEvent(payload)
-      setRecentUpdates((prev) => [payload, ...prev.slice(0, 19)])
+      const handleGenericEvent = (eventName) => (data) => {
+        const payload = { event: eventName, data, timestamp: new Date().toISOString() }
+        setLastEvent(payload)
+        setRecentUpdates((prev) => [payload, ...prev.slice(0, 19)])
+      }
+
+      socket.on('attendance:update', handleGenericEvent('attendance:update'))
+      socket.on('fee:payment_received', handleGenericEvent('fee:payment_received'))
+      socket.on('escalation:new', handleGenericEvent('escalation:new'))
+      socket.on('notification:new', handleGenericEvent('notification:new'))
+
+      socketRef.current = socket
     }
 
-    socket.on('attendance:update', handleGenericEvent('attendance:update'))
-    socket.on('fee:payment_received', handleGenericEvent('fee:payment_received'))
-    socket.on('escalation:new', handleGenericEvent('escalation:new'))
-    socket.on('notification:new', handleGenericEvent('notification:new'))
-
-    socketRef.current = socket
+    initSocketIfHealthy()
 
     return () => {
-      socket.disconnect()
+      cancelled = true
+      if (socket) socket.disconnect()
       socketRef.current = null
     }
   }, [])
