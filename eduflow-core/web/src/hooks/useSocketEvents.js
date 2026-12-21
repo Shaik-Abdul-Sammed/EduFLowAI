@@ -18,6 +18,18 @@ export function useSocketEvents() {
   const [isFailed, setIsFailed] = useState(false)
   const [lastEvent, setLastEvent] = useState(null)
   const [recentUpdates, setRecentUpdates] = useState([])
+  const [authRevision, setAuthRevision] = useState(0)
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined
+    const bump = () => setAuthRevision((r) => r + 1)
+    window.addEventListener('eduflow-auth-changed', bump)
+    window.addEventListener('storage', bump)
+    return () => {
+      window.removeEventListener('eduflow-auth-changed', bump)
+      window.removeEventListener('storage', bump)
+    }
+  }, [])
 
   useEffect(() => {
     const token = (typeof localStorage !== 'undefined' && (localStorage.getItem('accessToken') || localStorage.getItem('token'))) || ''
@@ -105,7 +117,7 @@ export function useSocketEvents() {
       if (socket) socket.disconnect()
       socketRef.current = null
     }
-  }, [])
+  }, [authRevision])
 
   const emitEvent = useCallback((event, data) => {
     if (socketRef.current && socketRef.current.connected) {

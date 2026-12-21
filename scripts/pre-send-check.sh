@@ -26,7 +26,7 @@ EOF
 
 echo "=== 4. Render URLs are reachable ==="
 curl -fsS -o /dev/null -w "%{http_code}\n" --max-time 15 https://eduflow-web.onrender.com | grep -q "200\|301\|302" && echo "PASS web" || echo "WARN: web URL slow/down"
-curl -fsS -o /dev/null -w "%{http_code}\n" --max-time 15 https://eduflow-backend-jvn8.onrender.com/health 2>/dev/null | grep -q "200" && echo "PASS backend" || echo "WARN: backend URL slow/down"
+curl -fsS -o /dev/null -w "%{http_code}\n" --max-time 15 https://eduflow-backend-jvn8.onrender.com/api/health 2>/dev/null | grep -q "200" && echo "PASS backend" || echo "WARN: backend URL slow/down"
 
 echo "=== 5. Manifest ↔ demo-readiness.md consistency ==="
 for flow in $(python3 -c "import json; print(' '.join(json.load(open('docs/demo-manifest.json'))['coreFlows'].keys()))"); do

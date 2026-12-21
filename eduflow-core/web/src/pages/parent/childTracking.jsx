@@ -125,8 +125,8 @@ export default function ChildTracking() {
     setPinging(true)
     setPingStatus(null)
     try {
-      const token = (typeof localStorage !== 'undefined' && localStorage.getItem('token')) || ''
-      const res = await fetch('/v1/parent/chat', {
+      const token = (typeof localStorage !== 'undefined' && (localStorage.getItem('accessToken') || localStorage.getItem('token'))) || ''
+      const res = await fetch(getFullApiUrl('/v1/parent/chat'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

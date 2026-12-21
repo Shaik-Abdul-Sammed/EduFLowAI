@@ -5,8 +5,8 @@ import { authMiddleware, requireRole } from '../middleware/auth.js'
 export function createInvoiceRouter() {
   const router = Router()
 
-  // PDF download can be accessed with token or admin auth
-  router.get('/:id/pdf', InvoiceController.downloadInvoicePdf)
+  // PDF download requires authenticated institutional session
+  router.get('/:id/pdf', authMiddleware, requireRole(['admin', 'finance_officer', 'accounts_staff', 'student', 'parent']), InvoiceController.downloadInvoicePdf)
 
   // Protected Admin routes
   const adminGuard = [authMiddleware, requireRole(['admin'])]

@@ -23,6 +23,7 @@ export default function OnlineExamPage() {
   const [cameraError, setCameraError] = useState(null)
   const [faceStatus, setFaceStatus] = useState('CHECKING') // 'CHECKING' | 'DETECTED' | 'MISSING'
   const [isLocked, setIsLocked] = useState(false)
+  const lastViolationAtRef = useRef(0)
 
   const fetchExams = async (isMounted = true) => {
     try {
@@ -91,7 +92,8 @@ export default function OnlineExamPage() {
       const data = await res.json()
       setExamResult(data.submission)
     } catch (err) {
-      console.debug(err)
+      setWarningText(err?.message || 'Submission failed. Please check your connection and try again.')
+      setWarningModal(true)
     } finally {
       setSubmitting(false)
     }
@@ -147,11 +149,15 @@ export default function OnlineExamPage() {
 
     const handleVisibilityChange = () => {
       if (document.hidden) {
+        lastViolationAtRef.current = Date.now()
         logViolation('TAB_SWITCH', 'Navigated away or switched browser tab during exam.')
       }
     }
 
     const handleWindowBlur = () => {
+      if (Date.now() - lastViolationAtRef.current < 150) {
+        return
+      }
       logViolation('WINDOW_BLUR', 'Window lost focus / application switch detected.')
     }
 

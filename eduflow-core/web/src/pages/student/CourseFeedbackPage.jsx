@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Star, Send, Shield } from 'lucide-react'
 import RolePageTemplate from '../../components/RolePageTemplate'
+import { getFullApiUrl } from '../../config/apiConfig'
 
 const defaultCourses = [
   { code: 'CS301', name: 'Operating Systems & Concurrency', instructor: 'Dr. Ramesh Sundaram' },
@@ -23,8 +24,8 @@ export default function CourseFeedbackPage() {
     try {
       setLoading(true)
       setError(null)
-      const token = localStorage.getItem('token')
-      const res = await fetch('/v1/academics/marks', {
+      const token = localStorage.getItem('accessToken') || localStorage.getItem('token') || ''
+      const res = await fetch(getFullApiUrl('/v1/academics/marks'), {
         headers: { Authorization: `Bearer ${token}` }
       })
       if (!res.ok) throw new Error(`HTTP ${res.status}: Failed to load enrolled courses`)
@@ -58,9 +59,9 @@ export default function CourseFeedbackPage() {
     setStatusMsg(null)
 
     try {
-      const token = localStorage.getItem('token')
+      const token = localStorage.getItem('accessToken') || localStorage.getItem('token') || ''
       const target = courses.find(c => c.code === selectedCourse) || { name: selectedCourse }
-      const res = await fetch('/v1/grievances', {
+      const res = await fetch(getFullApiUrl('/v1/grievances'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

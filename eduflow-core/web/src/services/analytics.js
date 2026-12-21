@@ -69,14 +69,18 @@ class Analytics {
   }
 
   sendEvent(event) {
-    // Send to analytics backend
-    fetch(getFullApiUrl('/analytics/events'), {
+    if (typeof window === 'undefined' || process.env.NODE_ENV === 'test') return
+    const token = typeof localStorage !== 'undefined'
+      ? (localStorage.getItem('accessToken') || localStorage.getItem('token') || '')
+      : ''
+    fetch(getFullApiUrl('/v1/monitoring/event'), {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
       body: JSON.stringify(event),
-    }).catch((error) => {
-      console.error('Analytics error:', error)
-    })
+    }).catch(() => {})
   }
 
   getSessionAnalytics() {

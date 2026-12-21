@@ -146,13 +146,27 @@ export class StaffPermissionRepository {
   }
 
   static async update(id, updates) {
+    const ALLOWED_COLUMNS = new Set([
+      'permission_level',
+      'daily_limit',
+      'max_daily_requests',
+      'notes',
+      'is_active',
+      'granted_by',
+      'approved_by',
+      'officer_type',
+    ])
     try {
       const fields = []
       const values = []
-      Object.entries(updates).forEach(([key, val]) => {
+      Object.entries(updates || {}).forEach(([key, val]) => {
+        if (!ALLOWED_COLUMNS.has(key)) return
         fields.push(`${key} = $${fields.length + 1}`)
         values.push(val)
       })
+      if (fields.length === 0) {
+        throw new Error('No valid fields supplied for permission update')
+      }
       values.push(id)
       const query = `UPDATE staff_permissions SET ${fields.join(', ')}, updated_at = NOW() WHERE id = $${values.length} RETURNING *`
       const res = await pool.query(query, values)

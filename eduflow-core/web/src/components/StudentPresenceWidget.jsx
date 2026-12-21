@@ -10,7 +10,7 @@ export default function StudentPresenceWidget({ studentRoll = '2024-CSE-042', st
     isPresent: true,
     lastUpdated: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
   })
-  const [loading, setLoading] = useState(false)
+  const [, setLoading] = useState(false)
   const [showDisputeModal, setShowDisputeModal] = useState(false)
   const [disputeReason, setDisputeReason] = useState('')
   const [submittingDispute, setSubmittingDispute] = useState(false)

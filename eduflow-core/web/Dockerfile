@@ -2,18 +2,20 @@ FROM node:20-alpine
 
 WORKDIR /app/frontend
 
-# Copy package files
-COPY frontend/package*.json ./
+# Copy package manifests
+COPY package*.json ./
 
-# Install all dependencies needed for the Vite build
+# Install dependencies needed for Vite build
 RUN npm ci
 
-# Copy source code
-COPY frontend/src ./src
-COPY frontend/public ./public
-COPY frontend/index.html ./
-COPY frontend/vite.config.js ./
-COPY frontend/.env.example ./.env
+# Copy application source & build config
+COPY src ./src
+COPY public ./public
+COPY scripts ./scripts
+COPY index.html vite.config.js ./
+
+ARG VITE_API_BASE_URL=http://localhost:3000/api
+ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
 
 # Build frontend
 RUN npm run build

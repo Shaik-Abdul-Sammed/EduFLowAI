@@ -28,10 +28,10 @@ export class SocketService {
             'http://localhost:5173',
             'http://localhost:3000'
           ].filter(Boolean)
-          if (!origin || allowed.includes(origin) || process.env.CORS_ORIGIN === '*') {
+          if (!origin || allowed.includes(origin) || process.env.CORS_ORIGIN === '*' || process.env.NODE_ENV !== 'production') {
             callback(null, true)
           } else {
-            callback(null, true)
+            callback(new Error('Origin not allowed by Socket.IO CORS'), false)
           }
         },
         methods: ['GET', 'POST'],
@@ -50,11 +50,16 @@ export class SocketService {
           const secret = process.env.JWT_SECRET || 'eduflow-secure-secret-key-123'
           const decoded = jwt.verify(token, secret)
           socket.user = decoded
-        } catch (err) {
-          // Allow connection as anonymous/guest if token expired, or attach minimal context
+        } catch (_err) {
+          if (process.env.NODE_ENV === 'production') {
+            return next(new Error('Unauthorized: invalid or expired socket token'))
+          }
           socket.user = { institutionId: 1, role: 'guest', id: null }
         }
       } else {
+        if (process.env.NODE_ENV === 'production') {
+          return next(new Error('Unauthorized: socket authentication token required'))
+        }
         socket.user = { institutionId: 1, role: 'guest', id: null }
       }
       next()
@@ -84,9 +89,15 @@ export class SocketService {
         connectedAt: new Date().toISOString()
       })
 
-      // Handle custom client room subscriptions
+      // Handle custom client room subscriptions strictly scoped to tenant/user
       socket.on('subscribe:channel', (channel) => {
-        socket.join(channel)
+        const ch = String(channel || '')
+        const allowedRoom = ch === `institution_${institutionId}` ||
+          ch === `role_${institutionId}_${user.role}` ||
+          (user.id && ch === `user_${user.id}`)
+        if (allowedRoom) {
+          socket.join(ch)
+        }
       })
 
       socket.on('unsubscribe:channel', (channel) => {

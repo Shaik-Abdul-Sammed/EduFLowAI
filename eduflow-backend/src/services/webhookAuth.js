@@ -19,6 +19,14 @@ export function computeHmacSignature(payload, secret) {
 /**
  * Verifies if a given signature or raw secret matches current or previous secret
  */
+function timingSafeStringEqual(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string') return false
+  const bufA = Buffer.from(a, 'utf8')
+  const bufB = Buffer.from(b, 'utf8')
+  if (bufA.length !== bufB.length) return false
+  return crypto.timingSafeEqual(bufA, bufB)
+}
+
 export function verifyWebhookAuth({ payload, signature, secretHeader, logger: customLogger = logger } = {}) {
   const currentSecret = apSecretStore.current
   const previousSecret = apSecretStore.previous
@@ -33,7 +41,7 @@ export function verifyWebhookAuth({ payload, signature, secretHeader, logger: cu
       return { valid: true, secretUsed: 'current' }
     }
   } else if (headerSecret) {
-    if (headerSecret === currentSecret) {
+    if (timingSafeStringEqual(headerSecret, currentSecret)) {
       return { valid: true, secretUsed: 'current' }
     }
   }
@@ -46,7 +54,7 @@ export function verifyWebhookAuth({ payload, signature, secretHeader, logger: cu
         return { valid: true, secretUsed: 'previous', warning: 'Using previous secret during transition window' }
       }
     } else if (headerSecret) {
-      if (headerSecret === previousSecret) {
+      if (timingSafeStringEqual(headerSecret, previousSecret)) {
         return { valid: true, secretUsed: 'previous', warning: 'Using previous secret during transition window' }
       }
     }

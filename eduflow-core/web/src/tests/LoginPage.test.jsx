@@ -207,7 +207,7 @@ describe('LoginPage Component', () => {
     })
   })
 
-  test('503 response shows "Database not seeded yet" with emergency seed link', async () => {
+  test('503 response shows "Database is still initializing" without exposing emergency seed secrets', async () => {
     const user = userEvent.setup()
     const error503 = new Error('Service Unavailable: database unreachable')
     error503.status = 503
@@ -224,13 +224,8 @@ describe('LoginPage Component', () => {
 
     await waitFor(() => {
       const alert = screen.getByRole('alert')
-      expect(alert).toHaveTextContent(/database not seeded yet\. click here to seed now\./i)
-      const link = screen.getByRole('link', { name: /click here to seed now\./i })
-      expect(link).toHaveAttribute(
-        'href',
-        'https://eduflow-backend-jvn8.onrender.com/api/v1/auth/emergency-seed?secret=eduflow2026'
-      )
-      expect(link).toHaveAttribute('target', '_blank')
+      expect(alert).toHaveTextContent(/database is still initializing or unseeded/i)
+      expect(alert.innerHTML).not.toContain('eduflow2026')
     })
   })
 

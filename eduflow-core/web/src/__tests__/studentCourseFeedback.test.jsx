@@ -85,7 +85,7 @@ describe('Student Course Feedback Page', () => {
 
     await waitFor(() => {
       expect(global.fetch).toHaveBeenCalledWith(
-        '/v1/grievances',
+        expect.stringContaining('/v1/grievances'),
         expect.objectContaining({
           method: 'POST',
           body: expect.stringContaining('Course Evaluation')

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { QrCode, BookOpen, UserCheck, CheckCircle2, ArrowRight, Video, VideoOff, Search } from 'lucide-react'
 import RolePageTemplate from '../../components/RolePageTemplate'
+import { getFullApiUrl } from '../../config/apiConfig'
 
 const defaultCatalog = [
   { id: 101, code: 'BK-101', title: 'Introduction to Algorithms (CLRS)', author: 'Cormen et al.', isbn: '978-0262033848', available_copies: 5 },
@@ -106,10 +107,10 @@ export default function LibraryScannerPage() {
     try {
       setLoading(true)
       setError(null)
-      const token = localStorage.getItem('token') || localStorage.getItem('accessToken') || ''
+      const token = localStorage.getItem('accessToken') || localStorage.getItem('token') || ''
       const [booksRes, issuesRes] = await Promise.all([
-        fetch('/v1/library/books', { headers: { Authorization: `Bearer ${token}` } }),
-        fetch('/v1/library/issues', { headers: { Authorization: `Bearer ${token}` } })
+        fetch(getFullApiUrl('/v1/library/books'), { headers: { Authorization: `Bearer ${token}` } }),
+        fetch(getFullApiUrl('/v1/library/issues'), { headers: { Authorization: `Bearer ${token}` } })
       ])
 
       if (!booksRes.ok) throw new Error('Failed to load books catalog')
@@ -169,8 +170,8 @@ export default function LibraryScannerPage() {
     const book = booksCatalog.find(b => Number(b.id) === Number(selectedBookId)) || booksCatalog[0]
 
     try {
-      const token = localStorage.getItem('token') || localStorage.getItem('accessToken') || ''
-      const res = await fetch('/v1/library/issue', {
+      const token = localStorage.getItem('accessToken') || localStorage.getItem('token') || ''
+      const res = await fetch(getFullApiUrl('/v1/library/issue'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

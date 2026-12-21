@@ -14,6 +14,7 @@ import { validateRequest, officerPromptSchema } from '../middleware/validateRequ
 import { checkOfficerPermission } from '../middleware/staffPermissions.js'
 import { cacheService } from '../services/CacheService.js'
 import { AutoCorrectService } from '../services/ai/AutoCorrectService.js'
+import { AIService } from '../services/AIService.js'
 
 const VALID_OFFICERS = ['accreditation', 'timetable', 'admissions', 'finance', 'student-success']
 
@@ -116,7 +117,7 @@ export function createOfficerRouter() {
    * Chat with a specific AI Officer.
    * Body: { messages, digitalTwin, actionType }
    */
-  router.post('/:type/chat', requireRole(['admin', 'hod', 'faculty', 'staff']), async (req, res) => {
+  router.post('/:type/chat', requireRole(['admin', 'hod', 'faculty', 'staff']), (req, res, next) => checkOfficerPermission(req.params.type)(req, res, next), async (req, res) => {
     try {
       const { type } = req.params
       if (!VALID_OFFICERS.includes(type)) {
@@ -125,6 +126,12 @@ export function createOfficerRouter() {
 
       const { messages = [], digitalTwin = {}, actionType = 'default' } = req.body
       if (!messages.length) return res.status(400).json({ error: 'messages array is required' })
+
+      const lastUserMsg = [...messages].reverse().find((m) => m.role === 'user')?.content || ''
+      const firewall = AIService.checkPromptInjection(lastUserMsg)
+      if (firewall.isBlocked) {
+        return res.status(400).json({ error: firewall.reason, securityBlocked: true })
+      }
 
       // Build officer-specific system prompt
       const promptFn = OFFICER_PROMPTS[type]

@@ -81,7 +81,7 @@ describe('Parent Discipline Alerts Page', () => {
 
     await waitFor(() => {
       expect(global.fetch).toHaveBeenCalledWith(
-        '/v1/parent/chat',
+        expect.stringContaining('/v1/parent/chat'),
         expect.objectContaining({
           method: 'POST',
           body: expect.stringContaining('Safety Goggles Non-compliance')

@@ -100,7 +100,7 @@ describe('Parent Child Tracking Page', () => {
 
     await waitFor(() => {
       expect(global.fetch).toHaveBeenCalledWith(
-        '/v1/parent/chat',
+        expect.stringContaining('/v1/parent/chat'),
         expect.objectContaining({
           method: 'POST',
           body: expect.stringContaining('2024-CSE-042')

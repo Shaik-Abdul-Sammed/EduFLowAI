@@ -25,14 +25,17 @@ export class BulkImportController {
       }
 
       const facultyList = validated.data.faculty
+      const institutionId = Number(req.user?.institutionId) || 1
       const imported = []
 
       // Attempt DB insert or fall back to memory
       try {
+        const crypto = await import('node:crypto')
         const client = await pool.connect()
         try {
           await client.query('BEGIN')
           for (const f of facultyList) {
+            const tempSecret = crypto.randomBytes(16).toString('hex')
             const query = `
               INSERT INTO users (institution_id, name, email, role, password_hash)
               VALUES ($1, $2, $3, $4, $5)
@@ -40,11 +43,11 @@ export class BulkImportController {
               RETURNING id, name, email, role
             `
             const resInsert = await client.query(query, [
-              1,
+              institutionId,
               f.name,
               f.email,
               'faculty',
-              '$2a$10$abcdefghijklmnopqrstuu' // mock default hash
+              `$2b$10$pending.reset.${tempSecret}`
             ])
             imported.push({ ...f, id: resInsert.rows[0]?.id || imported.length + 1 })
           }

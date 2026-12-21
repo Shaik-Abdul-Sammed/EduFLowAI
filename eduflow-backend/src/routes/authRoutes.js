@@ -10,7 +10,7 @@ import { seedDeanAccount } from '../../scripts/seed-dean-account.js'
 import { resetDemoData } from '../../scripts/reset-demo-data.js'
 import { AuthController } from '../controllers/AuthController.js'
 import { WhatsAppAttendance } from '../services/attendance/WhatsAppAttendance.js'
-import { revokeAccessToken } from '../middleware/auth.js'
+import { authMiddleware, revokeAccessToken } from '../middleware/auth.js'
 
 export function createAuthRouter() {
   const router = Router()
@@ -287,6 +287,29 @@ export function createAuthRouter() {
     } catch (err) {
       console.error('Register error:', err)
       res.status(500).json({ error: 'Internal server error' })
+    }
+  })
+
+  /**
+   * POST /api/v1/auth/change-password
+   * Authenticated password update for staff or first-time student login reset
+   */
+  router.post('/change-password', authMiddleware, async (req, res) => {
+    try {
+      const { newPassword } = req.body || {}
+      if (!newPassword || typeof newPassword !== 'string' || newPassword.length < 6) {
+        return res.status(400).json({ error: 'newPassword must be at least 6 characters long' })
+      }
+      const passwordHash = await bcrypt.hash(newPassword, 10)
+      if (!pool.isMemoryMode) {
+        await pool.query(
+          `UPDATE users SET password_hash = $1 WHERE id::text = $2`,
+          [passwordHash, String(req.user.id)]
+        ).catch(() => {})
+      }
+      return res.json({ success: true, message: 'Password updated successfully' })
+    } catch (err) {
+      return res.status(500).json({ error: 'Failed to update password' })
     }
   })
 

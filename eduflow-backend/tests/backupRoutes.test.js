@@ -1,6 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import jwt from 'jsonwebtoken'
 import { createApp } from '../src/app.js'
+
+const adminToken = jwt.sign(
+  { id: 1, role: 'admin', institutionId: 1, email: 'admin@demo.edu' },
+  process.env.JWT_SECRET || 'eduflow-secure-secret-key-123',
+)
 
 function startServer(app) {
   return new Promise((resolve) => {
@@ -42,9 +48,16 @@ test('backup routes expose status and snapshots', async () => {
   const { server, baseUrl } = await startServer(createApp({ db: createMockDb() }))
 
   try {
+    const unauth = await fetch(`${baseUrl}/api/v1/backup/status`)
+    assert.equal(unauth.status, 401)
+
+    const authHeaders = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${adminToken}`,
+    }
     const created = await fetch(`${baseUrl}/api/v1/backup/snapshot`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders,
       body: JSON.stringify({ note: 'nightly' }),
     })
     const createdBody = await created.json()
@@ -52,14 +65,14 @@ test('backup routes expose status and snapshots', async () => {
     assert.equal(created.status, 201)
     assert.equal(createdBody.snapshot.recordCount, 2)
 
-    const statusResponse = await fetch(`${baseUrl}/api/v1/backup/status`)
+    const statusResponse = await fetch(`${baseUrl}/api/v1/backup/status`, { headers: authHeaders })
     const statusBody = await statusResponse.json()
 
     assert.equal(statusResponse.status, 200)
     assert.equal(statusBody.snapshotCount, 1)
     assert.equal(statusBody.rowCount, 2)
 
-    const exportResponse = await fetch(`${baseUrl}/api/v1/backup/export/${createdBody.snapshot.id}`)
+    const exportResponse = await fetch(`${baseUrl}/api/v1/backup/export/${createdBody.snapshot.id}`, { headers: authHeaders })
     const exportBody = await exportResponse.json()
 
     assert.equal(exportResponse.status, 200)

@@ -7,7 +7,8 @@ import { SocketService } from './services/realtime/SocketService.js'
 import { validateEnv } from './utils/validateEnv.js'
 import { logger } from './utils/logger.js'
 import { pool } from './db/pool.js'
-import { disconnectRedis } from './utils/cache.js'
+import { cacheService } from './services/CacheService.js'
+import { getDefaultSecurityStore } from './services/RedisSecurityStore.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -57,8 +58,9 @@ function setupGracefulShutdown(server) {
       }
 
       try {
-        await disconnectRedis()
-        logger.info('Redis client closed.')
+        await cacheService.quit?.()
+        await getDefaultSecurityStore().close?.()
+        logger.info('Redis stores closed.')
       } catch {
         // Ignore if redis wasn't connected
       }
@@ -90,29 +92,32 @@ async function startServer() {
       io.on('connection', (socket) => {
         console.log(`Socket connected: ${socket.id}`)
         
-        // Mock user GPS movement generator
-        let lat = 17.3850
-        let lng = 78.4867
-        const interval = setInterval(() => {
-          lat += (Math.random() - 0.5) * 0.0005
-          lng += (Math.random() - 0.5) * 0.0005
-          socket.emit('user_location_update', { 
-            userId: 'U1001', 
-            name: 'Shaik Abdul Sammed', 
-            role: 'Student', 
-            lat, 
-            lng, 
-            timestamp: new Date() 
-          })
-        }, 5000)
+        // Optional demo GPS telemetry stream only when explicitly enabled
+        let interval = null
+        if (process.env.ENABLE_DEMO_TELEMETRY === 'true') {
+          let lat = 17.3850
+          let lng = 78.4867
+          interval = setInterval(() => {
+            lat += (Math.random() - 0.5) * 0.0005
+            lng += (Math.random() - 0.5) * 0.0005
+            socket.emit('user_location_update', {
+              userId: 'U1001',
+              name: 'Demo Student',
+              role: 'Student',
+              lat,
+              lng,
+              timestamp: new Date()
+            })
+          }, 5000)
+        }
         
         socket.on('chat_message', (msg) => {
-          // Broadcast to everyone (in a real app, use rooms per user)
           io.emit('chat_message', { ...msg, timestamp: new Date() })
         })
 
         socket.on('disconnect', () => {
-          clearInterval(interval)
+          if (interval) clearInterval(interval)
+        })
           console.log(`Socket disconnected: ${socket.id}`)
         })
       })

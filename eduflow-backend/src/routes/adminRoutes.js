@@ -22,25 +22,20 @@ export function createAdminRouter() {
    * Protected with secret token (same as emergency-seed) or admin authentication.
    */
   const handleResetDemoData = async (req, res) => {
+    const isProd = process.env.NODE_ENV === 'production'
     const secret = req.query.secret || req.body?.secret
-    const isSecretValid = secret === 'eduflow2026'
+    const configuredSecret = process.env.DEMO_RESET_SECRET || (isProd ? '' : 'eduflow2026')
+    const isSecretValid = Boolean(configuredSecret && secret && secret === configuredSecret)
 
     if (!isSecretValid) {
-      // Check auth header if present
+      // Check admin JWT header
       let isAdmin = false
       const authHeader = req.headers.authorization
       if (authHeader && authHeader.startsWith('Bearer ')) {
         try {
           const token = authHeader.split(' ')[1]
-          const currentSecret = process.env.JWT_SECRET || JWT_SECRET || 'eduflow-secure-secret-key-123'
-          let decoded
-          try {
-            decoded = jwt.verify(token, currentSecret)
-          } catch {
-            try {
-              decoded = jwt.verify(token, 'eduflow-secure-secret-key-123')
-            } catch {}
-          }
+          const currentSecret = process.env.JWT_SECRET || JWT_SECRET
+          const decoded = jwt.verify(token, currentSecret)
           if (decoded && (decoded.role === 'admin' || decoded.role === 'dean')) {
             isAdmin = true
           }

@@ -277,11 +277,11 @@ EduFlow AI includes a turn-key Render Blueprint specification (`render.yaml`) to
 EduFlow AI maintains comprehensive test coverage across both backend and frontend layers:
 
 ```bash
-# Run all backend tests (610 tests across 115 suites)
+# Run all backend tests (841 tests across 171 suites)
 npm --prefix eduflow-backend test
 
-# Run all frontend tests (280+ tests across 75+ suites, including jest-axe a11y & network failure tests)
-npm --prefix eduflow-core/web test
+# Run all frontend tests (651+ tests across 171 suites, including jest-axe a11y & network failure tests)
+npm --prefix eduflow-core/web test -- --watchAll=false
 
 # Run Playwright E2E browser automation tests
 npm --prefix eduflow-core/web run test:e2e
@@ -300,11 +300,9 @@ npm --prefix eduflow-core/web run build
 ```
 
 ### Current Test Statistics
-- **Backend Tests:** **610 / 610 passed** (Auth, Rate limiting, Database rollbacks, JWT, Zod schemas, Officer SSE streams, Leads CRM, Invoices, Delivery tokens, Database persistence, Failover recovery, Payment HMAC webhooks, Admin operations, LTI 1.3, Degree Audit edge cases)
-- **Frontend Tests:** **280+ passed** (Component renders, Hooks, Streaming officer edge cases, Observation mode, Services directory, Lead intake, WCAG 2.2 a11y via jest-axe, 500 error network fallback, Seating chart, Degree audit)
-- **Playwright E2E Tests:** **3 / 3 critical flows passed** (Accreditation Officer generation & PDF download, Student login & Seating chart desk toggle, Bulk 10k CSV import)
-- **Flutter Mobile Tests:** **92+ tests passed, 0 errors** (Widget tests, Roll/DOB numeric validation, 8-char constraint, and offline presence SharedPreferences fallback)
-- **Total Tests:** **985+ tests, 0 failures**
+- **Backend Tests:** **841 / 841 passed** across **171 suites** (Auth, RBAC, Rate limiting, Database rollbacks, JWT rotation, Zod schemas, Officer SSE streams, RAG retrieval & verifier, CV photo attendance, LTI 1.3, Webhooks, Payment signatures)
+- **Frontend Tests:** **651 passed** (Component renders, Hooks, Streaming officer edge cases, Observation mode, Services directory, Lead intake, WCAG 2.2 a11y via jest-axe, 500 error network fallback)
+- **Total Automated Unit/Integration Tests:** **1,492+ tests**
 
 ---
 

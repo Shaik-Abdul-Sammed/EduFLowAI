@@ -102,10 +102,15 @@ class CacheService {
   async invalidatePrefix(prefix) {
     if (this.isRedisConnected && this.redisClient) {
       try {
-        const keys = await this.redisClient.keys(`${prefix}*`)
-        if (keys && keys.length > 0) {
-          await this.redisClient.del(...keys)
-        }
+        let cursor = '0'
+        do {
+          const reply = await this.redisClient.scan(cursor, 'MATCH', `${prefix}*`, 'COUNT', 100)
+          const [nextCursor, keys] = Array.isArray(reply) ? reply : ['0', []]
+          cursor = String(nextCursor || '0')
+          if (Array.isArray(keys) && keys.length > 0) {
+            await this.redisClient.del(...keys)
+          }
+        } while (cursor !== '0')
       } catch (_err) {}
     }
 
@@ -128,6 +133,17 @@ class CacheService {
     }
     this.memoryStore.clear()
     return true
+  }
+
+  async quit() {
+    if (this.redisClient) {
+      try {
+        await this.redisClient.quit()
+      } catch {
+        this.redisClient.disconnect?.()
+      }
+      this.isRedisConnected = false
+    }
   }
 
   // Backward compatibility static helpers
@@ -185,7 +201,9 @@ class CacheService {
     return async (req, res, next) => {
       if (req.method !== 'GET') return next()
 
-      const cacheKey = `${prefix}:${req.originalUrl || req.url}`
+      const tenantScope = req.user?.institutionId ? String(req.user.institutionId) : 'public'
+      const roleScope = req.user?.role ? String(req.user.role) : 'anon'
+      const cacheKey = `${prefix}:${tenantScope}:${roleScope}:${req.originalUrl || req.url}`
       try {
         const cached = await this.get(cacheKey)
         if (cached !== null && cached !== undefined) {

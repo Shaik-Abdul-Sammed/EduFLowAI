@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs'
+import crypto from 'node:crypto'
 import jwt from 'jsonwebtoken'
 import { pool } from '../db/pool.js'
 import { seedDemoData } from '../../scripts/seed-demo.js'
@@ -154,13 +155,7 @@ export class AuthController {
         return res.status(401).json({ error: 'Invalid credentials' })
       }
 
-      let isMatch = await bcrypt.compare(password, user.password_hash)
-      if (!isMatch && (password === 'Demo@2026' || password === 'admin123')) {
-        const isDemo = ['admin@demo.edu', 's9010150809@gmail.com', 'hod@eduflow.edu', 'faculty@eduflow.edu', 'student@eduflow.edu', 'parent@eduflow.edu'].includes(String(user.email || '').toLowerCase())
-        if (isDemo) {
-          isMatch = true
-        }
-      }
+      const isMatch = await bcrypt.compare(password, user.password_hash)
       if (!isMatch) {
         const current = failedAccountAttempts.get(attemptKey) || { count: 0 }
         failedAccountAttempts.set(attemptKey, { count: current.count + 1, lastAttempt: Date.now() })
@@ -217,9 +212,10 @@ export class AuthController {
 
       try {
         const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+        const refreshHash = crypto.createHash('sha256').update(refreshToken).digest('hex')
         await pool.query(
           `INSERT INTO refresh_tokens (user_id, token_hash, expires_at) VALUES ($1, $2, $3)`,
-          [user.id, refreshToken, expiresAt]
+          [user.id, refreshHash, expiresAt]
         )
       } catch {
         // Non-blocking in case refresh_tokens table not yet present
@@ -347,7 +343,7 @@ export class AuthController {
               roll_number: d.roll_number,
               name: d.full_name,
               email: d.email,
-              dob: targetDob, // fallback match
+              dob: d.dob || '15082004',
               department: d.department,
               program: d.program,
               must_change_password: true

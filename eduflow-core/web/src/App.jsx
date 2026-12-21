@@ -328,7 +328,7 @@ const generatedRoutes = Object.entries(pageModules)
     }
 
     const [, role, fileName] = match
-    if (!DASHBOARD_ROLES.has(role)) {
+    if (!DASHBOARD_ROLES.has(role) || /Tab$|Modal$|Modals$/.test(fileName)) {
       return null
     }
 
@@ -486,15 +486,6 @@ function App() {
       <I18nProvider>
       <ToastProvider>
         <Routes>
-          <Route path="/ai-terminal" element={<ErrorBoundary><Suspense fallback={<div className="container py-4"><SkeletonLoader variant="card" /></div>}><AITerminal /></Suspense></ErrorBoundary>} />
-          <Route
-            path="/digital-twin"
-            element={
-              isDemoMode
-                ? <Navigate to="/demo-preview" state={{ from: '/digital-twin' }} replace />
-                : <ErrorBoundary><Suspense fallback={<div className="container py-4"><SkeletonLoader variant="card" /></div>}><DigitalTwinManager /></Suspense></ErrorBoundary>
-            }
-          />
           <Route
             path="/demo-preview"
             element={
@@ -505,79 +496,91 @@ function App() {
               </ErrorBoundary>
             }
           />
-          <Route path="/build-manager" element={<ErrorBoundary><Suspense fallback={<div className="container py-4"><SkeletonLoader variant="card" /></div>}><BuildManager /></Suspense></ErrorBoundary>} />
-          <Route path="/officers-dashboard" element={<ErrorBoundary><Suspense fallback={<div className="container py-4"><SkeletonLoader variant="card" /></div>}><OfficersDashboard /></Suspense></ErrorBoundary>} />
-          <Route
-            path="/officer/accreditation"
-            element={
-              <ErrorBoundary>
-                <Suspense fallback={<div style={{ minHeight: '100vh', backgroundColor: '#030712', padding: '2rem' }}><SkeletonLoader variant="card" /></div>}>
-                  <AccreditationOfficer />
-                </Suspense>
-              </ErrorBoundary>
-            }
-          />
-          <Route
-            path="/officer/student-success"
-            element={
-              <ErrorBoundary>
-                <Suspense fallback={<div style={{ minHeight: '100vh', backgroundColor: '#030712', padding: '2rem' }}><SkeletonLoader variant="card" /></div>}>
-                  <StudentSuccessOfficer />
-                </Suspense>
-              </ErrorBoundary>
-            }
-          />
-          <Route
-            path="/officer/timetable"
-            element={
-              <ErrorBoundary>
-                <Suspense fallback={<div style={{ minHeight: '100vh', backgroundColor: '#030712', padding: '2rem' }}><SkeletonLoader variant="card" /></div>}>
-                  <TimetableOfficer />
-                </Suspense>
-              </ErrorBoundary>
-            }
-          />
-          <Route
-            path="/officer/timetable/upload"
-            element={
-              <ErrorBoundary>
-                <Suspense fallback={<div className="container py-4"><SkeletonLoader variant="card" /></div>}>
-                  <TimetableUploadPage />
-                </Suspense>
-              </ErrorBoundary>
-            }
-          />
-          <Route
-            path="/timetable/upload"
-            element={
-              <ErrorBoundary>
-                <Suspense fallback={<div className="container py-4"><SkeletonLoader variant="card" /></div>}>
-                  <TimetableUploadPage />
-                </Suspense>
-              </ErrorBoundary>
-            }
-          />
-          <Route
-            path="/officer/admissions"
-            element={
-              <ErrorBoundary>
-                <Suspense fallback={<div style={{ minHeight: '100vh', backgroundColor: '#030712', padding: '2rem' }}><SkeletonLoader variant="card" /></div>}>
-                  <AdmissionOfficer />
-                </Suspense>
-              </ErrorBoundary>
-            }
-          />
-          <Route
-            path="/officer/finance"
-            element={
-              <ErrorBoundary>
-                <Suspense fallback={<div style={{ minHeight: '100vh', backgroundColor: '#030712', padding: '2rem' }}><SkeletonLoader variant="card" /></div>}>
-                  <FinanceOfficer />
-                </Suspense>
-              </ErrorBoundary>
-            }
-          />
           <Route path="/demo/observe" element={<ErrorBoundary><Suspense fallback={<div style={{ minHeight: '100vh', backgroundColor: '#030712', padding: '2rem' }}><SkeletonLoader variant="card" /></div>}><ObservationMode /></Suspense></ErrorBoundary>} />
+
+          <Route element={<ProtectedRoute />}>
+            <Route path="/ai-terminal" element={<ErrorBoundary><Suspense fallback={<div className="container py-4"><SkeletonLoader variant="card" /></div>}><AITerminal /></Suspense></ErrorBoundary>} />
+            <Route
+              path="/digital-twin"
+              element={
+                isDemoMode
+                  ? <Navigate to="/demo-preview" state={{ from: '/digital-twin' }} replace />
+                  : <ErrorBoundary><Suspense fallback={<div className="container py-4"><SkeletonLoader variant="card" /></div>}><DigitalTwinManager /></Suspense></ErrorBoundary>
+              }
+            />
+            <Route path="/build-manager" element={<ErrorBoundary><Suspense fallback={<div className="container py-4"><SkeletonLoader variant="card" /></div>}><BuildManager /></Suspense></ErrorBoundary>} />
+            <Route path="/officers-dashboard" element={<ErrorBoundary><Suspense fallback={<div className="container py-4"><SkeletonLoader variant="card" /></div>}><OfficersDashboard /></Suspense></ErrorBoundary>} />
+            <Route
+              path="/officer/accreditation"
+              element={
+                <ErrorBoundary>
+                  <Suspense fallback={<div style={{ minHeight: '100vh', backgroundColor: '#030712', padding: '2rem' }}><SkeletonLoader variant="card" /></div>}>
+                    <AccreditationOfficer />
+                  </Suspense>
+                </ErrorBoundary>
+              }
+            />
+            <Route
+              path="/officer/student-success"
+              element={
+                <ErrorBoundary>
+                  <Suspense fallback={<div style={{ minHeight: '100vh', backgroundColor: '#030712', padding: '2rem' }}><SkeletonLoader variant="card" /></div>}>
+                    <StudentSuccessOfficer />
+                  </Suspense>
+                </ErrorBoundary>
+              }
+            />
+            <Route
+              path="/officer/timetable"
+              element={
+                <ErrorBoundary>
+                  <Suspense fallback={<div style={{ minHeight: '100vh', backgroundColor: '#030712', padding: '2rem' }}><SkeletonLoader variant="card" /></div>}>
+                    <TimetableOfficer />
+                  </Suspense>
+                </ErrorBoundary>
+              }
+            />
+            <Route
+              path="/officer/timetable/upload"
+              element={
+                <ErrorBoundary>
+                  <Suspense fallback={<div className="container py-4"><SkeletonLoader variant="card" /></div>}>
+                    <TimetableUploadPage />
+                  </Suspense>
+                </ErrorBoundary>
+              }
+            />
+            <Route
+              path="/timetable/upload"
+              element={
+                <ErrorBoundary>
+                  <Suspense fallback={<div className="container py-4"><SkeletonLoader variant="card" /></div>}>
+                    <TimetableUploadPage />
+                  </Suspense>
+                </ErrorBoundary>
+              }
+            />
+            <Route
+              path="/officer/admissions"
+              element={
+                <ErrorBoundary>
+                  <Suspense fallback={<div style={{ minHeight: '100vh', backgroundColor: '#030712', padding: '2rem' }}><SkeletonLoader variant="card" /></div>}>
+                    <AdmissionOfficer />
+                  </Suspense>
+                </ErrorBoundary>
+              }
+            />
+            <Route
+              path="/officer/finance"
+              element={
+                <ErrorBoundary>
+                  <Suspense fallback={<div style={{ minHeight: '100vh', backgroundColor: '#030712', padding: '2rem' }}><SkeletonLoader variant="card" /></div>}>
+                    <FinanceOfficer />
+                  </Suspense>
+                </ErrorBoundary>
+              }
+            />
+          </Route>
 
           <Route element={<Layout routes={generatedRoutes} />}>
             <Route path="/" element={<RedirectHome />} />
@@ -602,13 +605,13 @@ function App() {
             <Route path="/r/:token" element={<PublicReportViewer />} />
             <Route element={<ProtectedRoute />}>
               <Route path="/profile" element={<ProfilePage />} />
+              <Route path="/whiteboard" element={<WhiteboardPage />} />
+              <Route path="/virtual-classroom" element={<VirtualClassroomPage />} />
+              <Route path="/research-workspace" element={<ResearchWorkspacePage />} />
+              <Route path="/library-scanner" element={<LibraryScannerPage />} />
+              <Route path="/curriculum-mapping" element={<CurriculumMappingPage />} />
+              <Route path="/faculty-wallet" element={<FacultyWalletPage />} />
             </Route>
-            <Route path="/whiteboard" element={<WhiteboardPage />} />
-            <Route path="/virtual-classroom" element={<VirtualClassroomPage />} />
-            <Route path="/research-workspace" element={<ResearchWorkspacePage />} />
-            <Route path="/library-scanner" element={<LibraryScannerPage />} />
-            <Route path="/curriculum-mapping" element={<CurriculumMappingPage />} />
-            <Route path="/faculty-wallet" element={<FacultyWalletPage />} />
 
         {/* Staff Routes */}
         <Route element={<ProtectedRoute role="staff" />}>

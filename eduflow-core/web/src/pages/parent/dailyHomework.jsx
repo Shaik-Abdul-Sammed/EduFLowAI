@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import RolePageTemplate from '../../components/RolePageTemplate'
+import { getFullApiUrl } from '../../config/apiConfig'
 import { sharedAssignments as defaultAssignments, studentSubmissions } from '../../utils/studentMockData'
 import {
   BookOpen, CheckCircle, Clock, AlertCircle, Search, Filter,
@@ -26,8 +27,8 @@ export default function DailyHomeworkPage() {
     try {
       setLoading(true)
       setError(null)
-      const token = (typeof localStorage !== 'undefined' && localStorage.getItem('token')) || ''
-      const res = await fetch('/v1/academics/assignments', {
+      const token = (typeof localStorage !== 'undefined' && (localStorage.getItem('accessToken') || localStorage.getItem('token'))) || ''
+      const res = await fetch(getFullApiUrl('/v1/academics/assignments'), {
         headers: { Authorization: `Bearer ${token}` }
       })
       if (!res.ok) throw new Error(`HTTP ${res.status}: Failed to load homework roster`)
@@ -78,8 +79,8 @@ export default function DailyHomeworkPage() {
 
   const handleAcknowledge = async (asm) => {
     try {
-      const token = (typeof localStorage !== 'undefined' && localStorage.getItem('token')) || ''
-      await fetch('/v1/parent/chat', {
+      const token = (typeof localStorage !== 'undefined' && (localStorage.getItem('accessToken') || localStorage.getItem('token'))) || ''
+      await fetch(getFullApiUrl('/v1/parent/chat'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

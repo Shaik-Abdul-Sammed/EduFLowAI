@@ -7,7 +7,7 @@ export default function ARModelViewer({ defaultModel = 'heart' }) {
   const [scanSuccess, setScanSuccess] = useState(false)
   const [isWireframe, setIsWireframe] = useState(false)
   const [zoomLevel, setZoomLevel] = useState(1.0)
-  const [rotationAngle, setRotationAngle] = useState(0)
+  const [rotationAngle] = useState(0)
 
   const canvasRef = useRef(null)
 

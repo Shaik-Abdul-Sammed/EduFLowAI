@@ -1,4 +1,10 @@
+import crypto from 'node:crypto'
 import { pool } from '../db/pool.js'
+
+function hashTokenValue(rawOrHash) {
+  const s = String(rawOrHash || '')
+  return /^[a-f0-9]{64}$/i.test(s) ? s.toLowerCase() : crypto.createHash('sha256').update(s).digest('hex')
+}
 
 export class UserRepository {
   static async findByUsernameOrEmail(institutionId, identifier) {
@@ -54,7 +60,7 @@ export class UserRepository {
     await pool.query(
       `INSERT INTO refresh_tokens (user_id, token_hash, expires_at)
        VALUES ($1, $2, $3)`,
-      [userId, tokenHash, expiresAt]
+      [userId, hashTokenValue(tokenHash), expiresAt]
     )
   }
 
@@ -62,7 +68,7 @@ export class UserRepository {
     const result = await pool.query(
       `SELECT * FROM refresh_tokens 
        WHERE user_id = $1 AND token_hash = $2 AND revoked = FALSE AND expires_at > NOW()`,
-      [userId, tokenHash]
+      [userId, hashTokenValue(tokenHash)]
     )
     return result.rows[0]
   }
@@ -71,7 +77,7 @@ export class UserRepository {
     await pool.query(
       `UPDATE refresh_tokens SET revoked = TRUE 
        WHERE user_id = $1 AND token_hash = $2`,
-      [userId, tokenHash]
+      [userId, hashTokenValue(tokenHash)]
     )
   }
 

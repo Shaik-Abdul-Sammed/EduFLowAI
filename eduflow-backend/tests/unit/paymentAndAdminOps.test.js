@@ -86,7 +86,9 @@ test('Production Ready Operations: Payment & Admin Endpoints Suite', async (t) =
     })
 
     await t.test('GET /api/v1/payments/transactions lists settled transactions', async () => {
-      const res = await fetch(`${baseUrl}/api/v1/payments/transactions`)
+      const res = await fetch(`${baseUrl}/api/v1/payments/transactions`, {
+        headers: { 'Authorization': `Bearer ${adminToken}` }
+      })
       const body = await res.json()
       assert.equal(res.status, 200)
       assert.equal(body.success, true)

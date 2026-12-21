@@ -458,7 +458,8 @@ export class OfficerExportController {
       // Security check: Guard against directory traversal
       const pathModule = await import('node:path')
       const resolved = pathModule.resolve(status.filePath)
-      if (!resolved.startsWith(pathModule.resolve(UPLOADS_DIR))) {
+      const uploadsRoot = pathModule.resolve(UPLOADS_DIR)
+      if (resolved !== uploadsRoot && !resolved.startsWith(uploadsRoot + pathModule.sep)) {
         return res.status(403).json({ error: 'Access denied: Invalid file path' })
       }
 

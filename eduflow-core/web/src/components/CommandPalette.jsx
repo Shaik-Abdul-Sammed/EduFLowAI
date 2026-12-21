@@ -30,12 +30,14 @@ export default function CommandPalette({ isOpen: propIsOpen, onClose: propOnClos
         e.preventDefault()
         setIsOpen((prev) => !prev)
       } else if (e.key === 'Escape' && activeIsOpen) {
-        handleClose()
+        if (propOnClose) propOnClose()
+        setIsOpen(false)
+        setQuery('')
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [activeIsOpen])
+  }, [activeIsOpen, propOnClose])
 
   useEffect(() => {
     if (activeIsOpen) {
@@ -45,7 +47,14 @@ export default function CommandPalette({ isOpen: propIsOpen, onClose: propOnClos
   }, [activeIsOpen])
 
   const commands = [
-    { id: 'dashboard', title: 'Dashboard', subtitle: 'Go to main portal home', path: user?.role ? `/${user.role}-dashboard` : '/admin-dashboard', icon: Home, category: 'Navigation' },
+    {
+      id: 'dashboard',
+      title: 'Dashboard',
+      subtitle: 'Go to main portal home',
+      path: user?.role === 'finance_officer' || user?.role === 'accounts_staff' ? '/finance-dashboard' : (user?.role ? `/${user.role}-dashboard` : '/admin-dashboard'),
+      icon: Home,
+      category: 'Navigation'
+    },
     { id: 'students', title: 'Student Management', subtitle: 'View, filter and edit enrolled students', path: user?.role === 'faculty' ? '/faculty-dashboard/student-management' : '/admin-dashboard/student-management', icon: Users, category: 'Academic' },
     { id: 'attendance', title: 'BLE & Wi-Fi Attendance', subtitle: 'Track student presence and auto-sync records', path: '/admin/attendance', icon: CheckSquare, category: 'Academic' },
     { id: 'fees', title: 'Fees & Invoicing', subtitle: 'View fee defaulters and fee collection tracking', path: '/finance-dashboard/invoices', icon: DollarSign, category: 'Finance' },

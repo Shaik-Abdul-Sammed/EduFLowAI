@@ -60,7 +60,7 @@ import { CertificateController } from './controllers/CertificateController.js'
 import { ParentEngagementService } from './services/parent/ParentEngagementService.js'
 import { auditLogger } from './middleware/auditLogger.js'
 import { cacheService } from './services/CacheService.js'
-import { authMiddleware } from './middleware/auth.js'
+import { authMiddleware, requireRole } from './middleware/auth.js'
 import { verifyLatestBackup } from './workers/backupVerifier.js'
 import { sessionTimeout } from './middleware/sessionTimeout.js'
 import { rateLimitPerUser } from './middleware/rateLimitPerUser.js'
@@ -81,19 +81,22 @@ function securityHeadersMiddleware(req, res, next) {
 
 const ALLOWED_CORS_ORIGINS = [
   'https://eduflow-web.onrender.com',
+  'https://eduflow-ai-web.onrender.com',
   'http://localhost:5173',
   'http://localhost:3000',
   'http://localhost:4173',
   ...(process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',').map((s) => s.trim()) : []),
+  ...(process.env.ALLOWED_CORS_ORIGINS ? process.env.ALLOWED_CORS_ORIGINS.split(',').map((s) => s.trim()) : []),
 ]
 
 function isAllowedOrigin(origin) {
   if (!origin) return false
   try {
     const parsed = new URL(origin)
+    const allowWildcardRender = process.env.NODE_ENV !== 'production' || process.env.ALLOW_RENDER_SUBDOMAINS === 'true'
     return (
       ALLOWED_CORS_ORIGINS.includes(origin) ||
-      /\.onrender\.com$/.test(parsed.hostname) ||
+      (allowWildcardRender && /\.onrender\.com$/.test(parsed.hostname)) ||
       parsed.hostname === 'localhost' ||
       parsed.hostname === '127.0.0.1'
     )
@@ -384,8 +387,8 @@ export function createApp({ db } = {}) {
 
   app.get(['/api/v1/activity', '/api/activity', '/v1/activity', '/activity'], authMiddleware, InsightsController.activity)
 
-  // Manual Backup Verification trigger
-  app.get(['/api/v1/admin/backup/verify', '/api/admin/backup/verify', '/v1/admin/backup/verify', '/admin/backup/verify'], async (_req, res) => {
+  // Manual Backup Verification trigger (admin only)
+  app.get(['/api/v1/admin/backup/verify', '/api/admin/backup/verify', '/v1/admin/backup/verify', '/admin/backup/verify'], authMiddleware, requireRole(['admin']), async (_req, res) => {
     try {
       const report = await verifyLatestBackup()
       res.json({ success: true, report })
@@ -395,11 +398,11 @@ export function createApp({ db } = {}) {
   })
 
   // Bulk Faculty & Course Importer (Feature 64)
-  app.post(['/api/v1/faculty/bulk-import', '/api/faculty/bulk-import', '/v1/faculty/bulk-import', '/faculty/bulk-import'], BulkImportController.bulkImportFaculty)
-  app.post(['/api/v1/courses/bulk-import', '/api/courses/bulk-import', '/v1/courses/bulk-import', '/courses/bulk-import'], BulkImportController.bulkImportCourses)
+  app.post(['/api/v1/faculty/bulk-import', '/api/faculty/bulk-import', '/v1/faculty/bulk-import', '/faculty/bulk-import'], authMiddleware, requireRole(['admin', 'hod']), BulkImportController.bulkImportFaculty)
+  app.post(['/api/v1/courses/bulk-import', '/api/courses/bulk-import', '/v1/courses/bulk-import', '/courses/bulk-import'], authMiddleware, requireRole(['admin', 'hod', 'faculty']), BulkImportController.bulkImportCourses)
 
   // Bonafide Certificate Generator & Trust Gateway (Feature 45)
-  app.post(['/api/v1/certificates/generate', '/api/certificates/generate', '/v1/certificates/generate', '/certificates/generate'], CertificateController.generateCertificate)
+  app.post(['/api/v1/certificates/generate', '/api/certificates/generate', '/v1/certificates/generate', '/certificates/generate'], authMiddleware, requireRole(['admin', 'hod', 'faculty', 'staff']), CertificateController.generateCertificate)
   app.get(['/api/v1/certificates/verify/:certId', '/api/certificates/verify/:certId', '/v1/certificates/verify/:certId', '/certificates/verify/:certId'], CertificateController.verifyCertificate)
 
   // Public Report Viewer and Download endpoints

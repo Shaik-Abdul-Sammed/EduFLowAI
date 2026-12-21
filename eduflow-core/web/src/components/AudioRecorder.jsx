@@ -14,12 +14,17 @@ export default function AudioRecorder({ courseCode = 'CS401', onUploadComplete }
   const [title, setTitle] = useState('Lecture 15: Raft Cluster Reconfiguration')
 
   const mediaRecorderRef = useRef(null)
+  const mediaStreamRef = useRef(null)
   const timerIntervalRef = useRef(null)
   const audioChunksRef = useRef([])
 
   useEffect(() => {
     return () => {
       if (timerIntervalRef.current) clearInterval(timerIntervalRef.current)
+      if (mediaStreamRef.current) {
+        mediaStreamRef.current.getTracks().forEach((track) => track.stop())
+        mediaStreamRef.current = null
+      }
       if (audioUrl && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
         try { URL.revokeObjectURL(audioUrl) } catch { /* noop */ }
       }
@@ -49,6 +54,7 @@ export default function AudioRecorder({ courseCode = 'CS401', onUploadComplete }
 
       // If MediaRecorder is supported
       if (typeof window !== 'undefined' && window.MediaRecorder && stream) {
+        mediaStreamRef.current = stream
         const recorder = new MediaRecorder(stream)
         mediaRecorderRef.current = recorder
 
@@ -90,6 +96,10 @@ export default function AudioRecorder({ courseCode = 'CS401', onUploadComplete }
     if (timerIntervalRef.current) clearInterval(timerIntervalRef.current)
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
       mediaRecorderRef.current.stop()
+    }
+    if (mediaStreamRef.current) {
+      mediaStreamRef.current.getTracks().forEach((track) => track.stop())
+      mediaStreamRef.current = null
     }
     setRecordingState('stopped')
   }

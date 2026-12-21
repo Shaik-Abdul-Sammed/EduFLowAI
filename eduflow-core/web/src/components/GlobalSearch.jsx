@@ -147,7 +147,7 @@ export default function GlobalSearch({ routes = [], currentRole = 'student', cla
 
   useEffect(() => {
     function onHotKey(event) {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+      if ((event.ctrlKey || event.metaKey) && (event.key === '/' || (event.shiftKey && event.key.toLowerCase() === 'k'))) {
         event.preventDefault()
         setOpen(true)
         setSelectedIndex(0)

@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import crypto from 'crypto'
 import fs from 'fs'
+import os from 'os'
+import path from 'path'
 import { PDFParse } from 'pdf-parse'
 import { createAIProvider } from '../../ai/providers/providerFactory.js'
 
@@ -51,8 +53,17 @@ export class ProspectusExtractor {
   static async extractInstitutionData(pdfInput) {
     let buffer
     if (typeof pdfInput === 'string') {
-      if (fs.existsSync(pdfInput)) {
-        buffer = fs.readFileSync(pdfInput)
+      const resolved = path.resolve(pdfInput)
+      const allowedRoots = [
+        path.resolve(os.tmpdir()),
+        path.resolve(process.cwd(), 'uploads'),
+        path.resolve(process.cwd(), '../eduflow-core/web/public'),
+      ]
+      const isAllowedPath =
+        resolved.toLowerCase().endsWith('.pdf') &&
+        allowedRoots.some((root) => resolved === root || resolved.startsWith(root + path.sep))
+      if (isAllowedPath && fs.existsSync(resolved)) {
+        buffer = fs.readFileSync(resolved)
       } else {
         buffer = Buffer.from(pdfInput, 'utf-8')
       }

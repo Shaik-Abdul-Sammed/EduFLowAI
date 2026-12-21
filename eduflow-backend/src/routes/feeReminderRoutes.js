@@ -1,8 +1,10 @@
 import express from 'express'
 import { FeeReminderController } from '../controllers/FeeReminderController.js'
+import { authMiddleware, requireRole } from '../middleware/auth.js'
 
 export function createFeeReminderRouter() {
   const router = express.Router()
+  router.use(authMiddleware, requireRole(['admin', 'finance_officer', 'accounts_staff']))
 
   router.get('/pending', FeeReminderController.getPending)
   router.post('/send-now', FeeReminderController.sendNow)

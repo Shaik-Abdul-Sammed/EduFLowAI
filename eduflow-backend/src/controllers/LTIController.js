@@ -47,10 +47,29 @@ export class LTIController {
         client_id = 'eduflow-canvas-client'
       } = params
 
+      const extraIssuers = String(process.env.LTI_ALLOWED_ISSUERS || '').split(',').map((s) => s.trim()).filter(Boolean)
+      const allowedIssuers = new Set([
+        'https://canvas.instructure.com',
+        'https://moodle.eduflow.edu',
+        'https://eduflow.edu',
+        ...extraIssuers,
+      ])
+      let safeIssOrigin
+      try {
+        const parsedIss = new URL(iss)
+        safeIssOrigin = `${parsedIss.protocol}//${parsedIss.host}`
+        if (!['http:', 'https:'].includes(parsedIss.protocol) || (!allowedIssuers.has(safeIssOrigin) && !allowedIssuers.has(iss))) {
+          return res.status(400).json({ error: 'Untrusted LTI issuer (iss)' })
+        }
+      } catch {
+        return res.status(400).json({ error: 'Invalid LTI issuer (iss) URL' })
+      }
+
       const state = `lti_state_${Math.random().toString(36).substring(2, 12)}_${Date.now()}`
       const nonce = `lti_nonce_${Math.random().toString(36).substring(2, 12)}`
-      const host = req.get('host') || 'localhost:3000'
-      const protocol = req.protocol || 'http'
+      const rawHost = String(req.get('host') || 'localhost:3000').replace(/[^a-zA-Z0-9.:-]/g, '')
+      const host = rawHost || 'localhost:3000'
+      const protocol = req.protocol === 'https' ? 'https' : 'http'
       const redirectUri = target_link_uri || `${protocol}://${host}/api/v1/lti/launch`
 
       // Construct LMS Authorization endpoint
@@ -92,7 +111,10 @@ export class LTIController {
       })
     } catch (err) {
       console.error('LTI login error:', err)
-      return res.status(500).json({ error: 'LTI login initiation failed', details: err.message })
+      return res.status(500).json({
+        error: 'LTI login initiation failed',
+        ...(process.env.NODE_ENV === 'production' ? {} : { details: err.message }),
+      })
     }
   }
 
@@ -108,9 +130,14 @@ export class LTIController {
       if (!body.id_token && !body.user_id && !body.state) {
         return res.status(400).json({ error: 'Missing LTI 1.3 launch payload: id_token or state required' })
       }
-      const { id_token, state, lti_message_hint, user_id, role, roles, course_id = 'CSE-401' } = body
+      const { id_token, user_id, role, roles, state, course_id = 'CSE-401' } = body
+      const isProd = process.env.NODE_ENV === 'production'
+      if (isProd && !id_token) {
+        return res.status(401).json({ error: 'Signed LTI 1.3 id_token is required in production' })
+      }
 
       const JWT_SECRET = process.env.JWT_SECRET || 'eduflow-secure-secret-key-123'
+      const LTI_VERIFY_SECRET = process.env.LTI_PLATFORM_SECRET || JWT_SECRET
       let claims = {
         iss: 'https://canvas.instructure.com',
         sub: user_id || 'canvas-user-9876',
@@ -122,12 +149,19 @@ export class LTIController {
 
       if (id_token) {
         try {
-          const decoded = jwt.decode(id_token)
+          const decoded = jwt.verify(id_token, LTI_VERIFY_SECRET)
           if (decoded && typeof decoded === 'object') {
             claims = { ...claims, ...decoded }
           }
-        } catch (_err) {
-          // Fallback to simulated claims
+        } catch (verifyErr) {
+          if (isProd || process.env.LTI_PLATFORM_SECRET) {
+            return res.status(401).json({ error: 'Invalid or unsigned LTI id_token' })
+          }
+          const decoded = jwt.decode(id_token)
+          if (!decoded || typeof decoded !== 'object') {
+            return res.status(400).json({ error: `Malformed LTI id_token: ${verifyErr.message}` })
+          }
+          claims = { ...claims, ...decoded }
         }
       }
 
@@ -179,7 +213,10 @@ export class LTIController {
       })
     } catch (err) {
       console.error('LTI launch error:', err)
-      return res.status(500).json({ error: 'LTI Advantage launch verification failed', details: err.message })
+      return res.status(500).json({
+        error: 'LTI Advantage launch verification failed',
+        ...(process.env.NODE_ENV === 'production' ? {} : { details: err.message }),
+      })
     }
   }
 }

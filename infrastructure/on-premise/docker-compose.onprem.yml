@@ -53,10 +53,10 @@ services:
     build:
       context: ../../eduflow-core/web
       dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: https://${CAMPUS_DOMAIN}/api
     container_name: eduflow-web
     restart: always
-    environment:
-      - VITE_API_URL=https://${CAMPUS_DOMAIN}/api
     networks:
       - eduflow-network
 
@@ -70,7 +70,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ChangeThisSecureDbPassword2026!}
     volumes:
       - eduflow-postgres-data:/var/lib/postgresql/data
-      - ../../eduflow-backend/src/db/migrations:/docker-entrypoint-initdb.d:ro
+      - ../../eduflow-backend/src/db/schema.sql:/docker-entrypoint-initdb.d/00-schema.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-eduflow_admin} -d ${POSTGRES_DB:-eduflow}"]
       interval: 5s

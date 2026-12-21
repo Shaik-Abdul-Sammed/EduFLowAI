@@ -81,7 +81,7 @@ describe('Parent Due Alerts Page', () => {
 
     await waitFor(() => {
       expect(global.fetch).toHaveBeenCalledWith(
-        '/v1/support/tickets',
+        expect.stringContaining('/v1/support/tickets'),
         expect.objectContaining({
           method: 'POST',
           body: expect.stringContaining('finance')

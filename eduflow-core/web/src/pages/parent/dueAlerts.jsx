@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import RolePageTemplate from '../../components/RolePageTemplate'
+import { getFullApiUrl } from '../../config/apiConfig'
 import { feeData as defaultFeeData } from '../../utils/studentMockData'
 import {
   CreditCard, CheckCircle2, AlertTriangle, FileText, Download,
@@ -76,8 +77,8 @@ export default function DueAlertsPage() {
     setStatusMsg(null)
     const amountToPay = selectedItemToPay ? selectedItemToPay.amount : pendingTotal
     try {
-      const token = (typeof localStorage !== 'undefined' && localStorage.getItem('token')) || ''
-      await fetch('/v1/support/tickets', {
+      const token = (typeof localStorage !== 'undefined' && (localStorage.getItem('accessToken') || localStorage.getItem('token'))) || ''
+      await fetch(getFullApiUrl('/v1/support/tickets'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

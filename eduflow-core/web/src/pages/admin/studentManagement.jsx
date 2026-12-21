@@ -269,7 +269,7 @@ export default function Page() {
 
   useKeyboardShortcuts({
     onNew: openCreateForm,
-    onSubmit: handleSaveStudent,
+    onSubmit: showForm ? handleSaveStudent : undefined,
     onEscape: () => {
       setShowForm(false)
       setEditingId(null)

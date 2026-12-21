@@ -15,7 +15,7 @@ export const supportedLanguages = [
 export default function TranslationWidget({ onLanguageSelect, currentLanguage = 'en' }) {
   const [isOpen, setIsOpen] = useState(false)
   const [selectedLang, setSelectedLang] = useState(currentLanguage)
-  const [translating, setTranslating] = useState(false)
+  const [, setTranslating] = useState(false)
 
   const handleSelect = async (langCode) => {
     setSelectedLang(langCode)

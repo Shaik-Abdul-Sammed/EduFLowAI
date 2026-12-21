@@ -1,7 +1,52 @@
+import dns from 'node:dns/promises';
+import net from 'node:net';
 import axios from 'axios';
 import * as cheerio from 'cheerio';
 import { scraperConfig } from '../../config/scraperConfig.js';
 import { canScrape } from './robotsService.js';
+
+function isPrivateOrBlockedIp(ip) {
+  if (!ip) return true;
+  const clean = ip.replace(/^::ffff:/, '').toLowerCase();
+  if (clean === '::1' || clean === 'localhost' || clean.startsWith('fc') || clean.startsWith('fd') || clean.startsWith('fe80:')) {
+    return true;
+  }
+  const parts = clean.split('.').map(Number);
+  if (parts.length !== 4 || parts.some((n) => Number.isNaN(n))) return net.isIP(clean) !== 4;
+  const [a, b] = parts;
+  if (a === 0 || a === 10 || a === 127) return true;
+  if (a === 169 && b === 254) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 192 && b === 168) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true;
+  return false;
+}
+
+async function assertSafeExternalUrl(rawUrl) {
+  const parsed = new URL(rawUrl);
+  if (!['http:', 'https:'].includes(parsed.protocol)) {
+    throw new Error('Only HTTP/HTTPS protocols are allowed for external crawling');
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) {
+    throw new Error('Blocked internal hostname for crawler SSRF protection');
+  }
+  if (net.isIP(host)) {
+    if (isPrivateOrBlockedIp(host)) {
+      throw new Error('Blocked private or loopback IP address for crawler SSRF protection');
+    }
+    return parsed;
+  }
+  try {
+    const records = await dns.lookup(host, { all: true });
+    if (records.some((r) => isPrivateOrBlockedIp(r.address))) {
+      throw new Error('Blocked DNS resolution to private or metadata IP address');
+    }
+  } catch (err) {
+    if (err.message.includes('Blocked')) throw err;
+  }
+  return parsed;
+}
 
 const PRIORITY_KEYWORDS = [
   '/about',
@@ -111,7 +156,7 @@ function getPathPriority(pathname) {
 export async function crawlWebsite(baseUrl, maxPages = 20) {
   if (!baseUrl) throw new Error('Base URL is required');
 
-  const parsedBase = new URL(baseUrl);
+  const parsedBase = await assertSafeExternalUrl(baseUrl);
   const baseHostname = parsedBase.hostname;
   const maxToVisit = Math.min(maxPages, scraperConfig.maxPages);
 

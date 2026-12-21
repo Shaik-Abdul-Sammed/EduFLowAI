@@ -765,8 +765,45 @@ export class OfficerController {
         } catch {
           extractedText = `[PDF Document: ${originalName}]`
         }
+      } else if (ext === '.docx') {
+        try {
+          const zlib = await import('node:zlib')
+          const buf = fs.readFileSync(filePath)
+          let docXml = ''
+          let offset = 0
+          while (offset + 30 < buf.length) {
+            if (buf.readUInt32LE(offset) !== 0x04034b50) break
+            const compression = buf.readUInt16LE(offset + 8)
+            const compSize = buf.readUInt32LE(offset + 18)
+            const nameLen = buf.readUInt16LE(offset + 26)
+            const extraLen = buf.readUInt16LE(offset + 28)
+            const dataStart = offset + 30 + nameLen + extraLen
+            const entryName = buf.toString('utf8', offset + 30, offset + 30 + nameLen)
+            if (entryName === 'word/document.xml' && compSize > 0 && dataStart + compSize <= buf.length) {
+              const rawEntry = buf.subarray(dataStart, dataStart + compSize)
+              docXml = compression === 8 ? zlib.inflateRawSync(rawEntry).toString('utf8') : rawEntry.toString('utf8')
+              break
+            }
+            if (compSize === 0 && extraLen === 0) break
+            offset = dataStart + compSize
+          }
+          if (!docXml) {
+            // Fallback search if ZIP uses data descriptors
+            const rawStr = buf.toString('latin1')
+            docXml = rawStr.includes('<w:t') ? rawStr : ''
+          }
+          extractedText = docXml
+            .replace(/<w:p[^>]*>/g, '\n')
+            .replace(/<w:tab\/>/g, '\t')
+            .replace(/<[^>]+>/g, ' ')
+            .replace(/\s+\n/g, '\n')
+            .replace(/[ \t]{2,}/g, ' ')
+            .trim() || `[Word Document: ${originalName}]`
+        } catch {
+          extractedText = `[Word Document: ${originalName}]`
+        }
       } else {
-        // csv, txt, docx, etc.
+        // csv, txt
         try {
           extractedText = fs.readFileSync(filePath, 'utf-8')
         } catch {

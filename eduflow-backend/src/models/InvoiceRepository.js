@@ -9,10 +9,18 @@ export class InvoiceRepository {
     const year = new Date().getFullYear()
     try {
       if (!pool.isMemoryMode) {
-        const res = await pool.query("SELECT count(*) FROM invoices")
-        if (res.rows?.[0]) {
-          const count = parseInt(res.rows[0]?.count || '0', 10) + 1
-          return `EDU-${year}-${String(count).padStart(4, '0')}`
+        try {
+          const seqRes = await pool.query("SELECT nextval('invoice_number_seq') AS seq")
+          if (seqRes.rows?.[0]?.seq) {
+            const seq = parseInt(seqRes.rows[0].seq, 10)
+            return `EDU-${year}-${String(seq).padStart(4, '0')}`
+          }
+        } catch {
+          const res = await pool.query("SELECT count(*) FROM invoices")
+          if (res.rows?.[0]) {
+            const count = parseInt(res.rows[0]?.count || '0', 10) + 1
+            return `EDU-${year}-${String(count).padStart(4, '0')}`
+          }
         }
       }
       throw new Error('Using memory store')

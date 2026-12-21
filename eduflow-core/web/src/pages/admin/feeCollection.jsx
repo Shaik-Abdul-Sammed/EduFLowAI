@@ -138,7 +138,7 @@ export default function Page() {
 
   useKeyboardShortcuts({
     onNew: () => setShowForm(true),
-    onSubmit: handleCreate,
+    onSubmit: showForm ? handleCreate : undefined,
     onEscape: () => {
       setShowForm(false)
       setSelectedReceipt(null)

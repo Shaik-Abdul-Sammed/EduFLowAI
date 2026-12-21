@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { pool } from '../db/pool.js'
+import { authMiddleware, requireRole } from '../middleware/auth.js'
 
 function checksumRows(rows) {
   const text = JSON.stringify(rows)
@@ -22,6 +23,7 @@ function normalizeRows(rows = []) {
 
 export function createBackupRouter(db = pool) {
   const router = Router()
+  router.use(authMiddleware, requireRole(['admin']))
   const snapshots = []
 
   async function readSearchRows() {
@@ -133,7 +135,8 @@ export function createBackupRouter(db = pool) {
       }
 
       const resolved = pathModule.resolve(status.filePath)
-      if (!resolved.startsWith(pathModule.resolve(UPLOADS_DIR))) {
+      const uploadsRoot = pathModule.resolve(UPLOADS_DIR)
+      if (resolved !== uploadsRoot && !resolved.startsWith(uploadsRoot + pathModule.sep)) {
         return res.status(403).json({ error: 'Access denied: Invalid backup path' })
       }
 

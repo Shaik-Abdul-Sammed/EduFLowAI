@@ -1,6 +1,16 @@
 import { test, describe, before, after } from 'node:test'
 import assert from 'node:assert'
+import jwt from 'jsonwebtoken'
 import { createApp } from '../../src/app.js'
+
+const adminToken = jwt.sign(
+  { id: 1, role: 'admin', institutionId: 1, email: 'admin@demo.edu' },
+  process.env.JWT_SECRET || 'eduflow-secure-secret-key-123',
+)
+const authHeaders = {
+  'Content-Type': 'application/json',
+  Authorization: `Bearer ${adminToken}`,
+}
 
 describe('Phase 5: Free Administrative & Operational Features', () => {
   let app
@@ -47,7 +57,7 @@ describe('Phase 5: Free Administrative & Operational Features', () => {
 
       const res = await fetch(`${baseUrl}/api/v1/faculty/bulk-import`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders,
         body: JSON.stringify(payload)
       })
 
@@ -61,7 +71,7 @@ describe('Phase 5: Free Administrative & Operational Features', () => {
     test('POST /api/v1/faculty/bulk-import rejects empty or invalid payload', async () => {
       const res = await fetch(`${baseUrl}/api/v1/faculty/bulk-import`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders,
         body: JSON.stringify({ faculty: [] })
       })
 
@@ -90,7 +100,7 @@ describe('Phase 5: Free Administrative & Operational Features', () => {
 
       const res = await fetch(`${baseUrl}/api/v1/courses/bulk-import`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders,
         body: JSON.stringify(payload)
       })
 
@@ -116,7 +126,7 @@ describe('Phase 5: Free Administrative & Operational Features', () => {
 
       const res = await fetch(`${baseUrl}/api/v1/certificates/generate`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders,
         body: JSON.stringify(payload)
       })
 
@@ -152,7 +162,7 @@ describe('Phase 5: Free Administrative & Operational Features', () => {
     test('POST /api/v1/fee-reminders/auto-escalate flags defaulters with >= 60 days overdue', async () => {
       const res = await fetch(`${baseUrl}/api/v1/fee-reminders/auto-escalate`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' }
+        headers: authHeaders
       })
 
       assert.strictEqual(res.status, 200)

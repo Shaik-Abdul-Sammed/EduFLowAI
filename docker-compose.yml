@@ -10,9 +10,9 @@ services:
       - '${POSTGRES_PORT:-5432}:5432'
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./backend/sql/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql
+      - ./eduflow-backend/src/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U eduflow_ai']
+      test: ['CMD-SHELL', 'pg_isready -U eduflow_ai -d eduflow_ai']
       interval: 10s
       timeout: 5s
       retries: 5
@@ -31,40 +31,41 @@ services:
 
   backend:
     build:
-      context: .
-      dockerfile: backend/Dockerfile
+      context: ./eduflow-backend
+      dockerfile: Dockerfile
     container_name: eduflow-ai-backend
     environment:
       NODE_ENV: ${NODE_ENV:-development}
       DATABASE_URL: postgresql://eduflow_ai:${DB_PASSWORD:-eduflow_ai_dev_pass}@postgres:5432/eduflow_ai
       REDIS_URL: redis://redis:6379
-      JWT_SECRET: ${JWT_SECRET:-eduflow-ai-dev-secret}
-      PORT: 4000
-      TOROUTER_API_URL: ${TOROUTER_API_URL:-https://portal.torouter.ai/api/v1/chat/completions}
-      TOROUTER_API_KEY: ${TOROUTER_API_KEY:-}
-      TOROUTER_MODEL: ${TOROUTER_MODEL:-gpt-4o-mini}
+      JWT_SECRET: ${JWT_SECRET:-eduflow-ai-dev-secret-key-min-32-chars}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-eduflow-ai-dev-refresh-key-min-32-ch}
+      PORT: 3000
+      AI_PROVIDER: ${AI_PROVIDER:-gemini}
+      AI_MODEL: ${AI_MODEL:-gemini-2.5-flash}
+      AI_API_KEY: ${AI_API_KEY:-}
       TRANSLATE_SERVICE_URL: ${TRANSLATE_SERVICE_URL:-}
       GOOGLE_TRANSLATE_KEY: ${GOOGLE_TRANSLATE_KEY:-}
     ports:
-      - '${BACKEND_PORT:-4000}:4000'
+      - '${BACKEND_PORT:-3000}:3000'
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
     volumes:
-      - ./backend/src:/app/backend/src
+      - ./eduflow-backend/src:/app/src
     restart: unless-stopped
 
   frontend:
     build:
-      context: .
-      dockerfile: frontend/Dockerfile
+      context: ./eduflow-core/web
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: http://localhost:${BACKEND_PORT:-3000}/api
     container_name: eduflow-ai-frontend
-    environment:
-      VITE_API_BASE_URL: http://localhost:4000/api
     ports:
-      - '${FRONTEND_PORT:-3000}:3000'
+      - '${FRONTEND_PORT:-3001}:3000'
     depends_on:
       - backend
     restart: unless-stopped
@@ -72,7 +73,3 @@ services:
 volumes:
   postgres_data:
     driver: local
-
-networks:
-  default:
-    name: eduflow-ai-network

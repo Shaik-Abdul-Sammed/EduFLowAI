@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import RolePageTemplate from '../../components/RolePageTemplate'
+import { getFullApiUrl } from '../../config/apiConfig'
 import {
   ShieldAlert, CheckCircle2, AlertTriangle, FileText, Search,
   Calendar, Check, MessageSquare, ChevronRight, Award, ShieldCheck
@@ -59,8 +60,8 @@ export default function DisciplineAlertsPage() {
     try {
       setLoading(true)
       setError(null)
-      const token = (typeof localStorage !== 'undefined' && localStorage.getItem('token')) || ''
-      const res = await fetch('/v1/parent/overview', {
+      const token = (typeof localStorage !== 'undefined' && (localStorage.getItem('accessToken') || localStorage.getItem('token'))) || ''
+      const res = await fetch(getFullApiUrl('/v1/parent/overview'), {
         headers: { Authorization: `Bearer ${token}` }
       })
       if (!res.ok) throw new Error(`HTTP ${res.status}: Failed to fetch disciplinary logs`)
@@ -82,8 +83,8 @@ export default function DisciplineAlertsPage() {
   async function acknowledge(alertItem) {
     const id = alertItem.id
     try {
-      const token = (typeof localStorage !== 'undefined' && localStorage.getItem('token')) || ''
-      await fetch('/v1/parent/chat', {
+      const token = (typeof localStorage !== 'undefined' && (localStorage.getItem('accessToken') || localStorage.getItem('token'))) || ''
+      const res = await fetch(getFullApiUrl('/v1/parent/chat'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -94,11 +95,11 @@ export default function DisciplineAlertsPage() {
           message: `Parent formally acknowledged disciplinary notice: ${alertItem.type} on ${alertItem.date}`
         })
       })
+      if (!res.ok) throw new Error('Acknowledgement failed')
       setAlerts(prev => prev.map(a => a.id === id ? { ...a, acknowledged: true } : a))
       setStatusMsg(`Acknowledged: ${alertItem.type}`)
-    } catch (_err) {
-      setAlerts(prev => prev.map(a => a.id === id ? { ...a, acknowledged: true } : a))
-      setStatusMsg(`Acknowledged (offline record updated): ${alertItem.type}`)
+    } catch (err) {
+      setStatusMsg(`Could not reach server (${err.message || 'network error'}). Please try again.`)
     }
     setTimeout(() => setStatusMsg(null), 3000)
   }
@@ -108,8 +109,8 @@ export default function DisciplineAlertsPage() {
     const id = activeModalItem.id
     const alertType = activeModalItem.type
     try {
-      const token = (typeof localStorage !== 'undefined' && localStorage.getItem('token')) || ''
-      await fetch('/v1/parent/chat', {
+      const token = (typeof localStorage !== 'undefined' && (localStorage.getItem('accessToken') || localStorage.getItem('token'))) || ''
+      const res = await fetch(getFullApiUrl('/v1/parent/chat'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

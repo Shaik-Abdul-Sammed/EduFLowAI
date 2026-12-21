@@ -527,18 +527,23 @@ export default function OfficerLayout({ config, topBarExtra = null, payloadBuild
       addToast('No report to print.', 'warning');
       return;
     }
-    const w = window.open('', '_blank');
+    const w = window.open('', '_blank', 'noopener,noreferrer');
+    if (!w) {
+      addToast('Pop-up blocked by browser. Please allow pop-ups to print.', 'warning');
+      return;
+    }
+    const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     w.document.write(`
-      <html><head><title>${headerTitle} Report</title>
+      <html><head><title>${esc(headerTitle)} Report</title>
       <style>
         body { font-family: 'Segoe UI', sans-serif; padding: 2rem; color: #111; }
         h1 { font-size: 1.5rem; } table { width: 100%; border-collapse: collapse; }
         th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
         @media print { body { padding: 0; } }
       </style></head><body>
-      <h1>${headerTitle} — ${institutionName}</h1>
+      <h1>${esc(headerTitle)} — ${esc(institutionName)}</h1>
       <hr/>
-      <pre style="white-space:pre-wrap;font-family:inherit">${latestAssistantContent.replace(/</g, '&lt;')}</pre>
+      <pre style="white-space:pre-wrap;font-family:inherit">${esc(latestAssistantContent)}</pre>
       </body></html>
     `);
     w.document.close();

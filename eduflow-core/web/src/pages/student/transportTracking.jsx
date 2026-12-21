@@ -26,11 +26,14 @@ export default function Page() {
   useEffect(() => {
     const interval = setInterval(() => {
       setCurrentSpeed(prev => Math.max(25, Math.min(55, prev + Math.floor(Math.random() * 7) - 3)))
-      setDistanceKm(prev => Math.max(0.2, Number((prev - 0.1).toFixed(1))))
-      setEtaMinutes(prev => Math.max(1, Math.round(distanceKm * 2.5)))
+      setDistanceKm((prev) => {
+        const nextDist = Math.max(0.2, Number((prev - 0.1).toFixed(1)))
+        setEtaMinutes(Math.max(1, Math.round(nextDist * 2.5)))
+        return nextDist
+      })
     }, 6000)
     return () => clearInterval(interval)
-  }, [distanceKm])
+  }, [])
 
   const handleReportIncident = async (e) => {
     e.preventDefault()

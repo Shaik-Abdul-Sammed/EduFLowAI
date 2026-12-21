@@ -45,6 +45,7 @@ export class NetworkWebhookController {
       }
 
       const normalizedBssid = apBssid.toUpperCase().trim()
+      const macHash = macAddress ? NetworkWebhookController.hashMac(macAddress) : null
       let device = null
       let zone = null
       let session = null
@@ -98,7 +99,6 @@ export class NetworkWebhookController {
         registration.last_seen_at = new Date(timestamp || Date.now())
       } else {
         // Fallback for legacy flows using MAC address
-        const macHash = NetworkWebhookController.hashMac(macAddress)
         try {
           const deviceRes = await pool.query(
             `SELECT * FROM student_devices WHERE mac_address_hash = $1 AND is_active = true LIMIT 1`,
@@ -197,13 +197,15 @@ export class NetworkWebhookController {
       }
 
       // Try database update with parameterized statement
-      try {
-        await pool.query(
-          `UPDATE student_devices SET last_seen_at = NOW() WHERE mac_address_hash = $1`,
-          [macHash]
-        )
-      } catch {
-        // Memory fallback ok
+      if (macHash) {
+        try {
+          await pool.query(
+            `UPDATE student_devices SET last_seen_at = NOW() WHERE mac_address_hash = $1`,
+            [macHash]
+          )
+        } catch {
+          // Memory fallback ok
+        }
       }
 
       // Trigger automatic dwell time calculation & silent faculty WhatsApp update

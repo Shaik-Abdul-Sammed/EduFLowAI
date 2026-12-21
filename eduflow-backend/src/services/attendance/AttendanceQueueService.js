@@ -210,9 +210,15 @@ export class AttendanceQueueService {
         this.metrics.totalProcessed += batch.length
       }
     } catch (err) {
-      logger.warn(`AttendanceQueueService batch insert fallback: ${err.message}`)
-      // Fallback: in memory mode or error, still account as processed
-      this.metrics.totalProcessed += batch.length
+      logger.warn(`AttendanceQueueService batch insert deferred/re-queued: ${err.message}`)
+      const MAX_QUEUE_SIZE = 10000
+      if (this.queue.length + batch.length <= MAX_QUEUE_SIZE) {
+        this.queue.unshift(...batch)
+        this.metrics.activeQueueDepth = this.queue.length
+      } else {
+        this.metrics.totalQuarantined = (this.metrics.totalQuarantined || 0) + batch.length
+      }
+      this.metrics.failedFlushes = (this.metrics.failedFlushes || 0) + 1
     } finally {
       this.metrics.lastFlushDurationMs = Date.now() - startTime
       this.isProcessing = false

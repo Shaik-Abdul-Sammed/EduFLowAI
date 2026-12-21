@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import RolePageTemplate from '../../components/RolePageTemplate'
+import { getFullApiUrl } from '../../config/apiConfig'
 import {
   Calendar as CalendarIcon, Clock, MapPin, Download, Bell,
   CheckCircle2, FileText, ChevronLeft, ChevronRight, Award, Info
@@ -69,8 +70,8 @@ export default function ExamCalendar() {
 
   const handleSubscribeReminder = async (eventTitle) => {
     try {
-      const token = (typeof localStorage !== 'undefined' && localStorage.getItem('token')) || ''
-      await fetch('/v1/support/tickets', {
+      const token = (typeof localStorage !== 'undefined' && (localStorage.getItem('accessToken') || localStorage.getItem('token'))) || ''
+      await fetch(getFullApiUrl('/v1/support/tickets'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

@@ -83,6 +83,11 @@ export function createMonitoringRouter() {
     return res.json(payload)
   })
 
+  router.post('/event', (req, res) => {
+    const { type = 'custom', name = '', pathname = '' } = req.body || {}
+    res.status(202).json({ accepted: true, type, name, pathname })
+  })
+
   // Capture client-side errors
   router.post('/client-error', async (req, res) => {
     try {

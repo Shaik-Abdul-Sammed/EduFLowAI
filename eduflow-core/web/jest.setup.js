@@ -69,9 +69,11 @@ process.on('unhandledRejection', (reason) => {
 
 // Phase 2: Suppress expected console errors and warnings
 beforeAll(() => {
+  const origConsoleError = console.error.bind(console)
+  const origConsoleWarn = console.warn.bind(console)
+
   jest.spyOn(console, 'error').mockImplementation((...args) => {
     const msg = args.map((a) => (typeof a === 'object' && a?.message ? a.message : String(a))).join(' ')
-    // Ignore expected errors from negative tests and environment quirks
     if (
       msg.includes('Not implemented: HTMLCanvasElement') ||
       msg.includes('Failed to fetch') ||
@@ -96,6 +98,7 @@ beforeAll(() => {
     ) {
       return
     }
+    origConsoleError(...args)
   })
 
   jest.spyOn(console, 'warn').mockImplementation((...args) => {
@@ -108,6 +111,7 @@ beforeAll(() => {
     ) {
       return
     }
+    origConsoleWarn(...args)
   })
 })
 

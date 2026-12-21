@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Heart, Smile, Meh, Frown, Sparkles, PhoneCall, ShieldCheck } from 'lucide-react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import { getFullApiUrl } from '../../utils/apiConfig'
@@ -10,19 +10,36 @@ export default function WellnessCompanionPage() {
   const [breathingActive, setBreathingActive] = useState(false)
   const [breathingPhase, setBreathingPhase] = useState('Ready for session')
   const [breathingCount, setBreathingCount] = useState(4)
+  const breathingIntervalRef = useRef(null)
+  const breathingTimeoutRef = useRef(null)
+
+  const clearBreathingTimers = () => {
+    if (breathingIntervalRef.current) {
+      clearInterval(breathingIntervalRef.current)
+      breathingIntervalRef.current = null
+    }
+    if (breathingTimeoutRef.current) {
+      clearTimeout(breathingTimeoutRef.current)
+      breathingTimeoutRef.current = null
+    }
+  }
+
+  useEffect(() => clearBreathingTimers, [])
 
   const handleStartBreathing = () => {
     if (breathingActive) {
+      clearBreathingTimers()
       setBreathingActive(false)
       setBreathingPhase('Session Paused')
       return
     }
+    clearBreathingTimers()
     setBreathingActive(true)
     setBreathingPhase('Inhale slowly (4s)...')
     setBreathingCount(4)
     let phase = 0
     let count = 4
-    const interval = setInterval(() => {
+    breathingIntervalRef.current = setInterval(() => {
       count -= 1
       if (count <= 0) {
         phase = (phase + 1) % 3
@@ -39,8 +56,8 @@ export default function WellnessCompanionPage() {
       }
       setBreathingCount(count)
     }, 1000)
-    setTimeout(() => {
-      clearInterval(interval)
+    breathingTimeoutRef.current = setTimeout(() => {
+      clearBreathingTimers()
       setBreathingActive(false)
       setBreathingPhase('Cycle Completed! Cortisol levels lowered.')
       setBreathingCount(0)

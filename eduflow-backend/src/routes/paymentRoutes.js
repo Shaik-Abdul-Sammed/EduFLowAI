@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import crypto from 'node:crypto'
 import jwt from 'jsonwebtoken'
-import { JWT_SECRET } from '../middleware/auth.js'
+import { authMiddleware, JWT_SECRET, requireRole } from '../middleware/auth.js'
 import { pool } from '../db/pool.js'
 import { logger } from '../utils/logger.js'
 
@@ -126,20 +126,21 @@ export function createPaymentRouter() {
 
       const keySecret = process.env.RAZORPAY_KEY_SECRET || 'eduflow_secret_2026'
 
-      // Verify signature if provided
-      if (razorpay_signature) {
-        const body = String(razorpay_order_id) + '|' + String(razorpay_payment_id)
-        const expectedSignature = crypto
-          .createHmac('sha256', keySecret)
-          .update(body.toString())
-          .digest('hex')
+      if (!razorpay_signature) {
+        return res.status(400).json({ success: false, error: 'Payment signature is required' })
+      }
 
-        const expectedBuf = Buffer.from(expectedSignature)
-        const receivedBuf = Buffer.from(String(razorpay_signature))
+      const body = String(razorpay_order_id) + '|' + String(razorpay_payment_id)
+      const expectedSignature = crypto
+        .createHmac('sha256', keySecret)
+        .update(body.toString())
+        .digest('hex')
 
-        if (expectedBuf.length !== receivedBuf.length || !crypto.timingSafeEqual(expectedBuf, receivedBuf)) {
-          return res.status(400).json({ success: false, error: 'Invalid payment signature' })
-        }
+      const expectedBuf = Buffer.from(expectedSignature)
+      const receivedBuf = Buffer.from(String(razorpay_signature))
+
+      if (expectedBuf.length !== receivedBuf.length || !crypto.timingSafeEqual(expectedBuf, receivedBuf)) {
+        return res.status(400).json({ success: false, error: 'Invalid payment signature' })
       }
 
       // Update record
@@ -221,7 +222,7 @@ export function createPaymentRouter() {
    * GET /api/v1/payments/transactions
    * List reconciled transactions
    */
-  router.get('/transactions', async (_req, res) => {
+  router.get('/transactions', authMiddleware, requireRole('admin', 'finance_officer', 'accounts_staff'), async (_req, res) => {
     try {
       const list = Array.from(transactions.values()).reverse()
       return res.json({
@@ -234,25 +235,33 @@ export function createPaymentRouter() {
     }
   })
 
-  const studentFeeLedger = {
-    totalFee: 120000,
-    paidAmount: 80000,
-    pendingAmount: 40000,
-    nextDue: '2026-12-15',
-    nextDueAmount: 40000,
-    transactions: [
-      { id: 'TXN8801', date: '2026-06-15', description: 'Term 1 Tuition Fee', amount: 50000, method: 'Online UPI', status: 'paid', receipt: 'RCP-2026-8801' },
-      { id: 'TXN8802', date: '2026-08-10', description: 'Laboratory & Library Deposit', amount: 30000, method: 'Net Banking', status: 'paid', receipt: 'RCP-2026-8802' },
-      { id: 'TXN8803', date: '2026-12-15', description: 'Term 2 Tuition Fee', amount: 40000, method: 'Pending Payment', status: 'pending', receipt: null }
-    ]
+  const ledgersByInstitution = new Map()
+  const getInstitutionLedger = (instId) => {
+    const key = String(instId || '1')
+    if (!ledgersByInstitution.has(key)) {
+      ledgersByInstitution.set(key, {
+        totalFee: 120000,
+        paidAmount: 80000,
+        pendingAmount: 40000,
+        nextDue: '2026-12-15',
+        nextDueAmount: 40000,
+        transactions: [
+          { id: 'TXN8801', date: '2026-06-15', description: 'Term 1 Tuition Fee', amount: 50000, method: 'Online UPI', status: 'paid', receipt: 'RCP-2026-8801' },
+          { id: 'TXN8802', date: '2026-08-10', description: 'Laboratory & Library Deposit', amount: 30000, method: 'Net Banking', status: 'paid', receipt: 'RCP-2026-8802' },
+          { id: 'TXN8803', date: '2026-12-15', description: 'Term 2 Tuition Fee', amount: 40000, method: 'Pending Payment', status: 'pending', receipt: null }
+        ]
+      })
+    }
+    return ledgersByInstitution.get(key)
   }
 
   /**
    * GET /api/v1/payments/student-fees
    * Retrieve fee balance, next due date and transaction history from DB or fallback
    */
-  router.get('/student-fees', optionalAuth, async (req, res) => {
+  router.get('/student-fees', authMiddleware, async (req, res) => {
     try {
+      const studentFeeLedger = getInstitutionLedger(req.user?.institutionId)
       const authenticatedRoll = req.user?.rollNumber || req.user?.roll_number || '1ST21CS001'
       if (req.user?.role === 'student' && req.query.studentRoll && req.query.studentRoll !== authenticatedRoll) {
         return res.status(403).json({ error: 'Forbidden: Students may only access their own fee ledger' })
@@ -302,8 +311,9 @@ export function createPaymentRouter() {
    * POST /api/v1/payments/remit-fee
    * Remit fee balance and generate digital receipt, persisting to PostgreSQL
    */
-  router.post('/remit-fee', optionalAuth, async (req, res) => {
+  router.post('/remit-fee', authMiddleware, async (req, res) => {
     try {
+      const studentFeeLedger = getInstitutionLedger(req.user?.institutionId)
       const {
         amount,
         description = 'Term 2 Tuition Fee Remittance',

@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        node-version: [20.x]
+        node-version: [22.x]
 
     services:
       postgres:
@@ -28,22 +28,24 @@ jobs:
           - 5432:5432
 
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
 
       - name: Use Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v3
+        uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node-version }}
-          cache: 'npm'
 
       - name: Install dependencies (frontend)
-        run: npm --prefix eduflow-core/web install
+        run: npm --prefix eduflow-core/web ci
 
       - name: Install dependencies (backend)
-        run: npm --prefix eduflow-backend install
+        run: npm --prefix eduflow-backend ci --legacy-peer-deps
+
+      - name: Run frontend ESLint
+        run: npm --prefix eduflow-core/web run lint
 
       - name: Run frontend tests (Jest & a11y)
-        run: CI=true npm --prefix eduflow-core/web test -- --coverage --runInBand
+        run: CI=true npm --prefix eduflow-core/web test -- --coverage --runInBand --watchAll=false
 
       - name: Run backend tests (Node --test)
         env:

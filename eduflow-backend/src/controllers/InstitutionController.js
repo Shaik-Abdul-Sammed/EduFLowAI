@@ -1,7 +1,7 @@
 import yazl from 'yazl'
 import { pool } from '../db/pool.js'
 
-let memorySettings = {
+const DEFAULT_INSTITUTION_SETTINGS = {
   branding: {
     name: 'Sri Siddhartha Institute of Technology',
     logoUrl: '/logo.png',
@@ -44,10 +44,20 @@ let memorySettings = {
   }
 }
 
+const settingsByInstitution = new Map()
+function getTenantMemorySettings(institutionId) {
+  const key = String(institutionId || '1')
+  if (!settingsByInstitution.has(key)) {
+    settingsByInstitution.set(key, structuredClone(DEFAULT_INSTITUTION_SETTINGS))
+  }
+  return settingsByInstitution.get(key)
+}
+
 export class InstitutionController {
   static async getSettings(req, res) {
     try {
       const institutionId = req.user?.institutionId || req.query.institutionId || 1
+      const memorySettings = getTenantMemorySettings(institutionId)
       try {
         const result = await pool.query('SELECT settings, name, logo_url, primary_color, secondary_color FROM institutions WHERE id = $1', [institutionId])
         if (result.rows.length > 0 && result.rows[0].settings) {
@@ -81,18 +91,19 @@ export class InstitutionController {
     try {
       const institutionId = req.user?.institutionId || req.body.institutionId || 1
       const newSettings = req.body || {}
-
-      memorySettings = {
-        ...memorySettings,
+      const prevSettings = getTenantMemorySettings(institutionId)
+      const memorySettings = {
+        ...prevSettings,
         ...newSettings,
-        branding: { ...memorySettings.branding, ...(newSettings.branding || {}) },
-        contact: { ...memorySettings.contact, ...(newSettings.contact || {}) },
-        academic: { ...memorySettings.academic, ...(newSettings.academic || {}) },
-        localization: { ...memorySettings.localization, ...(newSettings.localization || {}) },
-        notification: { ...memorySettings.notification, ...(newSettings.notification || {}) },
-        security: { ...memorySettings.security, ...(newSettings.security || {}) },
-        billing: { ...memorySettings.billing, ...(newSettings.billing || {}) }
+        branding: { ...prevSettings.branding, ...(newSettings.branding || {}) },
+        contact: { ...prevSettings.contact, ...(newSettings.contact || {}) },
+        academic: { ...prevSettings.academic, ...(newSettings.academic || {}) },
+        localization: { ...prevSettings.localization, ...(newSettings.localization || {}) },
+        notification: { ...prevSettings.notification, ...(newSettings.notification || {}) },
+        security: { ...prevSettings.security, ...(newSettings.security || {}) },
+        billing: { ...prevSettings.billing, ...(newSettings.billing || {}) }
       }
+      settingsByInstitution.set(String(institutionId), memorySettings)
 
       try {
         await pool.query(
@@ -128,6 +139,8 @@ export class InstitutionController {
 
   static async uploadLogo(req, res) {
     try {
+      const institutionId = req.user?.institutionId || req.body?.institutionId || 1
+      const memorySettings = getTenantMemorySettings(institutionId)
       const logoUrl = req.body?.logoUrl || '/uploads/logo-uploaded.png'
       memorySettings.branding.logoUrl = logoUrl
       return res.status(200).json({ success: true, logoUrl, message: 'Logo updated successfully' })

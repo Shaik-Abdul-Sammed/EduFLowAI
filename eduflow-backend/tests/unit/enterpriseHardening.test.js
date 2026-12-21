@@ -1,7 +1,13 @@
 import { describe, it, before, after, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import http from 'node:http'
+import jwt from 'jsonwebtoken'
 import { createApp } from '../../src/app.js'
+
+const studentToken42 = jwt.sign(
+  { id: 'test-user-42', role: 'student', institutionId: 1, email: 'test42@demo.edu' },
+  process.env.JWT_SECRET || 'eduflow-secure-secret-key-123',
+)
 import { memoryAuditLogs, _clearAuditLogs } from '../../src/middleware/auditLogger.js'
 import { cacheService } from '../../src/services/CacheService.js'
 import { ProctoringController } from '../../src/controllers/ProctoringController.js'
@@ -34,6 +40,7 @@ describe('Enterprise Hardening: SOC2 Audit Logging, LTI 1.3 JWKS, AI Procurement
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        Authorization: `Bearer ${studentToken42}`,
         'x-user-id': 'test-user-42',
         'x-institution-id': '1'
       },
@@ -176,7 +183,7 @@ describe('Enterprise Hardening: SOC2 Audit Logging, LTI 1.3 JWKS, AI Procurement
   it('POST /api/v1/exams/:id/violation locks the exam upon 3 infractions', async () => {
     const v1Res = await fetch(`${baseUrl}/api/v1/exams/10/violation`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${studentToken42}` },
       body: JSON.stringify({ student_roll: 'SS26', violation_type: 'TAB_SWITCH' })
     })
     assert.equal(v1Res.status, 201)
@@ -186,7 +193,7 @@ describe('Enterprise Hardening: SOC2 Audit Logging, LTI 1.3 JWKS, AI Procurement
 
     const v2Res = await fetch(`${baseUrl}/api/v1/exams/10/violation`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${studentToken42}` },
       body: JSON.stringify({ student_roll: 'SS26', violation_type: 'FACE_MISSING' })
     })
     assert.equal(v2Res.status, 201)
@@ -196,7 +203,7 @@ describe('Enterprise Hardening: SOC2 Audit Logging, LTI 1.3 JWKS, AI Procurement
 
     const v3Res = await fetch(`${baseUrl}/api/v1/exams/10/violation`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${studentToken42}` },
       body: JSON.stringify({ student_roll: 'SS26', violation_type: 'FACE_MISSING' })
     })
     assert.equal(v3Res.status, 201)

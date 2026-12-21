@@ -12,11 +12,27 @@ const PYTHON_MATCHER_PATH = path.resolve(__dirname, '../../../services/cv/classr
 
 const DEFAULT_RETENTION_DAYS = 90 // 3 months default retention before automated image purge
 const DEFAULT_CORRECTION_WINDOW_DAYS = 7
+const MAX_PHOTO_SESSIONS = 250
 const VALID_STATUSES = new Set(['PRESENT', 'ABSENT', 'LATE', 'OD'])
 
 // Resilient in-memory session stores for instant operation & integration testing
 export const photoAttendanceSessions = new Map()
 export const studentPeriodAttendanceIndex = new Map()
+
+function storePhotoSessionBounded(sessionId, session) {
+  if (photoAttendanceSessions.size >= MAX_PHOTO_SESSIONS && !photoAttendanceSessions.has(sessionId)) {
+    const oldestKey = photoAttendanceSessions.keys().next().value
+    if (oldestKey) {
+      photoAttendanceSessions.delete(oldestKey)
+      for (const [k, list] of studentPeriodAttendanceIndex.entries()) {
+        const filtered = list.filter((item) => item.sessionId !== oldestKey)
+        if (filtered.length > 0) studentPeriodAttendanceIndex.set(k, filtered)
+        else studentPeriodAttendanceIndex.delete(k)
+      }
+    }
+  }
+  photoAttendanceSessions.set(sessionId, session)
+}
 
 function validateDateNotFutureOrStale(dateStr, maxPastDays = 7) {
   const isoMatch = typeof dateStr === 'string' && /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr.trim())
@@ -356,7 +372,7 @@ export class PhotoAttendanceService {
       status: nonClassAlerts.length > 0 ? 'REQUIRES_ALERT_REVIEW' : 'COMMITTED',
     }
 
-    photoAttendanceSessions.set(sessionId, session)
+    storePhotoSessionBounded(sessionId, session)
     syncStudentPeriodIndex(session)
 
     try {
@@ -603,6 +619,33 @@ export class PhotoAttendanceService {
         purgedCount += 1
         purgedSessionIds.push(session.sessionId)
       }
+    }
+
+    // DB retention parity: asynchronously nullify stored classroom images & unknown crops in PostgreSQL
+    if (!pool.isMemoryMode) {
+      Promise.resolve(
+        pool.query(
+          `UPDATE classroom_photo_sessions
+           SET image_data_url = NULL,
+               image_erased = TRUE,
+               erased_at = $1,
+               erasure_reason = COALESCE(erasure_reason, 'RETENTION_90_DAYS_EXPIRED')
+           WHERE image_erased = FALSE
+             AND ($2::INTEGER IS NULL OR institution_id = $2)
+             AND (
+               photo_expires_at <= $1
+               OR ($3::BOOLEAN = TRUE AND ($4::TEXT IS NULL OR semester_code = $4))
+             )`,
+          [
+            erasedAt,
+            institutionId != null ? Number(institutionId) : null,
+            Boolean(semesterComplete),
+            semesterCode || null,
+          ]
+        )
+      ).catch((err) => {
+        logger.debug?.('Photo retention DB purge fallback:', err?.message)
+      })
     }
 
     return {

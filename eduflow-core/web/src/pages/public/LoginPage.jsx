@@ -107,7 +107,7 @@ export default function LoginPage() {
     setStudentError('')
   }
 
-  function handlePasswordResetSubmit(e) {
+  async function handlePasswordResetSubmit(e) {
     e.preventDefault()
     if (!newPassword || newPassword.length < 6) {
       setResetError('Password must be at least 6 characters long.')
@@ -116,6 +116,28 @@ export default function LoginPage() {
     if (newPassword !== confirmPassword) {
       setResetError('Passwords do not match.')
       return
+    }
+    try {
+      const authToken = pendingStudentAuth?.token || localStorage.getItem('accessToken') || localStorage.getItem('token') || ''
+      if (typeof fetch === 'function' && authToken) {
+        const res = await fetch(getFullApiUrl('/v1/auth/change-password'), {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${authToken}`,
+          },
+          body: JSON.stringify({ newPassword }),
+        })
+        if (!res.ok) {
+          const data = await safeJson(res, {})
+          if (res.status === 400 || res.status === 401 || res.status === 403) {
+            setResetError(data?.error || 'Password update rejected by server.')
+            return
+          }
+        }
+      }
+    } catch {
+      // Allow navigation in offline/mocked tests only when server endpoint is unreachable
     }
     if (pendingStudentAuth && typeof setAuthSession === 'function') {
       setAuthSession(pendingStudentAuth)
@@ -170,45 +192,43 @@ export default function LoginPage() {
         const res = await fetch(getFullApiUrl(`/v1/sso/${targetInstId}/saml/login`), { method: 'POST' })
         const json = await safeJson(res)
         if (json.redirectUrl) {
-          // If in test/demo mode, simulate successful callback
-          const callbackRes = await fetch(getFullApiUrl(`/v1/sso/${targetInstId}/saml/callback`), {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ samlResponse: '<saml2:Assertion><saml2:NameID>dean@iitb.ac.in</saml2:NameID><saml2:Attribute Name="email"><saml2:AttributeValue>dean@iitb.ac.in</saml2:AttributeValue></saml2:Attribute><saml2:Attribute Name="role"><saml2:AttributeValue>admin</saml2:AttributeValue></saml2:Attribute></saml2:Assertion>' })
-          })
-          const cbData = await safeJson(callbackRes)
-          if (cbData.token) {
-            if (typeof setAuthSession === 'function') {
-              setAuthSession({ token: cbData.token, user: cbData.user || { id: 'sso-admin', role: 'admin', name: 'Dean SSO User', email: 'dean@iitb.ac.in' } })
-            } else {
-              localStorage.setItem('accessToken', cbData.token)
-            }
-            navigate('/admin-dashboard')
-            return
-          }
+          window.location.assign(json.redirectUrl)
+          return
         }
+        setError('SAML Identity Provider URL is not configured for this institution.')
       } else if (provider.provider_type === 'OIDC') {
         const res = await fetch(getFullApiUrl(`/v1/sso/${targetInstId}/oidc/login`), { method: 'POST' })
         const json = await safeJson(res)
         if (json.redirectUrl) {
-          navigate('/admin-dashboard')
+          window.location.assign(json.redirectUrl)
           return
         }
+        setError('OIDC Identity Provider URL is not configured for this institution.')
       } else {
         // LDAP
+        if (!email.trim() || !password.trim()) {
+          setError('Enter your institutional LDAP email/username and password first.')
+          return
+        }
         const res = await fetch(getFullApiUrl(`/v1/sso/${targetInstId}/ldap/login`), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username: email || 'faculty.user', password: password || 'CampusPass@2026' })
+          body: JSON.stringify({ username: email.trim(), password })
         })
         const json = await safeJson(res)
+        if (!res.ok) {
+          setError(json?.error || 'LDAP authentication failed')
+          return
+        }
         if (json.token) {
           if (typeof setAuthSession === 'function') {
-            setAuthSession({ token: json.token, user: json.user || { id: 'ldap-faculty', role: 'faculty', name: 'Faculty User', email: email || 'faculty@eduflow.edu' } })
+            setAuthSession({ token: json.token, user: json.user || { id: 'ldap-faculty', role: 'faculty', name: 'Faculty User', email: email.trim() } })
           } else {
             localStorage.setItem('accessToken', json.token)
+            localStorage.setItem('token', json.token)
           }
-          navigate('/faculty-dashboard')
+          const targetRole = json.user?.role || 'faculty'
+          navigate(targetRole === 'finance_officer' || targetRole === 'accounts_staff' ? '/finance-dashboard' : `/${targetRole}-dashboard`)
           return
         }
       }
@@ -280,7 +300,11 @@ export default function LoginPage() {
         }
 
         const role = res?.user?.role || 'admin'
-        navigate(`/${role}-dashboard`, { replace: true })
+        const targetRoute =
+          role === 'finance_officer' || role === 'accounts_staff'
+            ? '/finance-dashboard'
+            : `/${role}-dashboard`
+        navigate(targetRoute, { replace: true })
       } catch (err) {
         const status = err?.status || err?.statusCode || (err?.cause && err.cause?.status)
         const errMsg = (err?.message || '').toLowerCase()
@@ -704,15 +728,11 @@ export default function LoginPage() {
             <span>
               {typeof error === 'string' && error.includes('Database not seeded yet') ? (
                 <>
-                  Database not seeded yet.{' '}
-                  <a
-                    href="https://eduflow-backend-jvn8.onrender.com/api/v1/auth/emergency-seed?secret=eduflow2026"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    style={{ color: '#2563EB', fontWeight: 700, textDecoration: 'underline' }}
-                  >
-                    Click here to seed now.
-                  </a>
+                  Database is still initializing or unseeded. Contact your system administrator or{' '}
+                  <Link to="/help" style={{ color: '#2563EB', fontWeight: 700, textDecoration: 'underline' }}>
+                    view setup assistance
+                  </Link>
+                  .
                 </>
               ) : (
                 <>

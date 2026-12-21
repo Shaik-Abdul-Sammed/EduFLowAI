@@ -1,8 +1,10 @@
 import express from 'express'
 import { ComplianceController } from '../controllers/ComplianceController.js'
+import { authMiddleware, requireRole } from '../middleware/auth.js'
 
 export function createComplianceRouter() {
   const router = express.Router()
+  router.use(authMiddleware, requireRole(['admin', 'hod']))
 
   // SOC 2 Reports & Reviews
   router.get('/access-review', ComplianceController.getAccessReview)

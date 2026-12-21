@@ -16,7 +16,13 @@ echo "================================================================"
 echo "🚀 Generating White-Label APK for: $APP_NAME ($INSTITUTION_ID)"
 echo "================================================================"
 
-cd eduflow_app
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+MOBILE_DIR="${SCRIPT_DIR}/../eduflow-core/mobile"
+if [ ! -d "$MOBILE_DIR" ]; then
+    echo "Error: Flutter mobile directory not found at $MOBILE_DIR"
+    exit 1
+fi
+cd "$MOBILE_DIR"
 
 echo "Cleaning previous builds..."
 flutter clean

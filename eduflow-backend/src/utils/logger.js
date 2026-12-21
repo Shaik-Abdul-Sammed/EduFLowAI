@@ -45,6 +45,10 @@ export function setupGlobalErrorLogging() {
 
   process.on('uncaughtException', (err) => {
     pinoInstance.error({ err }, 'Uncaught Exception thrown')
+    if (process.env.NODE_ENV !== 'test') {
+      pinoInstance.flush?.()
+      setTimeout(() => process.exit(1), 250).unref()
+    }
   })
 }
 

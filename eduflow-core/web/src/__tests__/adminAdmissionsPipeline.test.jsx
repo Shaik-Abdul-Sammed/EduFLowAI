@@ -97,7 +97,7 @@ describe('Admin Admissions Pipeline Page', () => {
 
     await waitFor(() => {
       expect(global.fetch).toHaveBeenCalledWith(
-        '/v1/admissions/apply',
+        expect.stringContaining('/v1/admissions/apply'),
         expect.objectContaining({
           method: 'POST',
           body: expect.stringContaining('Sravani Priya')

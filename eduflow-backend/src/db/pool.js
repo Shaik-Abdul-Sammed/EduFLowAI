@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'async_hooks'
 import dotenv from 'dotenv'
 import pg from 'pg'
+import jwt from 'jsonwebtoken'
 import { createMemoryPool } from './memoryPool.js'
 import { logger } from '../utils/logger.js'
 
@@ -11,11 +12,24 @@ const { Pool } = pg
 export const institutionContext = new AsyncLocalStorage()
 
 export function attachInstitutionContext(req, res, next) {
+  let effectiveUser = req.user || null
+  if (!effectiveUser && req.headers?.authorization?.startsWith('Bearer ')) {
+    const token = req.headers.authorization.split(' ')[1]
+    const secret = process.env.JWT_SECRET || (process.env.NODE_ENV === 'production' ? null : 'eduflow-secure-secret-key-123')
+    if (token && secret) {
+      try {
+        effectiveUser = jwt.verify(token, secret)
+      } catch {
+        // Defer full auth rejection to route-level authMiddleware
+      }
+    }
+  }
+
   // PHASE 1: Fix RLS Security Bypass
   // An attacker sending x-bypass-rls header without a valid superadmin JWT where institutionId === 'ALL' must be rejected with 403 Forbidden
   if (req.headers && req.headers['x-bypass-rls']) {
-    const isSuperadminAll = req.user?.role === 'superadmin' &&
-      (String(req.user?.institutionId || req.user?.institution_id).toUpperCase() === 'ALL')
+    const isSuperadminAll = effectiveUser?.role === 'superadmin' &&
+      (String(effectiveUser?.institutionId || effectiveUser?.institution_id).toUpperCase() === 'ALL')
     if (!isSuperadminAll) {
       return res.status(403).json({
         success: false,
@@ -25,17 +39,17 @@ export function attachInstitutionContext(req, res, next) {
   }
 
   // RLS bypass must ONLY be allowed if the JWT token explicitly contains role === 'superadmin' AND institutionId === 'ALL'
-  const isSuperadminAll = req.user?.role === 'superadmin' &&
-    (String(req.user?.institutionId || req.user?.institution_id).toUpperCase() === 'ALL')
+  const isSuperadminAll = effectiveUser?.role === 'superadmin' &&
+    (String(effectiveUser?.institutionId || effectiveUser?.institution_id).toUpperCase() === 'ALL')
   const bypassRls = Boolean(isSuperadminAll)
 
-  const verifiedInst = req.user?.institutionId || req.user?.institution_id
+  const verifiedInst = effectiveUser?.institutionId || effectiveUser?.institution_id
   let institutionId
   if (bypassRls) {
     institutionId = 'ALL'
   } else if (verifiedInst !== undefined && verifiedInst !== null && String(verifiedInst).trim() !== '') {
     institutionId = String(verifiedInst).trim()
-  } else if (!req.user) {
+  } else if (!effectiveUser) {
     const rawInstId = req.headers?.['x-institution-id'] || req.query?.institutionId || '1'
     institutionId = String(rawInstId).trim() || '1'
   } else {
@@ -81,6 +95,23 @@ const memoryPool = createMemoryPool()
 let hasLoggedMemoryWarning = useMemoryOnly
 
 let activeFallbackToMemory = false
+let fallbackActivatedAt = 0
+const MEMORY_FALLBACK_COOLDOWN_MS = Number(process.env.DB_RECOVERY_COOLDOWN_MS) || 30000
+
+function activateMemoryFallback() {
+  logMemoryFallbackWarningOnce()
+  activeFallbackToMemory = true
+  fallbackActivatedAt = Date.now()
+}
+
+function shouldAttemptDbRecovery() {
+  return (
+    activeFallbackToMemory &&
+    !useMemoryOnly &&
+    Boolean(realPool) &&
+    Date.now() - fallbackActivatedAt >= MEMORY_FALLBACK_COOLDOWN_MS
+  )
+}
 
 let normalizedDatabaseUrl = databaseUrl
 if (!process.env.RENDER && /@dpg-[a-z0-9]+-[a-z0-9]+(?=[:/])/.test(normalizedDatabaseUrl) && !normalizedDatabaseUrl.includes('.render.com')) {
@@ -164,6 +195,16 @@ export const pool = {
   },
 
   async getHealth() {
+    if (shouldAttemptDbRecovery()) {
+      try {
+        await realPool.query('SELECT 1')
+        activeFallbackToMemory = false
+        fallbackActivatedAt = 0
+      } catch {
+        fallbackActivatedAt = Date.now()
+      }
+    }
+
     if (activeFallbackToMemory || useMemoryOnly) {
       return { mode: 'memory', persistent: false, warning: 'Fallback to memory active' }
     }
@@ -174,8 +215,7 @@ export const pool = {
         return { mode: 'postgres', persistent: true }
       } catch (err) {
         if (allowMemoryFallback) {
-          logMemoryFallbackWarningOnce()
-          activeFallbackToMemory = true
+          activateMemoryFallback()
           return { mode: 'memory', persistent: false, warning: 'Fallback to memory active: ' + err.message }
         }
         return { mode: 'postgres', persistent: false, error: err.message }
@@ -192,6 +232,10 @@ export const pool = {
 
   async connect() {
     const ctx = institutionContext.getStore()
+
+    if (shouldAttemptDbRecovery()) {
+      activeFallbackToMemory = false
+    }
 
     if (useMemoryOnly || activeFallbackToMemory) {
       logMemoryFallbackWarningOnce()
@@ -229,8 +273,7 @@ export const pool = {
       return client
     } catch (error) {
       if (isConnectionFailure(error) && allowMemoryFallback) {
-        logMemoryFallbackWarningOnce()
-        activeFallbackToMemory = true
+        activateMemoryFallback()
         return {
           query: (text, params) => memoryPool.query(text, params),
           release: () => {},
@@ -246,6 +289,10 @@ export const pool = {
 
   async query(text, params = []) {
     const ctx = institutionContext.getStore()
+
+    if (shouldAttemptDbRecovery()) {
+      activeFallbackToMemory = false
+    }
 
     if (useMemoryOnly || activeFallbackToMemory) {
       logMemoryFallbackWarningOnce()
@@ -274,8 +321,7 @@ export const pool = {
       return await realPool.query(text, params)
     } catch (error) {
       if (isConnectionFailure(error) && allowMemoryFallback) {
-        logMemoryFallbackWarningOnce()
-        activeFallbackToMemory = true
+        activateMemoryFallback()
         return memoryPool.query(text, params)
       }
       if (forcePostgres || isProduction) {

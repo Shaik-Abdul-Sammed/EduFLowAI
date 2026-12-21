@@ -1,4 +1,4 @@
-import { createContext, useMemo, useState, useEffect, useContext } from 'react'
+import { createContext, useMemo, useState, useEffect, useContext, useCallback } from 'react'
 import { loginWithRole, logout as apiLogout, registerInstitution } from '../services/authService'
 
 const STORAGE_KEY = 'eduflow-ai-auth'
@@ -79,6 +79,7 @@ export function AuthProvider({ children }) {
       localStorage.setItem('accessToken', response.token)
       localStorage.setItem('token', response.token)
     }
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('eduflow-auth-changed'))
     return response
   }
 
@@ -93,6 +94,7 @@ export function AuthProvider({ children }) {
       localStorage.setItem('accessToken', response.token)
       localStorage.setItem('token', response.token)
     }
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('eduflow-auth-changed'))
     return response
   }
 
@@ -120,6 +122,7 @@ export function AuthProvider({ children }) {
       localStorage.removeItem('role')
       localStorage.removeItem('institutionId')
     }
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('eduflow-auth-changed'))
   }
 
   function updateLanguage(value) {
@@ -145,9 +148,10 @@ export function AuthProvider({ children }) {
     } catch {
       // Ignore storage errors in sandboxed contexts
     }
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('eduflow-auth-changed'))
   }
 
-  function updateUser(updates = {}) {
+  const updateUser = useCallback((updates = {}) => {
     setUser((prev) => {
       if (!prev) return prev
       const nextUser = { ...prev, ...updates }
@@ -160,7 +164,7 @@ export function AuthProvider({ children }) {
       }
       return nextUser
     })
-  }
+  }, [token])
 
   const value = useMemo(
     () => ({
@@ -175,7 +179,7 @@ export function AuthProvider({ children }) {
       updateUser,
       setAuthSession,
     }),
-    [user, token, language],
+    [user, token, language, updateUser],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

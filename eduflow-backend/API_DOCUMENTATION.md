@@ -4,30 +4,32 @@
 RESTful API for the EduFlow Educational Resource Planning system with role-based access and persistent search functionality.
 
 ## Base URL
-- Development: `http://localhost:4000/api`
--- Production: `https://api.eduflow.edu/api`
+- Development: `http://localhost:3000/api`
+- Production: `https://eduflow-backend-jvn8.onrender.com/api`
 
 ## API Versioning
 - Current Version: `v1`
-- All endpoints available under `/api/v1/` (default) or `/api/` (backward compatible)
+- All endpoints available under `/api/v1/` (default) or `/api/` (backward compatible aliases)
 
 ## Authentication
-Currently using basic role-based auth. Future: JWT tokens (see Improvements #8)
+JWT Bearer authentication (`Authorization: Bearer <accessToken>`) with role-based access control (`admin`, `hod`, `faculty`, `staff`, `finance_officer`, `accounts_staff`, `student`, `parent`, `superadmin`) and SHA-256 refresh token rotation.
 
 ## Endpoints
 
 ### Health Check
 **GET** `/api/health` or `/api/v1/health`
 
-Check API availability and version.
+Check API availability, database mode, and computer vision model readiness.
 
 **Response (200 OK):**
 ```json
 {
   "ok": true,
-  "service": "sri-venkateswara-backend",
-  "version": "1.0.0",
-  "timestamp": "2026-05-07T10:30:00Z"
+  "status": "ok",
+  "service": "eduflow-backend",
+  "version": "1.0.1",
+  "cvModelsReady": true,
+  "timestamp": "2026-12-21T10:30:00Z"
 }
 ```
 

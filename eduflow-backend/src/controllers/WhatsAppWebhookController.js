@@ -43,11 +43,16 @@ export class WhatsAppWebhookController {
   static async handleInboundMessage(req, res) {
     try {
       // Production HMAC-SHA256 signature validation (Meta Cloud API)
-      if (process.env.WHATSAPP_APP_SECRET && req.headers['x-hub-signature-256']) {
+      if (process.env.WHATSAPP_APP_SECRET) {
         const signature = req.headers['x-hub-signature-256']
+        if (!signature || typeof signature !== 'string') {
+          return res.status(401).json({ error: 'Unauthorized: Missing Meta webhook HMAC-SHA256 signature' })
+        }
         const hmac = crypto.createHmac('sha256', process.env.WHATSAPP_APP_SECRET)
         const digest = 'sha256=' + hmac.update(typeof req.body === 'string' ? req.body : JSON.stringify(req.body)).digest('hex')
-        if (signature !== digest) {
+        const sigBuf = Buffer.from(signature, 'utf8')
+        const digBuf = Buffer.from(digest, 'utf8')
+        if (sigBuf.length !== digBuf.length || !crypto.timingSafeEqual(sigBuf, digBuf)) {
           return res.status(401).json({ error: 'Unauthorized: Invalid Meta webhook HMAC-SHA256 signature' })
         }
       }

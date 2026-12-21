@@ -7,6 +7,10 @@ import { fileURLToPath } from 'url'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 async function seed() {
+  if (process.env.NODE_ENV === 'production' && !process.argv.includes('--force')) {
+    console.error('Refusing to run destructive seed.js in production without --force flag.')
+    process.exit(1)
+  }
   console.log('Seeding database...')
   try {
     // 0. Create schema

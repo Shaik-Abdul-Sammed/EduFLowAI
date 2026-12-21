@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import RolePageTemplate from '../../components/RolePageTemplate'
+import { getFullApiUrl } from '../../config/apiConfig'
 import { digitalMaterials as defaultMaterials } from '../../utils/studentMockData'
 
 const typeIcon = { PDF: '📄', PPT: '📊', Video: '🎬', DOC: '📝', Book: '📚' }
@@ -18,8 +19,8 @@ export default function DigitalMaterialsPage() {
     try {
       setLoading(true)
       setError(null)
-      const token = localStorage.getItem('token')
-      const res = await fetch('/v1/library/books', {
+      const token = localStorage.getItem('accessToken') || localStorage.getItem('token') || ''
+      const res = await fetch(getFullApiUrl('/v1/library/books'), {
         headers: { Authorization: `Bearer ${token}` }
       })
       if (!res.ok) throw new Error(`HTTP ${res.status}: Failed to fetch course materials`)
@@ -67,8 +68,8 @@ export default function DigitalMaterialsPage() {
     setDownloaded(prev => [...prev, id])
     setActionMsg(`Downloading ${material.title}...`)
     try {
-      const token = localStorage.getItem('token')
-      await fetch('/v1/library/issue', {
+      const token = localStorage.getItem('accessToken') || localStorage.getItem('token') || ''
+      await fetch(getFullApiUrl('/v1/library/issue'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

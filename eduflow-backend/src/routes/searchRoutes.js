@@ -1,10 +1,11 @@
 import { Router } from 'express'
 import { pool } from '../db/pool.js'
+import { authMiddleware } from '../middleware/auth.js'
 
 export function createSearchRouter(db = pool) {
   const router = Router()
 
-  router.get('/', async (req, res) => {
+  router.get('/', authMiddleware, async (req, res) => {
     const q = String(req.query.q || req.query.query || '').trim()
     if (!q) {
       return res.json({

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import RolePageTemplate from '../../components/RolePageTemplate'
+import { getFullApiUrl } from '../../config/apiConfig'
 
 const PURPLE = '#7C3AED'
 const AMBER = '#F59E0B'
@@ -41,8 +42,8 @@ export default function AdmissionsPipelinePage() {
     try {
       setLoading(true)
       setError(null)
-      const token = localStorage.getItem('token')
-      const res = await fetch('/v1/admissions', {
+      const token = localStorage.getItem('accessToken') || localStorage.getItem('token') || ''
+      const res = await fetch(getFullApiUrl('/v1/admissions'), {
         headers: { Authorization: `Bearer ${token}` }
       })
       if (!res.ok) throw new Error(`HTTP ${res.status}: Failed to load admissions queue`)
@@ -98,8 +99,8 @@ export default function AdmissionsPipelinePage() {
     setStatusMsg(null)
 
     try {
-      const token = localStorage.getItem('token')
-      const res = await fetch('/v1/admissions/apply', {
+      const token = localStorage.getItem('accessToken') || localStorage.getItem('token') || ''
+      const res = await fetch(getFullApiUrl('/v1/admissions/apply'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

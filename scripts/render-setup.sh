@@ -77,10 +77,11 @@ if [ -n "$AI_KEY" ]; then
   echo -e "   ${GREEN}AI_API_KEY configured.${NC}"
 fi
 
-# JWT_SECRET
+# JWT secrets (independent cryptographically random 256-bit keys)
 GEN_JWT=$(openssl rand -hex 32 2>/dev/null || date +%s%N | sha256sum | head -c 64)
+GEN_REFRESH=$(openssl rand -hex 32 2>/dev/null || date +%s%N | sha512sum | head -c 64)
 render env set JWT_SECRET "$GEN_JWT" --service eduflow-backend 2>/dev/null || true
-render env set JWT_REFRESH_SECRET "${GEN_JWT}_ref" --service eduflow-backend 2>/dev/null || true
+render env set JWT_REFRESH_SECRET "$GEN_REFRESH" --service eduflow-backend 2>/dev/null || true
 echo -e "   ${GREEN}JWT secrets generated and set.${NC}"
 
 echo -e "\n${BOLD}${GREEN}🎉 Render setup completed successfully!${NC}"

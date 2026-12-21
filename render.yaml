@@ -16,7 +16,7 @@ services:
     rootDir: eduflow-backend
     branch: main
     buildCommand: npm ci --legacy-peer-deps || npm install --legacy-peer-deps
-    startCommand: (bash scripts/migrate-and-seed.sh || true) && node src/server.js
+    startCommand: bash scripts/migrate-and-seed.sh && node src/server.js
     healthCheckPath: /api/health
     autoDeploy: true
     envVars:
@@ -93,7 +93,7 @@ services:
     envVars:
       # Connects frontend to the deployed backend API
       - key: VITE_API_BASE_URL
-        value: https://eduflow-backend-jvn8.onrender.com/api/v1
+        value: https://eduflow-backend-jvn8.onrender.com/api
       - key: VITE_DEMO_MODE
         value: "false"
 

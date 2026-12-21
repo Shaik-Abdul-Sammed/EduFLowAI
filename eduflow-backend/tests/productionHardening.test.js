@@ -34,9 +34,13 @@ describe('Production Hardening & Rate Limiting Verification', () => {
   })
 
   it('E.2 Input Validation: should return 400 when message is missing on /api/v1/ai/chat', async () => {
+    const jwt = await import('jsonwebtoken')
+    const secret = process.env.JWT_SECRET || 'eduflow-secure-secret-key-123'
+    const token = jwt.default.sign({ id: 1, role: 'admin', institutionId: 1 }, secret)
+
     const res = await fetch(`${baseUrl}/api/v1/ai/chat`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({}),
     })
 

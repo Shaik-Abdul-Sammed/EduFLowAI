@@ -165,6 +165,10 @@ export class LeadRepository {
         updates.push(`notes = $${params.length}`)
       }
 
+      if (updates.length === 0) {
+        return await LeadRepository.findById(id)
+      }
+
       params.push(id)
       const query = `
         UPDATE leads 

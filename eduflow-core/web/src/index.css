@@ -791,6 +791,8 @@ input[type="radio"] {
 /* ── Global Responsive & Anti-Blowout Rules for Mobile Viewports ── */
 @media (max-width: 768px) {
   /* Prevent horizontal blowout from rigid minmax grids */
+  [style*="minmax(420px"],
+  [style*="minmax(400px"],
   [style*="minmax(360px"],
   [style*="minmax(350px"],
   [style*="minmax(340px"],

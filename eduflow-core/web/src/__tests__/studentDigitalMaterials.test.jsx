@@ -82,7 +82,7 @@ describe('Student Digital Materials Page', () => {
 
     await waitFor(() => {
       expect(global.fetch).toHaveBeenCalledWith(
-        '/v1/library/issue',
+        expect.stringContaining('/v1/library/issue'),
         expect.objectContaining({
           method: 'POST',
           body: expect.stringContaining('101')

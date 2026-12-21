@@ -6,6 +6,7 @@
  */
 
 import { createAIProvider } from '../ai/providers/providerFactory.js'
+import { AIService } from '../services/AIService.js'
 
 export const memoryProcurementHistory = [
   {
@@ -108,13 +109,19 @@ export class ProcurementController {
       const suggestedUnitTarget = Math.round(suggestedTargetPrice / numQty)
 
       // Generate AI Draft Email using provider or fallback template
+      const safeVendor = String(vendorName || '').slice(0, 120)
+      const safeItem = String(itemName || '').slice(0, 120)
+      const injectionCheck = AIService.checkPromptInjection(`${safeVendor} ${safeItem}`)
       let emailDraft = ''
       try {
+        if (injectionCheck.isBlocked) {
+          throw new Error(injectionCheck.reason)
+        }
         const ai = createAIProvider()
         const prompt = `You are the Chief Procurement Officer for a Tier-1 University.
-Write a firm, professional, high-leverage price negotiation email to vendor "${vendorName}".
+Write a firm, professional, high-leverage price negotiation email to vendor "${safeVendor}".
 Details:
-- Item: ${itemName}
+- Item: ${safeItem}
 - Quantity: ${numQty}
 - Their current quote: ₹${numQuote.toLocaleString('en-IN')} (₹${currentUnitCost.toLocaleString('en-IN')}/unit)
 - Our historical purchase price last year: ₹${historicalRecord.amount.toLocaleString('en-IN')} for ${historicalRecord.quantity} units (₹${historicalUnitCost.toLocaleString('en-IN')}/unit).
