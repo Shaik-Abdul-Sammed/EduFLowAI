@@ -3,8 +3,8 @@ import RolePageTemplate from '../../components/RolePageTemplate'
 import { getFullApiUrl } from '../../config/apiConfig'
 import { feeData as defaultFeeData } from '../../utils/studentMockData'
 import {
-  CreditCard, CheckCircle2, AlertTriangle, FileText, Download,
-  QrCode, RefreshCw, ChevronRight, ShieldCheck, DollarSign
+  CreditCard, CheckCircle2,
+  QrCode
 } from 'lucide-react'
 
 const AMBER = '#F59E0B'
@@ -18,7 +18,7 @@ const defaultBreakdownList = [
 ]
 
 export default function DueAlertsPage() {
-  const [feeData, setFeeData] = useState(defaultFeeData)
+  const [, setFeeData] = useState(defaultFeeData)
   const [breakdown, setBreakdown] = useState(defaultBreakdownList)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)

@@ -10,8 +10,8 @@ const PURPLE = '#8B5CF6'
 
 export default function Page() {
   const [activeTab, setActiveTab] = useState('tracks')
-  const [tracks, setTracks] = useState(courseTracks)
-  const [loading, setLoading] = useState(true)
+  const [, setTracks] = useState(courseTracks)
+  const [, setLoading] = useState(true)
 
   useEffect(() => {
     async function loadLiveAcademyTracks() {

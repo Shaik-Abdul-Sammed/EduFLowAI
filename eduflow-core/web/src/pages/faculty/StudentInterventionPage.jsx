@@ -103,7 +103,7 @@ export default function StudentInterventionPage() {
         })
       })
       setStatusMsg('Remedial intervention logged and dispatched to academic dean & student mentor!')
-    } catch (err) {
+    } catch (_err) {
       setStatusMsg('Intervention saved in local buffer; synchronizing with counselor.')
     } finally {
       setSubmitting(false)

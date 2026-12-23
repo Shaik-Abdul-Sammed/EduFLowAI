@@ -11,7 +11,7 @@ const typeIcon = { Book: '📗', Online: '🌐' }
 export default function Page() {
   const [filter, setFilter] = useState('All')
   const [items, setItems] = useState(references)
-  const [loading, setLoading] = useState(true)
+  const [, setLoading] = useState(true)
 
   useEffect(() => {
     async function loadLiveBooks() {

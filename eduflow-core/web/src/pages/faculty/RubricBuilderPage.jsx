@@ -100,7 +100,7 @@ export default function RubricBuilderPage() {
       })
 
       setStatusMsg('Grading rubric matrix successfully compiled and persisted to PostgreSQL!')
-    } catch (err) {
+    } catch (_err) {
       setStatusMsg('Rubric cached in local storage; synchronizing with SpeedGrader.')
     } finally {
       setSaving(false)

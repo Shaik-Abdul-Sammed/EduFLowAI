@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import {
-  Utensils, Clock, Flame, Apple, ThumbsUp, Star, CheckCircle2,
-  Calendar, ShieldCheck, ChevronRight, MessageSquare, AlertCircle
+  Utensils, Clock, Flame, Apple, ThumbsUp, Star, CheckCircle2
 } from 'lucide-react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import { getFullApiUrl } from '../../utils/apiConfig'

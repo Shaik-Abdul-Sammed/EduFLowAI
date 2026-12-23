@@ -10,7 +10,7 @@ export default function GatePrepPage() {
     { code: 'CS-GA03', subject: 'Computer Organization & Architecture', questions: 180, completed: 130, accuracy: '78%' },
     { code: 'CS-GA04', subject: 'Discrete Mathematics & Graph Theory', questions: 220, completed: 200, accuracy: '91%' }
   ])
-  const [loading, setLoading] = useState(false)
+  const [, setLoading] = useState(false)
   const [activeMessage, setActiveMessage] = useState('')
 
   const fetchLiveGateTests = async () => {

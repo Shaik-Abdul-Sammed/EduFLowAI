@@ -61,7 +61,7 @@ export default function ProcurementPage() {
         const errData = await safeJson(res)
         setErrorMsg(errData?.error || 'Failed to analyze quote.')
       }
-    } catch (err) {
+    } catch (_err) {
       setErrorMsg('Network error while analyzing quote with AI.')
     } finally {
       setAnalyzing(false)

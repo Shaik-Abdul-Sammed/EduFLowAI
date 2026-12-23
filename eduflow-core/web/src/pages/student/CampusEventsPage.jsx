@@ -33,7 +33,7 @@ export default function CampusEventsPage() {
       registered: false
     }
   ])
-  const [loading, setLoading] = useState(true)
+  const [, setLoading] = useState(true)
 
   useEffect(() => {
     async function loadCalendarEvents() {

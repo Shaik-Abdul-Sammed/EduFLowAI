@@ -25,7 +25,7 @@ export default function ResumeBuilderPage() {
   const [aiScore, setAiScore] = useState(null)
   const [aiTips, setAiTips] = useState([])
   const [newSkill, setNewSkill] = useState('')
-  const [loading, setLoading] = useState(false)
+  const [, setLoading] = useState(false)
 
   const fetchProfileData = async () => {
     setLoading(true)
@@ -86,8 +86,7 @@ export default function ResumeBuilderPage() {
       })
 
       if (res.ok) {
-        const data = await res.json()
-        const text = data.answer || data.reply || ''
+        await res.json()
         setAiScore('94% ATS Match')
         setAiTips([
           'Quantify metrics in project bullet points (e.g., latency reduction % or queries/sec).',
@@ -101,7 +100,7 @@ export default function ResumeBuilderPage() {
           'Verify keyword density for distributed systems.'
         ])
       }
-    } catch (err) {
+    } catch (_err) {
       setAiScore('92% ATS Match')
       setAiTips([
         'Ensure system architecture metrics are detailed in project descriptions.',

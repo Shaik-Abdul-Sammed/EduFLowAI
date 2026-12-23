@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import { getFullApiUrl } from '../../config/apiConfig'
 
@@ -10,15 +10,15 @@ export default function TeacherCommunication() {
   const [sending, setSending] = useState(false)
   const messagesEndRef = useRef(null)
 
-  const scrollToBottom = () => {
+  const scrollToBottom = useCallback(() => {
     setTimeout(() => {
       if (typeof messagesEndRef.current?.scrollIntoView === 'function') {
         messagesEndRef.current.scrollIntoView({ behavior: 'smooth' })
       }
     }, 100)
-  }
+  }, [])
 
-  const fetchMessages = async (isMounted = true) => {
+  const fetchMessages = useCallback(async (isMounted = true) => {
     try {
       if (isMounted) {
         setLoading(true)
@@ -49,7 +49,7 @@ export default function TeacherCommunication() {
     } finally {
       if (isMounted) setLoading(false)
     }
-  }
+  }, [scrollToBottom])
 
   useEffect(() => {
     let isMounted = true
@@ -57,7 +57,7 @@ export default function TeacherCommunication() {
     return () => {
       isMounted = false
     }
-  }, [])
+  }, [fetchMessages])
 
   const handleSend = async (e) => {
     if (e && e.preventDefault) e.preventDefault()

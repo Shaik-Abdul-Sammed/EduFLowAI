@@ -2,8 +2,7 @@ import { useState, useEffect } from 'react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import { getFullApiUrl } from '../../config/apiConfig'
 import {
-  ShieldAlert, CheckCircle2, AlertTriangle, FileText, Search,
-  Calendar, Check, MessageSquare, ChevronRight, Award, ShieldCheck
+  ShieldAlert, CheckCircle2, FileText
 } from 'lucide-react'
 
 const AMBER = '#F59E0B'
@@ -110,7 +109,7 @@ export default function DisciplineAlertsPage() {
     const alertType = activeModalItem.type
     try {
       const token = (typeof localStorage !== 'undefined' && (localStorage.getItem('accessToken') || localStorage.getItem('token'))) || ''
-      const res = await fetch(getFullApiUrl('/v1/parent/chat'), {
+      await fetch(getFullApiUrl('/v1/parent/chat'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

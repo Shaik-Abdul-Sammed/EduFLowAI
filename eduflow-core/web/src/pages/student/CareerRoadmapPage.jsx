@@ -6,7 +6,7 @@ import { getFullApiUrl } from '../../utils/apiConfig'
 export default function CareerRoadmapPage() {
   const [selectedTrack, setSelectedTrack] = useState('Full Stack AI Systems')
   const [readinessScore, setReadinessScore] = useState(86)
-  const [loading, setLoading] = useState(false)
+  const [, setLoading] = useState(false)
   const [selectedItemModal, setSelectedItemModal] = useState(null)
 
   const [tracks, setTracks] = useState({

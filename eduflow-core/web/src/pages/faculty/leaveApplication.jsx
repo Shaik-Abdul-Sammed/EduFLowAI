@@ -2,8 +2,6 @@ import { useState, useEffect } from 'react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import { getFullApiUrl } from '../../config/apiConfig'
 
-const ROSE = '#EF4444'
-
 const leaveTypes = ['Casual Leave', 'Medical Leave', 'Earned Leave', 'On-Duty Leave', 'Special Leave']
 
 const defaultBalance = [

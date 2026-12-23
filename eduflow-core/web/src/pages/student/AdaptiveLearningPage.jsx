@@ -39,7 +39,7 @@ export default function AdaptiveLearningPage() {
   const [generating, setGenerating] = useState(false)
   const [targetSpecialization, setTargetSpecialization] = useState('Artificial Intelligence & Cloud Systems')
   const [enrolledCourses, setEnrolledCourses] = useState({})
-  const [enrollToast, setEnrollToast] = useState(null)
+  const [, setEnrollToast] = useState(null)
 
   const handleEnrollModule = (code, title) => {
     setEnrolledCourses(prev => ({ ...prev, [code]: true }))

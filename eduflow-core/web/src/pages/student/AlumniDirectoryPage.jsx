@@ -35,7 +35,7 @@ export default function AlumniDirectoryPage() {
     }
   ])
   const [requestedId, setRequestedId] = useState(null)
-  const [loading, setLoading] = useState(true)
+  const [, setLoading] = useState(true)
 
   useEffect(() => {
     async function loadAlumniNetwork() {

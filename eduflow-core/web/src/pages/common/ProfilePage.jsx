@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom'
 import { Camera, VideoOff, Upload } from 'lucide-react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import QRCodeSvg from '../../components/QRCodeSvg'
-import StudentPresenceWidget from '../../components/StudentPresenceWidget'
 import SkeletonLoader from '../../components/SkeletonLoader'
 import { useAuth } from '../../hooks/useAuth'
 import apiClient from '../../services/apiClient'
@@ -145,7 +144,7 @@ export default function ProfilePage() {
     reader.readAsDataURL(file)
   }
 
-  const fetchProfile = async () => {
+  const fetchProfile = useCallback(async () => {
     setLoading(true)
     setError(null)
     try {
@@ -175,7 +174,7 @@ export default function ProfilePage() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [user, userName, updateUser])
 
   useEffect(() => {
     if (user) {
@@ -183,7 +182,7 @@ export default function ProfilePage() {
     } else {
       setLoading(false)
     }
-  }, [user])
+  }, [user, fetchProfile])
 
   if (!user) {
     return (

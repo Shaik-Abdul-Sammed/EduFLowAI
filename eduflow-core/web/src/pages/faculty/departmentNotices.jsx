@@ -2,53 +2,12 @@ import { useState, useEffect } from 'react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import { getFullApiUrl } from '../../config/apiConfig'
 import {
-  Bell, Pin, Search, Plus, Filter, FileText, CheckCircle2,
-  AlertTriangle, Users, Calendar, Download, Paperclip
+  Pin, Search, Plus, Paperclip
 } from 'lucide-react'
 
 const INDIGO = '#4F46E5'
 const categories = ['All', 'Exam', 'Admin', 'Event', 'Academic']
 const catColors = { Exam: '#EF4444', Admin: '#2563EB', Event: '#F59E0B', Academic: '#10B981' }
-const priColors = { high: '#EF4444', medium: '#F59E0B', low: '#10B981' }
-
-const defaultNoticesList = [
-  {
-    id: 1,
-    title: 'Mid-Term Exam Schedule & Invigilation Roster Released',
-    date: '2026-05-08',
-    category: 'Exam',
-    priority: 'high',
-    body: 'Mid-term examinations will begin from 12 Sept 2026. Hall allocations and invigilation duty rosters are pinned on the faculty portal.',
-    author: 'Controller of Examinations',
-    targetAudience: 'Faculty & Students',
-    pinned: true,
-    hasAttachment: true
-  },
-  {
-    id: 2,
-    title: 'Departmental Faculty Council Meeting — Friday 3 PM',
-    date: '2026-05-07',
-    category: 'Admin',
-    priority: 'medium',
-    body: 'All department faculty members are requested to attend the curriculum review meeting in Conference Hall 201 on Friday.',
-    author: 'Head of Department (CSE)',
-    targetAudience: 'Faculty Only',
-    pinned: true,
-    hasAttachment: false
-  },
-  {
-    id: 3,
-    title: 'IEEE Student Branch Hackathon & Project Showcase',
-    date: '2026-05-04',
-    category: 'Event',
-    priority: 'low',
-    body: 'Annual 24-hour campus hackathon registration is open. Faculty mentors are invited to evaluate capstone hardware exhibits.',
-    author: 'Student Activity Council',
-    targetAudience: 'All Campus',
-    pinned: false,
-    hasAttachment: true
-  }
-]
 
 export default function Page() {
   const [noticeList, setNoticeList] = useState([])
@@ -158,7 +117,7 @@ export default function Page() {
       setToastMessage(`Department notice "${form.title}" published successfully!`)
       setShowCompose(false)
       setTimeout(() => setToastMessage(''), 4500)
-    } catch (err) {
+    } catch (_err) {
       const newNotice = {
         id: Date.now(),
         title: form.title,

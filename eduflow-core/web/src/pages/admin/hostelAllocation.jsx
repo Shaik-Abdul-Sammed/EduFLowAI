@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import { getFullApiUrl } from '../../config/apiConfig'
 
@@ -15,13 +15,13 @@ export default function Page() {
   const [search, setSearch] = useState('')
   const [blockFilter, setBlockFilter] = useState('ALL')
   const [showForm, setShowForm] = useState(false)
-  const [confirmEvictTarget, setConfirmEvictTarget] = useState(null)
+  const [, setConfirmEvictTarget] = useState(null)
   const [formError, setFormError] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [successToast, setSuccessToast] = useState('')
   const [form, setForm] = useState({ student: '', roomId: '', block: 'Block A' })
 
-  const fetchRooms = async (isMounted = true) => {
+  const fetchRooms = useCallback(async (isMounted = true) => {
     try {
       if (isMounted) {
         setLoading(true)
@@ -50,8 +50,8 @@ export default function Page() {
           occupants: Array.isArray(r.occupants) ? r.occupants : []
         }))
         setRooms(mapped)
-        if (mapped.length > 0 && !form.roomId) {
-          setForm(prev => ({ ...prev, roomId: mapped[0].id }))
+        if (mapped.length > 0) {
+          setForm(prev => (!prev.roomId ? { ...prev, roomId: mapped[0].id } : prev))
         }
       }
     } catch (err) {
@@ -61,7 +61,7 @@ export default function Page() {
     } finally {
       if (isMounted) setLoading(false)
     }
-  }
+  }, [])
 
   useEffect(() => {
     let isMounted = true
@@ -69,7 +69,7 @@ export default function Page() {
     return () => {
       isMounted = false
     }
-  }, [])
+  }, [fetchRooms])
 
   async function handleAllocate(e) {
     e.preventDefault()

@@ -1,12 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import {
   User,
-  Phone,
-  Mail,
-  MapPin,
-  Bell,
   Globe,
-  Shield,
   Save,
   CheckCircle,
   AlertCircle,
@@ -17,7 +12,7 @@ import RolePageTemplate from '../../components/RolePageTemplate'
 import { getFullApiUrl } from '../../config/apiConfig'
 
 export default function ParentProfileSettings() {
-  const [profile, setProfile] = useState(null)
+  const [, setProfile] = useState(null)
   const [wardInfo, setWardInfo] = useState(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(null)

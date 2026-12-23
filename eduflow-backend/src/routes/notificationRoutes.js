@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { pool } from '../db/pool.js'
+import { authMiddleware } from '../middleware/auth.js'
 
 const readByUser = new Map()
 
@@ -65,8 +66,10 @@ export function createNotificationRouter(db = pool) {
     },
   ]
 
+  router.use(authMiddleware)
+
   router.get('/', async (req, res) => {
-    const userId = String(req.user?.id || req.query.userId || 'demo')
+    const userId = String(req.user.id)
     const userReads = readByUser.get(userId) || new Set()
 
     const notifications = BASE_NOTIFICATIONS.map((n) => ({
@@ -84,7 +87,7 @@ export function createNotificationRouter(db = pool) {
   })
 
   const markAllAsReadHandler = async (req, res) => {
-    const userId = String(req.user?.id || req.body?.userId || 'demo')
+    const userId = String(req.user.id)
     if (!readByUser.has(userId)) {
       readByUser.set(userId, new Set())
     }
@@ -100,7 +103,7 @@ export function createNotificationRouter(db = pool) {
 
   router.post('/:id/read', async (req, res) => {
     const { id } = req.params
-    const userId = String(req.user?.id || req.body?.userId || 'demo')
+    const userId = String(req.user.id)
     if (!readByUser.has(userId)) {
       readByUser.set(userId, new Set())
     }

@@ -22,7 +22,6 @@ import { useToast } from '../../context/ToastContext'
 import { getApiBaseURL } from '../../config/apiConfig'
 import { safeJson } from '../../utils/wakeUpHandler'
 import SeatingChart from '../../components/SeatingChart'
-import SkeletonLoader from '../../components/SkeletonLoader'
 
 export default function AttendanceIntegrationPage() {
   const { addToast } = useToast()

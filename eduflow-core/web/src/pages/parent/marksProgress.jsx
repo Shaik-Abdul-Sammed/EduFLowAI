@@ -1,13 +1,8 @@
 import React, { useState, useEffect } from 'react'
 import {
-  Award,
-  TrendingUp,
   BarChart3,
-  CheckCircle,
   AlertCircle,
-  RefreshCw,
-  BookOpen,
-  Calendar
+  RefreshCw
 } from 'lucide-react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import { getFullApiUrl } from '../../config/apiConfig'

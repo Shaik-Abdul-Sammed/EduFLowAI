@@ -315,7 +315,7 @@ export function createApp({ db } = {}) {
   app.use(['/api/v1/network', '/v1/network', '/api/network', '/network'], createNetworkRouter())
   app.use(['/api/v1/advanced-tech', '/v1/advanced-tech', '/api/advanced-tech', '/advanced-tech', '/api/v1', '/v1', '/api'], createAdvancedTechRouter())
   app.use(['/api/v1/institution-operations', '/v1/institution-operations', '/institution-operations', '/api/v1/institutional-needs', '/v1/institutional-needs', '/api/institutional-needs', '/institutional-needs', '/api/v1', '/v1', '/api'], createInstitutionalNeedsRouter())
-  app.post(['/api/v1/parents/dispatch-alert', '/v1/parents/dispatch-alert', '/api/parents/dispatch-alert', '/parents/dispatch-alert'], async (req, res) => {
+  app.post(['/api/v1/parents/dispatch-alert', '/v1/parents/dispatch-alert', '/api/parents/dispatch-alert', '/parents/dispatch-alert'], authMiddleware, requireRole(['admin', 'hod', 'faculty', 'staff']), async (req, res) => {
     try {
       const result = await ParentEngagementService.dispatchAlert({
         ...(req.body || {}),
@@ -331,19 +331,19 @@ export function createApp({ db } = {}) {
   app.get('/.well-known/jwks.json', LTIController.getJWKS)
   
   // Degree Audit Engine Endpoint (International Benchmark)
-  app.get(['/api/v1/students/:rollNumber/degree-audit', '/api/students/:rollNumber/degree-audit', '/v1/students/:rollNumber/degree-audit', '/students/:rollNumber/degree-audit'], DegreeAuditController.getDegreeAudit)
+  app.get(['/api/v1/students/:rollNumber/degree-audit', '/api/students/:rollNumber/degree-audit', '/v1/students/:rollNumber/degree-audit', '/students/:rollNumber/degree-audit'], authMiddleware, DegreeAuditController.getDegreeAudit)
 
   // Proctoring Violation Endpoints (Phase 1)
-  app.post(['/api/v1/exams/:id/violation', '/api/exams/:id/violation', '/v1/exams/:id/violation', '/exams/:id/violation'], ProctoringController.recordViolation)
-  app.get(['/api/v1/exams/:id/violations', '/api/exams/:id/violations', '/v1/exams/:id/violations', '/exams/:id/violations'], ProctoringController.getViolations)
+  app.post(['/api/v1/exams/:id/violation', '/api/exams/:id/violation', '/v1/exams/:id/violation', '/exams/:id/violation'], authMiddleware, ProctoringController.recordViolation)
+  app.get(['/api/v1/exams/:id/violations', '/api/exams/:id/violations', '/v1/exams/:id/violations', '/exams/:id/violations'], authMiddleware, requireRole(['admin', 'hod', 'faculty', 'staff']), ProctoringController.getViolations)
 
   // AI Procurement & Vendor Negotiator Endpoints (Phase 3)
-  app.post(['/api/v1/procurement/analyze-quote', '/api/procurement/analyze-quote', '/v1/procurement/analyze-quote', '/procurement/analyze-quote'], ProcurementController.analyzeQuote)
-  app.get(['/api/v1/procurement/history', '/api/procurement/history', '/v1/procurement/history', '/procurement/history'], ProcurementController.getHistory)
+  app.post(['/api/v1/procurement/analyze-quote', '/api/procurement/analyze-quote', '/v1/procurement/analyze-quote', '/procurement/analyze-quote'], authMiddleware, requireRole(['admin', 'hod', 'finance_officer', 'accounts_staff', 'staff']), ProcurementController.analyzeQuote)
+  app.get(['/api/v1/procurement/history', '/api/procurement/history', '/v1/procurement/history', '/procurement/history'], authMiddleware, requireRole(['admin', 'hod', 'finance_officer', 'accounts_staff', 'staff']), ProcurementController.getHistory)
 
   // SpeedGrader Rubric Submission Endpoint (persisted to PostgreSQL or shared fallback)
   const memoryGradeSubmissions = []
-  app.post(['/api/v1/grades/submit', '/v1/grades/submit', '/api/grades/submit', '/grades/submit'], async (req, res) => {
+  app.post(['/api/v1/grades/submit', '/v1/grades/submit', '/api/grades/submit', '/grades/submit'], authMiddleware, requireRole(['admin', 'hod', 'faculty']), async (req, res) => {
     const { rollNumber, assignmentId, grades, totalScore, feedback } = req.body || {}
     if (!rollNumber || totalScore === undefined || totalScore === null) {
       return res.status(400).json({ error: 'rollNumber and totalScore are required' })

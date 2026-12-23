@@ -5,7 +5,7 @@ import { getApiBaseURL } from '../../config/apiConfig'
 import { safeJson } from '../../utils/wakeUpHandler'
 
 export default function ResearchWorkspacePage() {
-  const [projectId, setProjectId] = useState('proj-ai-01')
+  const [projectId] = useState('proj-ai-01')
   const [logs, setLogs] = useState([
     {
       id: 1,

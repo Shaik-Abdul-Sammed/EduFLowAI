@@ -142,9 +142,13 @@ describe('Enterprise Hardening: SOC2 Audit Logging, LTI 1.3 JWKS, AI Procurement
 
   // ─── 3. AI Procurement & Vendor Negotiator Tests ──────────────────────────
   it('POST /api/v1/procurement/analyze-quote calculates markup and produces an email draft', async () => {
+    const adminToken = jwt.sign(
+      { id: 1, role: 'admin', institutionId: 1, email: 'admin@demo.edu' },
+      process.env.JWT_SECRET || 'eduflow-secure-secret-key-123',
+    )
     const res = await fetch(`${baseUrl}/api/v1/procurement/analyze-quote`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
       body: JSON.stringify({
         itemName: 'Lab PCs',
         vendorName: 'Apex Computer Systems',

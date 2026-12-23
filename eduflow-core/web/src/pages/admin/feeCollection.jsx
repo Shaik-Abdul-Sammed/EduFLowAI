@@ -18,8 +18,8 @@ export default function Page() {
   const [search, setSearch] = useState('')
   const [modeFilter, setModeFilter] = useState('ALL')
   const [showForm, setShowForm] = useState(false)
-  const [selectedReceipt, setSelectedReceipt] = useState(null)
-  const [selectedTxIds, setSelectedTxIds] = useState([])
+  const [, setSelectedReceipt] = useState(null)
+  const [, setSelectedTxIds] = useState([])
   const [voidModalOpen, setVoidModalOpen] = useState(false)
   const [voidTarget, setVoidTarget] = useState(null)
   const [formError, setFormError] = useState('')
@@ -149,13 +149,6 @@ export default function Page() {
   function handleVoid(id) {
     setPayments(prev => prev.filter(p => p.id !== id))
     setSelectedTxIds(prev => prev.filter(item => item !== id))
-    setVoidModalOpen(false)
-    setVoidTarget(null)
-  }
-
-  function handleBulkVoid() {
-    setPayments(prev => prev.filter(p => !selectedTxIds.includes(p.id)))
-    setSelectedTxIds([])
     setVoidModalOpen(false)
     setVoidTarget(null)
   }

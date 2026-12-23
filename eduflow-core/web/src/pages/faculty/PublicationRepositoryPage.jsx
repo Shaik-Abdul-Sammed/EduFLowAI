@@ -104,7 +104,7 @@ export default function PublicationRepositoryPage() {
         })
       })
       setStatusMsg('Publication registered and indexed in institutional research database!')
-    } catch (err) {
+    } catch (_err) {
       setStatusMsg('Publication cached locally and queued for university indexing.')
     } finally {
       setSubmitting(false)

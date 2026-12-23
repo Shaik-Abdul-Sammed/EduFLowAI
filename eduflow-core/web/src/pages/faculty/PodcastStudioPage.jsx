@@ -42,7 +42,7 @@ export default function PodcastStudioPage() {
   const [newTitle, setNewTitle] = useState('')
   const [newCourse, setNewCourse] = useState('CS401 Distributed Systems')
   const [uploadSuccess, setUploadSuccess] = useState(false)
-  const [loading, setLoading] = useState(false)
+  const [, setLoading] = useState(false)
 
   const fetchEpisodes = async () => {
     setLoading(true)

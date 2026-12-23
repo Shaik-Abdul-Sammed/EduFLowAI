@@ -98,7 +98,7 @@ export default function CapstoneProjectPage() {
         setUploadSuccess('Report recorded in offline storage; synchronizing with evaluators.')
         setShowUploadModal(false)
       }
-    } catch (err) {
+    } catch (_err) {
       setUploadSuccess('Milestone submission cached locally and scheduled for submission.')
       setShowUploadModal(false)
     } finally {

@@ -8,7 +8,6 @@ import {
   ShieldAlert, 
   FileText, 
   Filter, 
-  ChevronRight,
   UserCheck,
   Paperclip
 } from 'lucide-react';
@@ -118,7 +117,7 @@ export default function DeanEscalationPage() {
     } else {
       setAiAnalysisPreview(null);
     }
-  }, [formData.description, formData.subject, formData.category]);
+  }, [formData.description, formData.subject, formData.category, formData.priority]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();

@@ -27,7 +27,7 @@ export default function DoubtSolvingPage() {
   const [newTitle, setNewTitle] = useState('')
   const [newSubject, setNewSubject] = useState('Computer Networks')
 
-  const [isAnswering, setIsAnswering] = useState(false)
+  const [, setIsAnswering] = useState(false)
 
   const handlePost = async (e) => {
     e.preventDefault()

@@ -5,7 +5,7 @@ import { getApiBaseURL } from '../../config/apiConfig'
 import { safeJson } from '../../utils/wakeUpHandler'
 
 export default function CurriculumMappingPage() {
-  const [courseCode, setCourseCode] = useState('CS301')
+  const [courseCode] = useState('CS301')
   const [saving, setSaving] = useState(false)
   const [saveSuccess, setSaveSuccess] = useState(false)
 

@@ -78,7 +78,7 @@ export default function TeachingPortfolioPage() {
       a.click()
 
       setStatusMsg('Performance-Based Appraisal Dossier compiled and archived into institutional registrar records!')
-    } catch (err) {
+    } catch (_err) {
       setStatusMsg('Dossier exported to local device.')
     } finally {
       setExporting(false)

@@ -86,7 +86,7 @@ export default function VirtualOfficeHoursPage() {
         })
       })
       setStatusMsg(`Consultation slot with ${appt?.student || 'student'} confirmed and meeting link dispatched!`)
-    } catch (err) {
+    } catch (_err) {
       setStatusMsg('Slot confirmed locally; calendar invite queued.')
     } finally {
       setTimeout(() => setStatusMsg(null), 5000)

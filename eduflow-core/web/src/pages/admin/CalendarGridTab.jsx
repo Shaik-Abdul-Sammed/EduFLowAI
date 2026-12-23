@@ -11,10 +11,6 @@ export default function CalendarGridTab({
   events,
   vacations,
   compensatoryClasses,
-  setShowAdjustModal,
-  setAdjustForm,
-  setShowOptionalModal,
-  setOptionalForm,
 }) {
   const curMonthInfo = ACADEMIC_MONTHS[currentMonthIndex] || ACADEMIC_MONTHS[0];
   const curMonthYear = curMonthInfo.isEven ? yEnd : yStart;
@@ -24,7 +20,6 @@ export default function CalendarGridTab({
   let monthlyTeachingCount = 0;
   let monthlyHolidayCount = 0;
   let monthlyExamCount = 0;
-  let monthlyVacationCount = 0;
 
   for (let d = 1; d <= daysInCurMonth; d++) {
     const dateStr = curMonthYear + "-" + String(curMonthInfo.month + 1).padStart(2, "0") + "-" + String(d).padStart(2, "0");
@@ -36,7 +31,7 @@ export default function CalendarGridTab({
 
     if (isHoli) monthlyHolidayCount++;
     else if (isExam) monthlyExamCount++;
-    else if (isVac) monthlyVacationCount++;
+    else if (isVac) { /* vacation days excluded from teaching count */ }
     else if (dow !== 0 || isComp) monthlyTeachingCount++;
   }
 

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useCallback } from 'react'
 import { getFullApiUrl } from '../../config/apiConfig'
 import {
   Settings,
@@ -64,7 +64,7 @@ export default function InstitutionSettingsPage() {
   const [successMsg, setSuccessMsg] = useState('')
   const [errorMsg, setErrorMsg] = useState('')
 
-  const fetchSettings = async (isMounted = true) => {
+  const fetchSettings = useCallback(async (isMounted = true) => {
     try {
       setLoading(true)
       setLoadError(null)
@@ -80,20 +80,20 @@ export default function InstitutionSettingsPage() {
       }
       const data = await res.json()
       if (isMounted && data.settings) {
-        setSettings({
+        setSettings(prev => ({
           ...data.settings,
-          branding: { ...settings.branding, ...(data.settings.branding || {}) },
-          contact: { ...settings.contact, ...(data.settings.contact || {}) },
-          academic: { ...settings.academic, ...(data.settings.academic || {}) },
+          branding: { ...prev.branding, ...(data.settings.branding || {}) },
+          contact: { ...prev.contact, ...(data.settings.contact || {}) },
+          academic: { ...prev.academic, ...(data.settings.academic || {}) },
           security: {
-            ...settings.security,
+            ...prev.security,
             ...(data.settings.security || {}),
             ipWhitelist: Array.isArray(data.settings.security?.ipWhitelist)
               ? data.settings.security.ipWhitelist.join(', ')
               : data.settings.security?.ipWhitelist || ''
           },
-          billing: { ...settings.billing, ...(data.settings.billing || {}) }
-        })
+          billing: { ...prev.billing, ...(data.settings.billing || {}) }
+        }))
       }
     } catch (err) {
       if (isMounted) {
@@ -102,7 +102,7 @@ export default function InstitutionSettingsPage() {
     } finally {
       if (isMounted) setLoading(false)
     }
-  }
+  }, [])
 
   useEffect(() => {
     let isMounted = true
@@ -110,7 +110,7 @@ export default function InstitutionSettingsPage() {
     return () => {
       isMounted = false
     }
-  }, [])
+  }, [fetchSettings])
 
   const handleSave = async (e) => {
     e.preventDefault()

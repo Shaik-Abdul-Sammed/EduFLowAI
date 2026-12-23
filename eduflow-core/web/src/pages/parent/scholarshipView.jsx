@@ -2,13 +2,11 @@ import React, { useState, useEffect } from 'react'
 import {
   Award,
   DollarSign,
-  FileCheck,
   Clock,
   AlertCircle,
   CheckCircle,
   RefreshCw,
   Plus,
-  HelpCircle,
   Building,
   GraduationCap
 } from 'lucide-react'

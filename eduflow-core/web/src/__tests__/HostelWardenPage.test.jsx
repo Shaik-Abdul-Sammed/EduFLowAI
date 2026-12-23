@@ -76,7 +76,7 @@ describe('HostelWardenPage Component Tests', () => {
 
   test('renders error state when API fails and handles retry click', async () => {
     let callCount = 0
-    global.fetch = jest.fn((url) => {
+    global.fetch = jest.fn(() => {
       callCount++
       if (callCount <= 2) {
         return Promise.resolve({

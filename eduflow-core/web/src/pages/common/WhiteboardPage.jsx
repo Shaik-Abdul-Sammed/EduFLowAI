@@ -10,7 +10,7 @@ export default function WhiteboardPage() {
   const [color, setColor] = useState('#4f46e5')
   const [lineWidth, setLineWidth] = useState(3)
   const [isDrawing, setIsDrawing] = useState(false)
-  const [roomId, setRoomId] = useState('CS301-Live-Collab')
+  const [roomId] = useState('CS301-Live-Collab')
   const [saving, setSaving] = useState(false)
   const [savedAlert, setSavedAlert] = useState(false)
 

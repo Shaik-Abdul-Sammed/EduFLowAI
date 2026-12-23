@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import {
   Server, Wrench, RefreshCw, AlertCircle, CheckCircle2,
-  Plus, Search, Filter, ShieldCheck, Box, Package
+  Plus, Search, Package
 } from 'lucide-react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import { wakeUpFetch } from '../../utils/wakeUpHandler'
@@ -49,7 +49,7 @@ export default function LabInventoryPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [equipment, setEquipment] = useState(defaultEquipment)
-  const [consumables, setConsumables] = useState(defaultConsumables)
+  const [consumables] = useState(defaultConsumables)
   const [search, setSearch] = useState('')
   const [selectedLab, setSelectedLab] = useState('all')
   const [showAddModal, setShowAddModal] = useState(false)
@@ -107,7 +107,7 @@ export default function LabInventoryPage() {
 
       setEquipment(prev => prev.map(e => e.assetTag === assetTag ? { ...e, ticketRaised: true, operationalStatus: 'Service Scheduled' } : e))
       addToast(`Maintenance ticket registered for asset ${assetTag}`, 'success')
-    } catch (err) {
+    } catch (_err) {
       setEquipment(prev => prev.map(e => e.assetTag === assetTag ? { ...e, ticketRaised: true, operationalStatus: 'Service Scheduled' } : e))
       addToast(`Maintenance ticket logged for ${assetTag} (offline record updated)`, 'success')
     }

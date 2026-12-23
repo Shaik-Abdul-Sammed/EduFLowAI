@@ -2,8 +2,7 @@ import { useState, useEffect } from 'react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import { getFullApiUrl } from '../../config/apiConfig'
 import {
-  Calendar, Clock, MapPin, User, Download, Plus,
-  CheckCircle2, AlertTriangle, Users, BookOpen, Shuffle
+  Download, Plus, Shuffle
 } from 'lucide-react'
 
 const PURPLE = '#7C3AED'
@@ -112,7 +111,7 @@ export default function Page() {
       setToastMessage(`Extra lecture for "${newSlot.course}" booked successfully on ${newSlot.day}!`)
       setShowAddModal(false)
       setTimeout(() => setToastMessage(''), 4500)
-    } catch (err) {
+    } catch (_err) {
       const added = { ...newSlot, id: Date.now() }
       setSlots(prev => [...prev, added])
       setToastMessage(`Extra lecture for "${newSlot.course}" scheduled (offline mode).`)

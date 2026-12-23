@@ -5,8 +5,8 @@ import { getFullApiUrl } from '../../config/apiConfig'
 const pctColor = (pct) => pct >= 85 ? '#10B981' : pct >= 70 ? '#2563EB' : pct >= 55 ? '#F59E0B' : '#EF4444'
 
 export default function Page() {
-  const [subjects, setSubjects] = useState([])
-  const [selectedSubject, setSelectedSubject] = useState(null)
+  const [, setSubjects] = useState([])
+  const [, setSelectedSubject] = useState(null)
   const [marksData, setMarksData] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(null)

@@ -12,7 +12,7 @@ export default function LostFoundPage() {
 
   const [newItem, setNewItem] = useState('')
   const [newLocation, setNewLocation] = useState('')
-  const [loading, setLoading] = useState(true)
+  const [, setLoading] = useState(true)
 
   useEffect(() => {
     async function loadLostFoundTickets() {

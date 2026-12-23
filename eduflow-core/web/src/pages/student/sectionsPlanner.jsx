@@ -13,7 +13,7 @@ export default function Page() {
   const [groupName, setGroupName] = useState('')
   const [groupCreated, setGroupCreated] = useState(null)
   const [selected, setSelected] = useState([])
-  const [loading, setLoading] = useState(true)
+  const [, setLoading] = useState(true)
 
   useEffect(() => {
     async function loadSectionClassmates() {

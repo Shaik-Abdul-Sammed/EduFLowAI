@@ -3,8 +3,7 @@ import RolePageTemplate from '../../components/RolePageTemplate'
 import { busSchedule, STUDENT } from '../../utils/studentMockData'
 import { getFullApiUrl } from '../../utils/apiConfig'
 import {
-  Bus, MapPin, Phone, Clock, AlertTriangle, CheckCircle2,
-  Bell, QrCode, Navigation, ShieldCheck, RefreshCw
+  AlertTriangle, QrCode
 } from 'lucide-react'
 import QRCodeSvg from '../../components/QRCodeSvg'
 

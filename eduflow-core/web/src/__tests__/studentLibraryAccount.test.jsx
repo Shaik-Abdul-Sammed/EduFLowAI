@@ -106,20 +106,15 @@ describe('StudentLibraryAccount Component Tests', () => {
   })
 
   test('renews borrowed book and borrows new volume from catalogue', async () => {
-    let returnCount = 0
-    let borrowCount = 0
-
     global.fetch = jest.fn((url, options) => {
       if (options && options.method === 'POST') {
         if (url.includes('/return')) {
-          returnCount++
           return Promise.resolve({
             ok: true,
             json: () => Promise.resolve({ success: true, message: 'Returned/Renewed' })
           })
         }
         if (url.includes('/issue')) {
-          borrowCount++
           return Promise.resolve({
             ok: true,
             json: () => Promise.resolve({ success: true, message: 'Issued' })

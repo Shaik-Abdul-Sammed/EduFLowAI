@@ -8,7 +8,7 @@ const pctColor = (pct) => pct >= 85 ? '#10B981' : pct >= 70 ? '#2563EB' : pct >=
 export default function Page() {
   const [testList, setTestList] = useState(weeklyTests)
   const [subFilter, setSubFilter] = useState('all')
-  const [loading, setLoading] = useState(true)
+  const [, setLoading] = useState(true)
 
   useEffect(() => {
     async function loadWeeklyExams() {

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import SkeletonLoader from '../../components/SkeletonLoader'
 import apiClient from '../../services/apiClient'
@@ -31,7 +31,7 @@ export default function Page() {
   const [apiError, setApiError] = useState(null)
   const [feedback, setFeedback] = useState(null)
 
-  const fetchMarks = async (subjCode) => {
+  const fetchMarks = useCallback(async (subjCode) => {
     setLoading(true)
     setApiError(null)
     try {
@@ -62,11 +62,11 @@ export default function Page() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [subject.code])
 
   useEffect(() => {
     fetchMarks(subject.code)
-  }, [subject.code])
+  }, [subject.code, fetchMarks])
 
   function update(id, field, val) {
     setPublished(false)

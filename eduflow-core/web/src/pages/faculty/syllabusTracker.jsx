@@ -31,7 +31,7 @@ export default function Page() {
         throw new Error(`Failed to load syllabus records (HTTP ${res.status})`)
       }
 
-      const data = await res.json()
+      await res.json()
       if (isMounted) {
         // Build units for active subject
         const baseUnits = [

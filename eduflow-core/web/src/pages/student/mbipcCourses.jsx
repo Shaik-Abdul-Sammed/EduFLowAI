@@ -15,7 +15,7 @@ const subjectIcon  = { Mathematics: '📐', Biology: '🌿', Physics: '⚛️', 
 export default function Page() {
   const [activeSubject, setActiveSubject] = useState('Mathematics')
   const [curriculum, setCurriculum] = useState(mbipcCurriculum)
-  const [loading, setLoading] = useState(true)
+  const [, setLoading] = useState(true)
 
   useEffect(() => {
     async function loadAcademicProgress() {

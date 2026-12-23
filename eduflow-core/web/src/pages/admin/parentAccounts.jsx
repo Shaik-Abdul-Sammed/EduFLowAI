@@ -1,10 +1,6 @@
 import { useState, useEffect } from 'react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import { getFullApiUrl } from '../../config/apiConfig'
-import {
-  Users, KeyRound, Smartphone, CheckCircle2, AlertTriangle,
-  Search, Plus, ShieldCheck, Mail, Phone, RefreshCw
-} from 'lucide-react'
 
 const GREEN = '#10B981'
 const RED = '#EF4444'
@@ -177,7 +173,7 @@ export default function Page() {
       setTimeout(() => setSuccessToast(''), 4000)
       setShowForm(false)
       setForm({ name: '', student: '', relation: 'Father', phone: '', email: '' })
-    } catch (err) {
+    } catch (_err) {
       const newParent = {
         id: 'PAR-' + Math.floor(100 + Math.random() * 900),
         name: form.name.trim(),

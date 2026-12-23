@@ -13,7 +13,7 @@ export default function Page() {
   const [meetingDate, setMeetingDate] = useState('')
   const [meetingTime, setMeetingTime] = useState('14:00')
   const { mentor } = STUDENT
-  const [loading, setLoading] = useState(true)
+  const [, setLoading] = useState(true)
 
   useEffect(() => {
     async function loadMentorChat() {

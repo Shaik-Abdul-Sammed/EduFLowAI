@@ -1,10 +1,7 @@
 import { useState, useEffect } from 'react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import { getFullApiUrl } from '../../config/apiConfig'
-import {
-  BookOpen, Search, Clock, AlertTriangle, CheckCircle2,
-  Bookmark, RefreshCw, CreditCard, ExternalLink, Download
-} from 'lucide-react'
+import { CreditCard } from 'lucide-react'
 
 const BLUE = '#2563EB'
 

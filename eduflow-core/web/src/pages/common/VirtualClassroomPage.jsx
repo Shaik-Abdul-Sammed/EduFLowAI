@@ -7,7 +7,6 @@ export default function VirtualClassroomPage() {
   const [inCall, setInCall] = useState(true)
   const [isAudioMuted, setIsAudioMuted] = useState(false)
   const [isVideoOff, setIsVideoOff] = useState(false)
-  const [activeTab, setActiveTab] = useState('main') // 'main' | 'breakout' | 'poll'
   const [showBreakoutModal, setShowBreakoutModal] = useState(false)
   const [showPollModal, setShowPollModal] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -47,7 +46,7 @@ export default function VirtualClassroomPage() {
   }, [])
 
   // Breakout Rooms State
-  const [breakoutRooms, setBreakoutRooms] = useState([
+  const [breakoutRooms] = useState([
     { id: 'b1', name: 'Breakout Pod 1 (Consensus Algorithms)', members: ['Aditya Sharma', 'Sneha Patel'], timer: '15:00' },
     { id: 'b2', name: 'Breakout Pod 2 (Fault Tolerance)', members: ['Rohan Deshmukh', 'Pooja Iyer'], timer: '15:00' }
   ])

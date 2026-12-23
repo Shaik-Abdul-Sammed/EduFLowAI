@@ -42,18 +42,4 @@ export default defineConfig([
       'react-refresh/only-export-components': 'off',
     },
   },
-  {
-    // Cypress E2E tests use global `cy`, `Cypress`, etc.
-    files: ['cypress/**/*.js', 'cypress/**/*.jsx', 'cypress/**/*.cy.js', 'cypress/**/*.cy.jsx'],
-    languageOptions: {
-      globals: {
-        ...globals.browser,
-        ...globals.cypress,
-      },
-      parserOptions: { ecmaVersion: 'latest' },
-    },
-    rules: {
-      'no-undef': 'off',
-    },
-  },
 ])

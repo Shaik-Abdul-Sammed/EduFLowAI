@@ -42,7 +42,7 @@ export default function Page() {
   const [activeTab, setActiveTab] = useState('projects')
   const [expanded, setExpanded]   = useState(null)
   const [projectsList, setProjectsList] = useState(INITIAL_PROJECTS)
-  const [publicationsList, setPublicationsList] = useState(INITIAL_PUBLICATIONS)
+  const [publicationsList] = useState(INITIAL_PUBLICATIONS)
   const [loading, setLoading] = useState(false)
   const [showAddForm, setShowAddForm] = useState(false)
   const [submitting, setSubmitting] = useState(false)

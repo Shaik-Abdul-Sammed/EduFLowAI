@@ -7,7 +7,6 @@ export default function CalendarActionModals({
   adjustForm,
   setAdjustForm,
   handleAdjustSubmit,
-  isAdjusting,
   showOptionalModal,
   setShowOptionalModal,
   optionalForm,

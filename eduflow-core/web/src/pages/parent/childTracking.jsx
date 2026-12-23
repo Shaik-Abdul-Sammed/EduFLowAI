@@ -1,10 +1,10 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import { io } from 'socket.io-client'
 import { getApiBaseURL, getFullApiUrl } from '../../config/apiConfig'
 import {
-  MapPin, Shield, Bus, Radio, Phone, AlertTriangle, CheckCircle2,
-  Clock, Navigation, RefreshCw, Send, User, ChevronRight, Compass
+  MapPin, Shield, Bus, Radio, Phone, AlertTriangle,
+  Clock, RefreshCw, Send, User
 } from 'lucide-react'
 
 const WARDS = [
@@ -26,13 +26,13 @@ export default function ChildTracking() {
   const [presence, setPresence] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
-  const [isConnected, setIsConnected] = useState(false)
+  const [, setIsConnected] = useState(false)
   const [pingStatus, setPingStatus] = useState(null)
   const [pinging, setPinging] = useState(false)
   const [showSosModal, setShowSosModal] = useState(false)
   const [sosSent, setSosSent] = useState(false)
 
-  const fetchTrackingData = async () => {
+  const fetchTrackingData = useCallback(async () => {
     try {
       setLoading(true)
       setError(null)
@@ -93,7 +93,7 @@ export default function ChildTracking() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [selectedWard])
 
   useEffect(() => {
     fetchTrackingData()
@@ -119,7 +119,7 @@ export default function ChildTracking() {
     return () => {
       if (socket) socket.disconnect()
     }
-  }, [selectedWard])
+  }, [selectedWard, fetchTrackingData])
 
   const handlePingLocation = async () => {
     setPinging(true)

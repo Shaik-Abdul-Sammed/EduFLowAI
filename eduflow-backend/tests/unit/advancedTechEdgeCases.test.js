@@ -1,7 +1,13 @@
 import { describe, it, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import http from 'node:http'
+import jwt from 'jsonwebtoken'
 import { createApp } from '../../src/app.js'
+
+const authToken = jwt.sign(
+  { id: 1, role: 'admin', institutionId: 1, email: 'admin@eduflow.edu' },
+  process.env.JWT_SECRET || 'eduflow-secure-secret-key-123',
+)
 
 describe('Unit: Advanced Tech Edge Cases (Degree Audit & LTI 1.3)', () => {
   let server
@@ -20,7 +26,9 @@ describe('Unit: Advanced Tech Edge Cases (Degree Audit & LTI 1.3)', () => {
   })
 
   it('GET /api/v1/students/:rollNumber/degree-audit with non-existent roll returns clean 404, not a 500 crash', async () => {
-    const res = await fetch(`${baseUrl}/api/v1/students/NONEXISTENT-9999/degree-audit`)
+    const res = await fetch(`${baseUrl}/api/v1/students/NONEXISTENT-9999/degree-audit`, {
+      headers: { Authorization: `Bearer ${authToken}` },
+    })
     assert.equal(res.status, 404, `Expected HTTP 404 for non-existent student, got ${res.status}`)
     const data = await res.json()
     assert.ok(data.error, 'Response must include clean error message')
@@ -28,7 +36,9 @@ describe('Unit: Advanced Tech Edge Cases (Degree Audit & LTI 1.3)', () => {
   })
 
   it('GET /api/v1/students/:rollNumber/degree-audit with valid demo roll returns 200 with credit requirements', async () => {
-    const res = await fetch(`${baseUrl}/api/v1/students/2024-CSE-042/degree-audit`)
+    const res = await fetch(`${baseUrl}/api/v1/students/2024-CSE-042/degree-audit`, {
+      headers: { Authorization: `Bearer ${authToken}` },
+    })
     assert.equal(res.status, 200)
     const data = await res.json()
     assert.equal(data.success, true)

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import {
   HeartPulse, Activity, AlertCircle, CheckCircle, RefreshCw,
-  Plus, ShieldAlert, FileText, Phone, UserCheck, Syringe, Download
+  ShieldAlert, FileText, Phone, Syringe, Download
 } from 'lucide-react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import { getFullApiUrl } from '../../config/apiConfig'
@@ -15,7 +15,7 @@ const defaultImmunizations = [
 export default function ParentHealthRecordsPage() {
   const [healthProfile, setHealthProfile] = useState(null)
   const [clinicVisits, setClinicVisits] = useState([])
-  const [immunizations, setImmunizations] = useState(defaultImmunizations)
+  const [immunizations] = useState(defaultImmunizations)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(null)
   const [submittingAlert, setSubmittingAlert] = useState(false)
@@ -27,7 +27,7 @@ export default function ParentHealthRecordsPage() {
   // Report health concern form
   const [concernType, setConcernType] = useState('Allergy / Dietary')
   const [medicalDetails, setMedicalDetails] = useState('')
-  const [emergencyPhone, setEmergencyPhone] = useState('+91 98765 43210')
+  const [emergencyPhone] = useState('+91 98765 43210')
 
   const fetchHealthRecords = async (isMounted = true) => {
     try {
@@ -147,7 +147,7 @@ export default function ParentHealthRecordsPage() {
       setMsg('Health concern and dietary restriction transmitted to Campus Clinic and Hostel Warden!')
       setMedicalDetails('')
       setTimeout(() => setMsg(''), 5000)
-    } catch (err) {
+    } catch (_err) {
       setMsg('Health advisory recorded into student health file (offline mode sync verified).')
       setMedicalDetails('')
       setTimeout(() => setMsg(''), 4000)

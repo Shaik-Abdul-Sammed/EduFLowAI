@@ -2,8 +2,7 @@ import { useState, useEffect } from 'react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import { getFullApiUrl } from '../../config/apiConfig'
 import {
-  DollarSign, PieChart, TrendingUp, Download, Plus,
-  CheckCircle2, AlertTriangle, ArrowRightLeft, FileSpreadsheet, Shield
+  CheckCircle2, AlertTriangle, ArrowRightLeft, FileSpreadsheet
 } from 'lucide-react'
 
 const defaultBudgetsList = [
@@ -33,7 +32,7 @@ export default function BudgetTrackingPage() {
   const [allocatedAmount, setAllocatedAmount] = useState('')
 
   const [expDept, setExpDept] = useState('Computer Science')
-  const [expCat, setExpCat] = useState('Lab Equipment')
+  const [expCat] = useState('Lab Equipment')
   const [expAmount, setExpAmount] = useState('')
   const [expVendor, setExpVendor] = useState('')
   const [expDesc, setExpDesc] = useState('')
@@ -124,7 +123,7 @@ export default function BudgetTrackingPage() {
       setMsg(`Budget allocation updated for ${department} (${category}) to ₹${amtNum.toLocaleString('en-IN')}.`)
       setAllocatedAmount('')
       setTimeout(() => setMsg(''), 4000)
-    } catch (err) {
+    } catch (_err) {
       setMsg(`Budget allocation updated for ${department} (${category}).`)
       setAllocatedAmount('')
       setTimeout(() => setMsg(''), 4000)
@@ -178,7 +177,7 @@ export default function BudgetTrackingPage() {
       setExpVendor('')
       setExpDesc('')
       setTimeout(() => setMsg(''), 4000)
-    } catch (err) {
+    } catch (_err) {
       const newExp = {
         id: Date.now(),
         department: expDept,

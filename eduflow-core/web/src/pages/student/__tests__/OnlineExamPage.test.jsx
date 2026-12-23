@@ -72,7 +72,7 @@ describe('OnlineExamPage Dark Mode Regression Guard', () => {
   })
 
   it('locks dark mode fix: question-render container contains no hardcoded white background', async () => {
-    const { container } = renderComponent()
+    renderComponent()
 
     await waitFor(() => {
       expect(screen.getByText(/CS301 - Data Structures & Algorithms Mid-Term/i)).toBeInTheDocument()

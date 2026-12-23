@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 import { pool } from '../db/pool.js'
 import { UserRepository } from '../repositories/UserRepository.js'
+import { authMiddleware, requireRole } from '../middleware/auth.js'
 import { validateRequest, registerInstitutionSchema } from '../middleware/validateRequest.js'
 import { WhatsAppAttendance } from '../services/attendance/WhatsAppAttendance.js'
 
@@ -141,22 +142,22 @@ Please change your password after your first login.`
     return InstitutionController.checkSubdomain(req, res, next)
   })
 
-  router.get('/settings', async (req, res, next) => {
+  router.get('/settings', authMiddleware, async (req, res, next) => {
     const { InstitutionController } = await import('../controllers/InstitutionController.js')
     return InstitutionController.getSettings(req, res, next)
   })
 
-  router.patch('/settings', async (req, res, next) => {
+  router.patch('/settings', authMiddleware, requireRole(['admin']), async (req, res, next) => {
     const { InstitutionController } = await import('../controllers/InstitutionController.js')
     return InstitutionController.updateSettings(req, res, next)
   })
 
-  router.post('/logo', async (req, res, next) => {
+  router.post('/logo', authMiddleware, requireRole(['admin']), async (req, res, next) => {
     const { InstitutionController } = await import('../controllers/InstitutionController.js')
     return InstitutionController.uploadLogo(req, res, next)
   })
 
-  router.get('/export', async (req, res, next) => {
+  router.get('/export', authMiddleware, requireRole(['admin']), async (req, res, next) => {
     const { InstitutionController } = await import('../controllers/InstitutionController.js')
     return InstitutionController.exportDataZip(req, res, next)
   })

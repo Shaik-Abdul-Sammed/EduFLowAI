@@ -6,15 +6,13 @@ import {
   Check,
   Send,
   Share2,
-  CheckCircle,
-  RefreshCw,
-  Receipt
+  CheckCircle
 } from 'lucide-react'
 
 export default function UPICollectionPage() {
   const [upiId] = useState('ssit@icici')
   const [institutionName] = useState('Sri Siddhartha Institute of Technology')
-  const [invoices, setInvoices] = useState([])
+  const [, setInvoices] = useState([])
   const [selectedInvoiceId, setSelectedInvoiceId] = useState('1')
   const [invoiceRef, setInvoiceRef] = useState('EDU-2026-0001')
   const [amount, setAmount] = useState('59000')
@@ -22,7 +20,7 @@ export default function UPICollectionPage() {
   const [manualRef, setManualRef] = useState('')
   const [manualStatus, setManualStatus] = useState('')
   const [loading, setLoading] = useState(false)
-  const [fetchingInvoices, setFetchingInvoices] = useState(false)
+  const [, setFetchingInvoices] = useState(false)
 
   const fetchLiveInvoices = async () => {
     try {
@@ -52,12 +50,6 @@ export default function UPICollectionPage() {
   useEffect(() => {
     fetchLiveInvoices()
   }, [])
-
-  const handleSelectInvoice = (inv) => {
-    setSelectedInvoiceId(String(inv.id))
-    setInvoiceRef(inv.invoice_number || `INV-${inv.id}`)
-    setAmount(String(Math.round(inv.total_amount || inv.amount || 59000)))
-  }
 
   const upiLink = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(institutionName)}&am=${amount}&cu=INR&tn=${encodeURIComponent('Fee Payment Ref ' + invoiceRef)}`
   

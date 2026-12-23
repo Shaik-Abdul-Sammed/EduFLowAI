@@ -3,8 +3,8 @@ import RolePageTemplate from '../../components/RolePageTemplate'
 import { getFullApiUrl } from '../../config/apiConfig'
 import { sharedAssignments as defaultAssignments, studentSubmissions } from '../../utils/studentMockData'
 import {
-  BookOpen, CheckCircle, Clock, AlertCircle, Search, Filter,
-  MessageSquare, FileText, Check, Award, Calendar, User
+  CheckCircle, Search,
+  FileText, Award, Calendar, User
 } from 'lucide-react'
 
 const AMBER = '#F59E0B'

@@ -2,14 +2,11 @@ import { useState, useEffect } from 'react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import { getFullApiUrl } from '../../config/apiConfig'
 import {
-  Home, Wrench, Ticket, Phone, Clock, QrCode, CheckCircle2,
-  AlertTriangle, User, ShieldCheck, RefreshCw
+  Home, Wrench, Ticket
 } from 'lucide-react'
 import QRCodeSvg from '../../components/QRCodeSvg'
 
 const BLUE = '#2563EB'
-const daysOfWeek = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
-const today = daysOfWeek[new Date().getDay() === 0 ? 6 : new Date().getDay() - 1]
 
 const defaultMaintenanceHistory = [
   { id: 'TKT-8821', type: 'Plumbing', desc: 'Washbasin tap leak in bathroom 2', date: '2026-11-10', status: 'RESOLVED', tech: 'Ramesh K. (Plumber)' },
@@ -20,7 +17,6 @@ export default function Page() {
   const [allocation, setAllocation] = useState(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(null)
-  const [activeDay, setActiveDay] = useState(today)
   const [requestSent, setRequestSent] = useState(false)
   const [submittingGatePass, setSubmittingGatePass] = useState(false)
   const [gatePassSuccess, setGatePassSuccess] = useState('')
@@ -129,7 +125,7 @@ export default function Page() {
     setSubmittingGatePass(true)
     try {
       const token = (typeof localStorage !== 'undefined' && (localStorage.getItem('accessToken') || localStorage.getItem('token'))) || ''
-      const res = await fetch(getFullApiUrl('/v1/hostel/gate-pass'), {
+      await fetch(getFullApiUrl('/v1/hostel/gate-pass'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

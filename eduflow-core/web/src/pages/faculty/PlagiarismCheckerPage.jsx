@@ -32,7 +32,7 @@ export default function PlagiarismCheckerPage() {
     ]
   })
 
-  const [pastReports, setPastReports] = useState([])
+  const [, setPastReports] = useState([])
 
   useEffect(() => {
     async function loadPastReports() {

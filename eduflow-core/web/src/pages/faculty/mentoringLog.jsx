@@ -2,8 +2,7 @@ import { useState, useEffect } from 'react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import { getFullApiUrl } from '../../config/apiConfig'
 import {
-  Users, Calendar, Clock, CheckCircle2, AlertTriangle,
-  Search, Filter, Plus, FileText, Send, UserCheck, Shield
+  Search, Plus
 } from 'lucide-react'
 
 const VIOLET = '#7C3AED'
@@ -170,7 +169,7 @@ export default function Page() {
       setToastMessage(`Mentoring session for ${form.student} recorded successfully!`)
       setShowForm(false)
       setTimeout(() => setToastMessage(''), 4500)
-    } catch (err) {
+    } catch (_err) {
       const newLog = {
         id: Date.now(),
         student: form.student,

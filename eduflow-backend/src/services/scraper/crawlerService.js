@@ -1,9 +1,48 @@
 import dns from 'node:dns/promises';
 import net from 'node:net';
 import axios from 'axios';
-import * as cheerio from 'cheerio';
 import { scraperConfig } from '../../config/scraperConfig.js';
 import { canScrape } from './robotsService.js';
+
+function decodeBasicEntities(str = '') {
+  return String(str)
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/&nbsp;/gi, ' ');
+}
+
+function extractHtmlDocument(html) {
+  const titleMatch = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html);
+  const h1Match = /<h1[^>]*>([\s\S]*?)<\/h1>/i.exec(html);
+  const metaDescMatch =
+    /<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)["']/i.exec(html) ||
+    /<meta[^>]+content=["']([^"']*)["'][^>]+name=["']description["']/i.exec(html) ||
+    /<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']*)["']/i.exec(html) ||
+    /<meta[^>]+content=["']([^"']*)["'][^>]+property=["']og:description["']/i.exec(html);
+
+  const rawTitle = titleMatch ? titleMatch[1] : (h1Match ? h1Match[1].replace(/<[^>]+>/g, ' ') : '');
+  const title = decodeBasicEntities(rawTitle).replace(/\s+/g, ' ').trim() || 'Untitled Page';
+  const metaDesc = metaDescMatch ? decodeBasicEntities(metaDescMatch[1]).trim() : '';
+
+  const hrefs = [];
+  const linkRegex = /<a\b[^>]*\bhref=["']([^"']+)["']/gi;
+  let linkMatch;
+  while ((linkMatch = linkRegex.exec(html)) !== null) {
+    hrefs.push(linkMatch[1]);
+  }
+
+  const bodyMatch = /<body[^>]*>([\s\S]*?)<\/body>/i.exec(html);
+  const bodyHtml = bodyMatch ? bodyMatch[1] : html;
+  const cleanedHtml = bodyHtml
+    .replace(/<(script|style|nav|footer|noscript|svg|iframe|form)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ');
+  const bodyText = decodeBasicEntities(cleanedHtml).replace(/\s+/g, ' ').trim();
+
+  return { title, metaDesc, bodyText, hrefs };
+}
 
 function isPrivateOrBlockedIp(ip) {
   if (!ip) return true;
@@ -200,23 +239,7 @@ export async function crawlWebsite(baseUrl, maxPages = 20) {
       const html = typeof response.data === 'string' ? response.data : '';
       if (!html) continue;
 
-      const $ = cheerio.load(html);
-
-      // Extract title and meta
-      const title = $('title').text().trim() || $('h1').first().text().trim() || 'Untitled Page';
-      const metaDesc =
-        $('meta[name="description"]').attr('content') ||
-        $('meta[property="og:description"]').attr('content') ||
-        '';
-
-      // Remove unwanted elements
-      $('script, style, nav, footer, noscript, svg, iframe, form').remove();
-
-      // Extract clean text content
-      const bodyText = $('body')
-        .text()
-        .replace(/\s+/g, ' ')
-        .trim();
+      const { title, metaDesc, bodyText, hrefs } = extractHtmlDocument(html);
 
       const combinedText = metaDesc ? `${metaDesc}. ${bodyText}` : bodyText;
       const words = combinedText.split(/\s+/).filter(Boolean);
@@ -229,14 +252,13 @@ export async function crawlWebsite(baseUrl, maxPages = 20) {
       });
 
       // Find internal links to expand queue
-      $('a[href]').each((_, el) => {
-        const href = $(el).attr('href');
+      for (const href of hrefs) {
         const normalized = normalizeLink(href, currentUrl, baseHostname);
         if (normalized && !visited.has(normalized)) {
           const priority = getPathPriority(new URL(normalized).pathname);
           queue.push({ url: normalized, priority });
         }
-      });
+      }
     } catch {
       // Gracefully continue crawling other pages if a specific URL fails
     }

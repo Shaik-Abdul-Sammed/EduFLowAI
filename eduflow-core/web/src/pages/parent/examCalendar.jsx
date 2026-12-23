@@ -2,8 +2,8 @@ import { useState, useEffect } from 'react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import { getFullApiUrl } from '../../config/apiConfig'
 import {
-  Calendar as CalendarIcon, Clock, MapPin, Download, Bell,
-  CheckCircle2, FileText, ChevronLeft, ChevronRight, Award, Info
+  Calendar as CalendarIcon, MapPin, Download,
+  CheckCircle2, FileText, Award, Info
 } from 'lucide-react'
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']

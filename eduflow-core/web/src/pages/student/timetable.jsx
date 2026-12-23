@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import { getFullApiUrl } from '../../config/apiConfig'
 
@@ -24,7 +24,7 @@ export default function Page() {
   const currentPeriod = getCurrentPeriod()
   const isToday = (di) => di === todayIdx
 
-  const fetchTimetable = async (sec = section, isMounted = true) => {
+  const fetchTimetable = useCallback(async (sec, isMounted = true) => {
     try {
       setLoading(true)
       setLoadError(null)
@@ -49,7 +49,7 @@ export default function Page() {
     } finally {
       if (isMounted) setLoading(false)
     }
-  }
+  }, [])
 
   useEffect(() => {
     let isMounted = true
@@ -57,7 +57,7 @@ export default function Page() {
     return () => {
       isMounted = false
     }
-  }, [section])
+  }, [section, fetchTimetable])
 
   const periods = timetableData?.periods || []
   const days = timetableData?.days || []

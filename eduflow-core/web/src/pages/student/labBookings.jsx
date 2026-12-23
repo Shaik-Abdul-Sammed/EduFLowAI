@@ -3,8 +3,7 @@ import RolePageTemplate from '../../components/RolePageTemplate'
 import { labSlots as defaultSlots } from '../../utils/studentMockData'
 import { getFullApiUrl } from '../../utils/apiConfig'
 import {
-  Cpu, FlaskConical, Calendar, Clock, CheckCircle2, AlertTriangle,
-  Search, Filter, Plus, User, Layers, Check
+  Cpu, CheckCircle2, Search
 } from 'lucide-react'
 
 const BLUE = '#2563EB'

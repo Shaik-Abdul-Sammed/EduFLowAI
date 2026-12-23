@@ -3,18 +3,12 @@ import {
   X,
   Eye,
   Download,
-  Printer,
-  Calendar,
-  CheckCircle2,
-  RefreshCw,
-  FileText
+  RefreshCw
 } from 'lucide-react';
 import { generateAcademicCalendarClientPdfBlob } from '../../services/calendar/AcademicCalendarClientPdfBuilder';
 import {
   getOddSemesterGrid,
   getEvenSemesterGrid,
-  getOddHolidaysList,
-  getEvenHolidaysList,
   STATE_NAMES
 } from '../../utils/calendarMatrixGenerator';
 
@@ -33,8 +27,6 @@ export default function CalendarPreviewExportModals({
   setExportState,
   exportYear,
   setExportYear,
-  exportProgram,
-  setExportProgram,
   exportFormat,
   setExportFormat,
   isExporting,
@@ -42,8 +34,6 @@ export default function CalendarPreviewExportModals({
 }) {
   const oddSemesterGrid = useMemo(() => getOddSemesterGrid(selectedYear), [selectedYear]);
   const evenSemesterGrid = useMemo(() => getEvenSemesterGrid(selectedYear), [selectedYear]);
-  const oddHolidaysList = useMemo(() => getOddHolidaysList(selectedYear, selectedState), [selectedYear, selectedState]);
-  const evenHolidaysList = useMemo(() => getEvenHolidaysList(selectedYear, selectedState), [selectedYear, selectedState]);
 
   const previewPdfUrl = useMemo(() => {
     try {

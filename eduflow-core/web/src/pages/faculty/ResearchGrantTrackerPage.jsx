@@ -105,7 +105,7 @@ export default function ResearchGrantTrackerPage() {
         })
       })
       setStatusMsg('Sponsored research project logged and registered in PostgreSQL grants ledger!')
-    } catch (err) {
+    } catch (_err) {
       setStatusMsg('Project cached locally and queued for finance office approval.')
     } finally {
       setSubmitting(false)

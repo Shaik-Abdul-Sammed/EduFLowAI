@@ -6,7 +6,7 @@ import { getFullApiUrl } from '../../utils/apiConfig'
 export default function WellnessCompanionPage() {
   const [selectedMood, setSelectedMood] = useState('Good')
   const [sessionBooked, setSessionBooked] = useState(false)
-  const [bookingMessage, setBookingMessage] = useState('')
+  const [, setBookingMessage] = useState('')
   const [breathingActive, setBreathingActive] = useState(false)
   const [breathingPhase, setBreathingPhase] = useState('Ready for session')
   const [breathingCount, setBreathingCount] = useState(4)

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import {
   Calendar, Clock, UserCheck, CheckCircle, AlertCircle, RefreshCw,
-  Video, Building, Plus, X, PhoneCall, ExternalLink
+  Video, Building, Plus, X
 } from 'lucide-react'
 import RolePageTemplate from '../../components/RolePageTemplate'
 import { getFullApiUrl } from '../../config/apiConfig'
@@ -131,7 +131,7 @@ export default function PtmBookingPage() {
       setMsg(`PTM Appointment ${newApp.appointmentId} successfully scheduled with ${facultyName}!`)
       setAppointments((prev) => [newApp, ...prev])
       setTimeout(() => setMsg(''), 5000)
-    } catch (err) {
+    } catch (_err) {
       const fallbackApp = {
         appointmentId: 'PTM-' + Math.floor(10000 + Math.random() * 90000),
         facultyName,

@@ -11,7 +11,7 @@ export default function Page() {
   const [exams, setExams] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(null)
-  const [confirmPublishId, setConfirmPublishId] = useState(null)
+  const [, setConfirmPublishId] = useState(null)
   const [moderationApplied, setModerationApplied] = useState({})
   const [search, setSearch] = useState('')
   const [actionInProgress, setActionInProgress] = useState(false)

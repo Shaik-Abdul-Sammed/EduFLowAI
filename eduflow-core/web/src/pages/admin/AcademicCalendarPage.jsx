@@ -4,21 +4,14 @@ import {
   Sparkles,
   Download,
   Eye,
-  Printer,
-  X,
   CheckCircle2,
-  AlertCircle,
   RefreshCw,
   Clock,
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
-  ShieldAlert,
   CalendarCheck,
   Settings,
-  Plus,
-  Trash2,
-  Search,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
@@ -26,7 +19,6 @@ import { getApiBaseURL, getFullApiUrl } from '../../config/apiConfig'
 import { safeJson } from '../../utils/wakeUpHandler'
 import {
   getHolidaysForAcademicYear,
-  getFestivalDates,
   generateAcademicYearOptions,
 } from '../../services/indianHolidayRules'
 import {
@@ -87,7 +79,6 @@ export default function AcademicCalendarPage() {
   const [isGenerating, setIsGenerating] = useState(false)
   const [isPublishing, setIsPublishing] = useState(false)
   const [showAdjustModal, setShowAdjustModal] = useState(false)
-  const [isAdjusting, setIsAdjusting] = useState(false)
   const [showPreviewCalendarModal, setShowPreviewCalendarModal] = useState(false)
   const [showExportModal, setShowExportModal] = useState(false)
   const [exportState, setExportState] = useState('AP')
@@ -98,13 +89,11 @@ export default function AcademicCalendarPage() {
   const [previewModalTab, setPreviewModalTab] = useState('summary') // 'summary' | 'odd' | 'even' | 'holidays' | 'pdf'
 
   const yStartNum = parseInt(String(selectedYear).split('-')[0], 10) || 2026
-  const yEndNum = yStartNum + 1
   const currentStateName = STATE_NAMES[selectedState] || selectedState
   const dynamicSummary = useMemo(() => getExecutiveCalendarSummary(yStartNum, selectedState), [yStartNum, selectedState])
 
   // Interactive Month Calendar and Diagnosis State
   const [currentMonthIndex, setCurrentMonthIndex] = useState(0) // July = 0
-  const [selectedDayInfo, setSelectedDayInfo] = useState(null)
   const [diagnosisReport, setDiagnosisReport] = useState(null)
   const [isDiagnosing, setIsDiagnosing] = useState(false)
 
@@ -124,8 +113,6 @@ export default function AcademicCalendarPage() {
     }
   })
   const [showOptionalModal, setShowOptionalModal] = useState(false)
-  const [holidayFilter, setHolidayFilter] = useState('ALL') // 'ALL' | 'PUBLIC' | 'OPTIONAL'
-  const [holidaySearchQuery, setHolidaySearchQuery] = useState('')
   const [optionalForm, setOptionalForm] = useState({
     name: '',
     date: '',
@@ -133,28 +120,6 @@ export default function AcademicCalendarPage() {
     stateCode: 'ALL',
     applicableTo: 'ALL',
   })
-
-  const handleApplyCompensatoryDays = () => {
-    const yStart = parseInt(String(selectedYear).split('-')[0], 10) || 2026
-    const newCompensatory = [
-      { date: `${yStart}-08-08`, dayName: 'Saturday', targetVacationId: 'dussehra', shiftHours: 5 },
-      { date: `${yStart}-08-22`, dayName: 'Saturday', targetVacationId: 'dussehra', shiftHours: 5 },
-      { date: `${yStart}-09-05`, dayName: 'Saturday', targetVacationId: 'diwali', shiftHours: 5 },
-      { date: `${yStart}-10-10`, dayName: 'Saturday', targetVacationId: 'diwali', shiftHours: 5 },
-      { date: `${yStart}-10-24`, dayName: 'Saturday', targetVacationId: 'winter', shiftHours: 5 },
-      { date: `${yStart}-11-07`, dayName: 'Saturday', targetVacationId: 'winter', shiftHours: 5 },
-    ]
-    setCompensatoryClasses(newCompensatory)
-    setCalendarData((prev) => prev ? {
-      ...prev,
-      total_working_days: (totalWorkingDaysRequired * 2) + 6,
-      oddSemester: {
-        ...prev.oddSemester,
-        workingDays: totalWorkingDaysRequired + 6
-      }
-    } : null)
-    addToast('6 Compensatory Saturdays allocated! 100% UGC 90-day instructional compliance restored.', 'success')
-  }
 
   // Custom Calendar Settings inputs
   const [totalWorkingDaysRequired, setTotalWorkingDaysRequired] = useState(90)
@@ -312,17 +277,6 @@ export default function AcademicCalendarPage() {
     setShowOptionalModal(false)
     setOptionalForm({ name: '', date: '', reason: '', stateCode: 'ALL', applicableTo: 'ALL' })
     addToast(`Declared "${newHoliday.name}" as an Optional / Restricted Holiday!`, 'success')
-  }
-
-  const handleDeleteCustomHoliday = (id) => {
-    const updated = customOptionalHolidays.filter((h) => h.id !== id)
-    setCustomOptionalHolidays(updated)
-    try {
-      localStorage.setItem('custom_optional_holidays', JSON.stringify(updated))
-    } catch (_e) {
-      // storage quota or private window
-    }
-    addToast('Declared optional holiday removed', 'info')
   }
 
   const fetchHolidays = async (isMounted = true) => {
@@ -1354,7 +1308,6 @@ export default function AcademicCalendarPage() {
           adjustForm={adjustForm}
           setAdjustForm={setAdjustForm}
           handleAdjustSubmit={handleAdjustSubmit}
-          isAdjusting={isAdjusting}
           showOptionalModal={showOptionalModal}
           setShowOptionalModal={setShowOptionalModal}
           optionalForm={optionalForm}
