@@ -85,23 +85,24 @@ const ALLOWED_CORS_ORIGINS = [
   'http://localhost:5173',
   'http://localhost:3000',
   'http://localhost:4173',
-  ...(process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',').map((s) => s.trim()) : []),
-  ...(process.env.ALLOWED_CORS_ORIGINS ? process.env.ALLOWED_CORS_ORIGINS.split(',').map((s) => s.trim()) : []),
-]
+  ...(process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',').map((s) => s.trim().replace(/\/+$/, '')) : []),
+  ...(process.env.ALLOWED_CORS_ORIGINS ? process.env.ALLOWED_CORS_ORIGINS.split(',').map((s) => s.trim().replace(/\/+$/, '')) : []),
+].filter(Boolean)
 
 function isAllowedOrigin(origin) {
   if (!origin) return false
+  const normalizedOrigin = String(origin).replace(/\/+$/, '')
   try {
-    const parsed = new URL(origin)
+    const parsed = new URL(normalizedOrigin)
     const allowWildcardRender = process.env.NODE_ENV !== 'production' || process.env.ALLOW_RENDER_SUBDOMAINS === 'true'
     return (
-      ALLOWED_CORS_ORIGINS.includes(origin) ||
+      ALLOWED_CORS_ORIGINS.includes(normalizedOrigin) ||
       (allowWildcardRender && /\.onrender\.com$/.test(parsed.hostname)) ||
       parsed.hostname === 'localhost' ||
       parsed.hostname === '127.0.0.1'
     )
   } catch {
-    return ALLOWED_CORS_ORIGINS.includes(origin)
+    return ALLOWED_CORS_ORIGINS.includes(normalizedOrigin)
   }
 }
 

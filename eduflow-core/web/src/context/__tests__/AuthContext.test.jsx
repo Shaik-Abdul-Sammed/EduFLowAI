@@ -161,4 +161,31 @@ describe('AuthContext', () => {
       expect(localStorage.getItem('eduflow-ai-auth')).toBeNull();
     });
   });
+
+  it('should preserve remembered email and theme on logout while clearing auth tokens', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem('eduflow-ai-auth', JSON.stringify({ user: { email: 'test@example.com' }, token: 't1' }));
+    localStorage.setItem('accessToken', 't1');
+    localStorage.setItem('token', 't1');
+    localStorage.setItem('eduflow_remembered_email', 'admin@demo.edu');
+    localStorage.setItem('eduflow_remember_me', 'true');
+    localStorage.setItem('eduflow-ai-theme', 'dark');
+
+    render(
+      <AuthProvider>
+        <TestComponent />
+      </AuthProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: /logout/i }));
+
+    await waitFor(() => {
+      expect(localStorage.getItem('eduflow-ai-auth')).toBeNull();
+      expect(localStorage.getItem('accessToken')).toBeNull();
+      expect(localStorage.getItem('token')).toBeNull();
+      expect(localStorage.getItem('eduflow_remembered_email')).toBe('admin@demo.edu');
+      expect(localStorage.getItem('eduflow_remember_me')).toBe('true');
+      expect(localStorage.getItem('eduflow-ai-theme')).toBe('dark');
+    });
+  });
 });

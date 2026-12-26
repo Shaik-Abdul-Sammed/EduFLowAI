@@ -26,19 +26,25 @@ export function mapAuthError(err, status) {
     return 'No account found for this email. Create one?'
   }
   if (effectiveStatus === 429) {
+    const retryAfter = err?.retryAfter
+    if (retryAfter && Number(retryAfter) > 0 && Number(retryAfter) < 120) {
+      return `Too many login attempts. Please wait ${retryAfter} seconds and try again.`
+    }
     return 'Too many login attempts. Please wait 15 minutes.'
   }
-  if (effectiveStatus === 500 || effectiveStatus === 502) {
+  if (effectiveStatus === 500 || effectiveStatus === 502 || effectiveStatus === 503 || effectiveStatus === 504) {
     return 'Server is temporarily unavailable. Please try again in a minute.'
   }
 
   if (
     errMsg.includes('failed to fetch') ||
+    errMsg.includes('load failed') ||
     errMsg.includes('network') ||
     errMsg.includes('connection_refused') ||
     errMsg.includes('enotfound') ||
     errMsg.includes('timeout') ||
     errMsg.includes('abort') ||
+    errMsg.includes('cors') ||
     errMsg.includes('cannot reach server') ||
     err?.name === 'TypeError'
   ) {
@@ -119,10 +125,11 @@ export async function loginWithRole({ role, username, email, password, instituti
       } catch (parseErr) {
         errJson = { raw: errText, error: String(parseErr) }
       }
-      const mappedMsg = mapAuthError(errJson, loginResponse.status)
+      const mappedMsg = mapAuthError({ ...errJson, retryAfter: errJson?.retryAfter }, loginResponse.status)
       const errorObj = new Error(mappedMsg)
       errorObj.status = loginResponse.status
       errorObj.code = errJson?.code
+      errorObj.retryAfter = errJson?.retryAfter
       throw errorObj
     }
 
@@ -153,8 +160,12 @@ export async function loginWithRole({ role, username, email, password, instituti
     if (knownMessages.includes(err.message)) {
       throw err
     }
-    const friendlyMsg = mapAuthError(err)
-    throw new Error(friendlyMsg, { cause: err })
+    const friendlyMsg = mapAuthError(err, err?.status)
+    const wrappedErr = new Error(friendlyMsg, { cause: err })
+    if (err?.status) wrappedErr.status = err.status
+    if (err?.code) wrappedErr.code = err.code
+    if (err?.retryAfter) wrappedErr.retryAfter = err.retryAfter
+    throw wrappedErr
   }
 }
 
@@ -210,12 +221,21 @@ export async function logout() {
     }
   }
   
-  try {
-    localStorage.clear()
-    sessionStorage.clear()
-  } catch (_e) {
-    localStorage.removeItem('accessToken')
-    localStorage.removeItem('refreshToken')
+  const authKeys = [
+    'eduflow-ai-auth',
+    'sri-sudha-auth',
+    'sri-sudha-user',
+    'accessToken',
+    'refreshToken',
+    'token',
+    'user',
+    'role',
+    'studentName',
+    'institutionId',
+  ]
+  for (const key of authKeys) {
+    try { localStorage.removeItem(key) } catch (_e) { /* ignored */ }
+    try { sessionStorage.removeItem(key) } catch (_e) { /* ignored */ }
   }
 }
 

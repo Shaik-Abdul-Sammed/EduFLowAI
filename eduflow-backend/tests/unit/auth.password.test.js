@@ -108,4 +108,58 @@ describe('Unit: Auth Password & Validation', () => {
     const body = await res.json()
     assert.ok(body.accessToken, 'Expected accessToken on case-insensitive login')
   })
+
+  it('student@eduflow.edu resolves metadata rollNumber SS26 on login', async () => {
+    const res = await fetch(`${baseUrl}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'student@eduflow.edu',
+        password: 'Demo@2026',
+      }),
+    })
+
+    assert.equal(res.status, 200)
+    const body = await res.json()
+    assert.equal(body.user.role, 'student')
+    assert.equal(body.user.rollNumber, 'SS26')
+  })
+
+  it('CORS preflight OPTIONS /api/v1/auth/login succeeds with Access-Control-Allow-Origin', async () => {
+    const res = await fetch(`${baseUrl}/api/v1/auth/login`, {
+      method: 'OPTIONS',
+      headers: {
+        Origin: 'https://eduflow-web.onrender.com',
+        'Access-Control-Request-Method': 'POST',
+        'Access-Control-Request-Headers': 'Content-Type, Authorization',
+      },
+    })
+
+    assert.ok([200, 204].includes(res.status), `Expected 200/204 preflight, got ${res.status}`)
+    assert.equal(res.headers.get('access-control-allow-origin'), 'https://eduflow-web.onrender.com')
+  })
+
+  it('student-login returns consistent mustChangePassword=false for SS26 and supports change-password', async () => {
+    const loginRes = await fetch(`${baseUrl}/api/v1/auth/student-login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ rollNumber: 'SS26', dob: '15082004' }),
+    })
+
+    assert.equal(loginRes.status, 200)
+    const loginBody = await loginRes.json()
+    assert.equal(loginBody.mustChangePassword, false)
+    assert.equal(loginBody.user.mustChangePassword, false)
+    assert.ok(loginBody.accessToken)
+
+    const pwRes = await fetch(`${baseUrl}/api/v1/auth/change-password`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${loginBody.accessToken}`,
+      },
+      body: JSON.stringify({ newPassword: 'NewSecurePassword@2026' }),
+    })
+    assert.equal(pwRes.status, 200)
+  })
 })

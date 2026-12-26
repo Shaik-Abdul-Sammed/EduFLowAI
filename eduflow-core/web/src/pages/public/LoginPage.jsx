@@ -5,7 +5,13 @@ import { useAuth } from '../../hooks/useAuth'
 import { DEMO_ACCOUNTS } from '../../config/demoCredentials'
 import { mapAuthError } from '../../services/authService'
 import { getFullApiUrl } from '../../config/apiConfig'
-import { safeJson } from '../../utils/wakeUpHandler'
+import { wakeUpFetch, safeJson } from '../../utils/wakeUpHandler'
+
+function resolveDashboardRoute(role) {
+  if (role === 'finance_officer' || role === 'accounts_staff') return '/finance-dashboard'
+  if (role === 'superadmin' || role === 'registrar') return '/admin-dashboard'
+  return `/${role || 'admin'}-dashboard`
+}
 
 export default function LoginPage() {
   const navigate = useNavigate()
@@ -50,6 +56,7 @@ export default function LoginPage() {
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [resetError, setResetError] = useState('')
+  const [resetLoading, setResetLoading] = useState(false)
 
   const [pendingStudentAuth, setPendingStudentAuth] = useState(null)
 
@@ -62,14 +69,19 @@ export default function LoginPage() {
     setStudentLoading(true)
     setStudentError('')
     try {
-      const res = await fetch(getFullApiUrl('/v1/auth/student-login'), {
+      const res = await wakeUpFetch(getFullApiUrl('/v1/auth/student-login'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ rollNumber: rollNumber.trim(), dob: dob.trim() }),
+        skipAuth: true,
       })
       const data = await safeJson(res)
       if (!res.ok) {
-        setStudentError(data?.message || data?.error || 'Invalid Roll Number or Date of Birth.')
+        if (res.status === 429) {
+          setStudentError(data?.message || data?.error || 'Too many login attempts. Please wait a moment and try again.')
+        } else {
+          setStudentError(data?.message || data?.error || 'Invalid Roll Number or Date of Birth.')
+        }
         return
       }
       const authToken = data.accessToken || data.token
@@ -93,7 +105,7 @@ export default function LoginPage() {
       }
       navigate('/student-dashboard', { replace: true })
     } catch {
-      setStudentError('Connection error. Please try again.')
+      setStudentError('Cannot reach server. The backend may be waking up. Please wait 30 seconds and try again.')
     } finally {
       setStudentLoading(false)
     }
@@ -109,6 +121,7 @@ export default function LoginPage() {
 
   async function handlePasswordResetSubmit(e) {
     e.preventDefault()
+    setResetError('')
     if (!newPassword || newPassword.length < 6) {
       setResetError('Password must be at least 6 characters long.')
       return
@@ -117,10 +130,11 @@ export default function LoginPage() {
       setResetError('Passwords do not match.')
       return
     }
+    setResetLoading(true)
     try {
       const authToken = pendingStudentAuth?.token || localStorage.getItem('accessToken') || localStorage.getItem('token') || ''
       if (typeof fetch === 'function' && authToken) {
-        const res = await fetch(getFullApiUrl('/v1/auth/change-password'), {
+        const res = await wakeUpFetch(getFullApiUrl('/v1/auth/change-password'), {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -130,19 +144,19 @@ export default function LoginPage() {
         })
         if (!res.ok) {
           const data = await safeJson(res, {})
-          if (res.status === 400 || res.status === 401 || res.status === 403) {
-            setResetError(data?.error || 'Password update rejected by server.')
-            return
-          }
+          setResetError(data?.error || 'Password update failed. Please try again.')
+          return
         }
       }
+      if (pendingStudentAuth && typeof setAuthSession === 'function') {
+        setAuthSession(pendingStudentAuth)
+      }
+      navigate('/student-dashboard', { replace: true })
     } catch {
-      // Allow navigation in offline/mocked tests only when server endpoint is unreachable
+      setResetError('Unable to reach server while updating password. Please try again.')
+    } finally {
+      setResetLoading(false)
     }
-    if (pendingStudentAuth && typeof setAuthSession === 'function') {
-      setAuthSession(pendingStudentAuth)
-    }
-    navigate('/student-dashboard', { replace: true })
   }
 
   const handleCopy = (text, field) => {
@@ -166,6 +180,12 @@ export default function LoginPage() {
         if (!isMounted) return
         if (data && data.providers && data.providers.length > 0) {
           setSsoProviders(data.providers)
+        } else {
+          setSsoProviders([
+            { id: 1, provider_type: 'OIDC', display_name: 'Login with Google Workspace' },
+            { id: 2, provider_type: 'SAML', display_name: 'Login with Institutional SSO (SAML 2.0)' },
+            { id: 3, provider_type: 'LDAP', display_name: 'Login with Campus Active Directory / LDAP' }
+          ])
         }
       })
       .catch(() => {
@@ -189,7 +209,7 @@ export default function LoginPage() {
     try {
       const targetInstId = queryInstId || (institutionId !== 'demo' ? institutionId : '1')
       if (provider.provider_type === 'SAML') {
-        const res = await fetch(getFullApiUrl(`/v1/sso/${targetInstId}/saml/login`), { method: 'POST' })
+        const res = await wakeUpFetch(getFullApiUrl(`/v1/sso/${targetInstId}/saml/login`), { method: 'POST', skipAuth: true })
         const json = await safeJson(res)
         if (json.redirectUrl) {
           window.location.assign(json.redirectUrl)
@@ -197,7 +217,7 @@ export default function LoginPage() {
         }
         setError('SAML Identity Provider URL is not configured for this institution.')
       } else if (provider.provider_type === 'OIDC') {
-        const res = await fetch(getFullApiUrl(`/v1/sso/${targetInstId}/oidc/login`), { method: 'POST' })
+        const res = await wakeUpFetch(getFullApiUrl(`/v1/sso/${targetInstId}/oidc/login`), { method: 'POST', skipAuth: true })
         const json = await safeJson(res)
         if (json.redirectUrl) {
           window.location.assign(json.redirectUrl)
@@ -210,10 +230,11 @@ export default function LoginPage() {
           setError('Enter your institutional LDAP email/username and password first.')
           return
         }
-        const res = await fetch(getFullApiUrl(`/v1/sso/${targetInstId}/ldap/login`), {
+        const res = await wakeUpFetch(getFullApiUrl(`/v1/sso/${targetInstId}/ldap/login`), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username: email.trim(), password })
+          body: JSON.stringify({ username: email.trim(), password }),
+          skipAuth: true,
         })
         const json = await safeJson(res)
         if (!res.ok) {
@@ -228,7 +249,7 @@ export default function LoginPage() {
             localStorage.setItem('token', json.token)
           }
           const targetRole = json.user?.role || 'faculty'
-          navigate(targetRole === 'finance_officer' || targetRole === 'accounts_staff' ? '/finance-dashboard' : `/${targetRole}-dashboard`)
+          navigate(resolveDashboardRoute(targetRole))
           return
         }
       }
@@ -300,11 +321,7 @@ export default function LoginPage() {
         }
 
         const role = res?.user?.role || 'admin'
-        const targetRoute =
-          role === 'finance_officer' || role === 'accounts_staff'
-            ? '/finance-dashboard'
-            : `/${role}-dashboard`
-        navigate(targetRoute, { replace: true })
+        navigate(resolveDashboardRoute(role), { replace: true })
       } catch (err) {
         const status = err?.status || err?.statusCode || (err?.cause && err.cause?.status)
         const errMsg = (err?.message || '').toLowerCase()
@@ -673,7 +690,7 @@ export default function LoginPage() {
               <div style={{ fontSize: '0.775rem', fontWeight: 700, color: 'var(--demo-text, #1E3A8A)', marginBottom: '0.4rem' }}>
                 🚀 Switch Evaluation Sandbox Persona:
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.4rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '0.4rem' }}>
                 {DEMO_ACCOUNTS.map((acc) => (
                   <button
                     key={acc.id}
@@ -1020,17 +1037,18 @@ export default function LoginPage() {
 
             <button
               type="submit"
+              disabled={resetLoading}
               style={{
-                width: '100%', background: 'linear-gradient(135deg, #059669, #047857)',
+                width: '100%', background: resetLoading ? '#94a3b8' : 'linear-gradient(135deg, #059669, #047857)',
                 color: '#FFFFFF', border: 'none', borderRadius: '0.625rem',
                 padding: '0.75rem 1.25rem', fontSize: '0.95rem', fontWeight: 700,
-                cursor: 'pointer',
+                cursor: resetLoading ? 'not-allowed' : 'pointer',
                 display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem',
                 boxShadow: '0 4px 12px rgba(5,150,105,0.25)',
               }}
             >
               <ShieldCheck size={18} />
-              <span>Save Password & Open Dashboard</span>
+              <span>{resetLoading ? 'Saving Password...' : 'Save Password & Open Dashboard'}</span>
             </button>
           </form>
         )}

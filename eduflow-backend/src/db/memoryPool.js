@@ -292,13 +292,16 @@ export function createMemoryPool() {
 
       // 7. Insert user
       if (sql.includes('insert into users')) {
-        let institution_id, role, username, password_hash, name
-        if (sql.includes("'admin'")) {
+        let institution_id, role, username, email, password_hash, name, first_name, last_name
+        if (sql.includes('(institution_id, role, username, email, password_hash, name, first_name, last_name)')) {
+          ;[institution_id, role, username, email, password_hash, name, first_name, last_name] = params
+        } else if (sql.includes("'admin'")) {
           institution_id = params[0]
           role = 'admin'
           username = params[1]
-          password_hash = params[2]
-          name = params[3]
+          email = sql.includes('email') ? params[2] : (username.includes('@') ? username : `${username}@eduflow.edu`)
+          password_hash = sql.includes('email') ? params[3] : params[2]
+          name = sql.includes('email') ? params[4] : params[3]
         } else {
           institution_id = params[0]
           role = params[1] || 'student'
@@ -311,9 +314,11 @@ export function createMemoryPool() {
           institution_id,
           role,
           username,
-          email: username.includes('@') ? username : `${username}@eduflow.edu`,
+          email: email || (String(username || '').includes('@') ? username : `${username}@eduflow.edu`),
           password_hash,
-          name,
+          name: name || [first_name, last_name].filter(Boolean).join(' ') || 'User',
+          first_name: first_name || name || '',
+          last_name: last_name || '',
           metadata: {},
           created_at: new Date().toISOString()
         }

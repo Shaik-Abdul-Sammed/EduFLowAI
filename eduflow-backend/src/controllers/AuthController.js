@@ -7,8 +7,17 @@ import { seedDeanAccount } from '../../scripts/seed-dean-account.js'
 import { adminStudents, upsertRosterStudentPhoto } from '../services/studentRosterStore.js'
 
 // In-memory progressive backoff trackers for failed login attempts
+const ATTEMPT_WINDOW_MS = 15 * 60 * 1000
 const failedStudentAttempts = new Map()
 const failedAccountAttempts = new Map()
+
+function pruneAttemptMap(map, now = Date.now()) {
+  for (const [key, rec] of map.entries()) {
+    if (!rec || now - rec.lastAttempt > ATTEMPT_WINDOW_MS) {
+      map.delete(key)
+    }
+  }
+}
 
 function isValidCalendarDob(rawDob) {
   if (rawDob === undefined || rawDob === null || String(rawDob).trim() === '') return true
@@ -50,9 +59,11 @@ export class AuthController {
       }
 
       const attemptKey = targetEmail.toLowerCase()
+      const now = Date.now()
+      pruneAttemptMap(failedAccountAttempts, now)
       const attemptRecord = failedAccountAttempts.get(attemptKey)
       if (attemptRecord && attemptRecord.count >= 5) {
-        const elapsed = Date.now() - attemptRecord.lastAttempt
+        const elapsed = now - attemptRecord.lastAttempt
         const backoffMs = Math.min(300000, 15000 * Math.pow(2, attemptRecord.count - 5))
         if (elapsed < backoffMs) {
           const remainingSecs = Math.ceil((backoffMs - elapsed) / 1000)
@@ -87,7 +98,7 @@ export class AuthController {
         // Auto-seed demo accounts on the fly if a demo credential is used on an unseeded DB
         const lowerEmail = targetEmail.toLowerCase()
         const isDemoAccount = [
-          'admin@demo.edu', 'admin',
+          'admin@demo.edu', 'admin@eduflow.edu', 'admin',
           's9010150809@gmail.com', 'dean',
           'hod@eduflow.edu', 'hod',
           'faculty@eduflow.edu', 'faculty',
@@ -112,6 +123,7 @@ export class AuthController {
           if (!user && (password === 'Demo@2026' || password === 'admin123')) {
             const demoDefaults = {
               'admin@demo.edu': { id: 'admin-001', role: 'admin', name: 'Dr. K. V. Ramanathan', email: 'admin@demo.edu' },
+              'admin@eduflow.edu': { id: 'admin-002', role: 'admin', name: 'System Administrator', email: 'admin@eduflow.edu' },
               'admin': { id: 'admin-001', role: 'admin', name: 'Dr. K. V. Ramanathan', email: 'admin@demo.edu' },
               's9010150809@gmail.com': { id: 'dean-001', role: 'admin', name: 'Dean Demo', email: 's9010150809@gmail.com' },
               'dean': { id: 'dean-001', role: 'admin', name: 'Dean Demo', email: 's9010150809@gmail.com' },
@@ -170,8 +182,9 @@ export class AuthController {
       const resolvedRollNumber =
         user.roll_number ||
         user.rollNumber ||
-        (String(user.email || '').toLowerCase() === 'student@eduflow.edu' ? '1ST21CS001' : undefined) ||
-        user.metadata?.rollNumber
+        user.metadata?.rollNumber ||
+        user.metadata?.roll_number ||
+        (String(user.email || '').toLowerCase() === 'student@eduflow.edu' ? 'SS26' : undefined)
 
       const rosterStudent = adminStudents.find(
         s =>
@@ -180,16 +193,20 @@ export class AuthController {
       )
       const resolvedPhotoUrl = user.photo_url || rosterStudent?.photoUrl || ''
       if (user.role === 'student') {
-        upsertRosterStudentPhoto({
-          id: rosterStudent?.id,
-          rollNumber: resolvedRollNumber,
-          name: user.name || [user.first_name, user.last_name].filter(Boolean).join(' '),
-          email: user.email,
-          department: user.metadata?.branch || user.department,
-          section: user.metadata?.section || rosterStudent?.section,
-          photoUrl: resolvedPhotoUrl || undefined,
-          ...(resolvedPhotoUrl ? { dpdpConsent: true } : {}),
-        })
+        try {
+          upsertRosterStudentPhoto({
+            id: rosterStudent?.id,
+            rollNumber: resolvedRollNumber,
+            name: user.name || [user.first_name, user.last_name].filter(Boolean).join(' '),
+            email: user.email,
+            department: user.metadata?.branch || user.department,
+            section: user.metadata?.section || rosterStudent?.section,
+            photoUrl: resolvedPhotoUrl || undefined,
+            ...(resolvedPhotoUrl ? { dpdpConsent: true } : {}),
+          })
+        } catch {
+          // Non-blocking roster photo sync
+        }
       }
 
       const accessToken = jwt.sign(
@@ -301,14 +318,20 @@ export class AuthController {
 
       // Progressive Backoff Check after 5 consecutive failures
       const rollKey = targetRoll.toUpperCase()
+      const nowStudent = Date.now()
+      pruneAttemptMap(failedStudentAttempts, nowStudent)
       const attemptRecord = failedStudentAttempts.get(rollKey)
       if (attemptRecord && attemptRecord.count >= 5) {
-        const elapsed = Date.now() - attemptRecord.lastAttempt
+        const elapsed = nowStudent - attemptRecord.lastAttempt
         const backoffMs = Math.min(300000, 15000 * Math.pow(2, attemptRecord.count - 5))
         if (elapsed < backoffMs) {
           const remainingSecs = Math.ceil((backoffMs - elapsed) / 1000)
+          if (typeof res?.setHeader === 'function') {
+            res.setHeader('Retry-After', String(remainingSecs))
+          }
           return res.status(429).json({
             error: 'Too Many Requests',
+            retryAfter: remainingSecs,
             message: `Account temporarily locked due to multiple failed login attempts. Progressive backoff active. Please retry in ${remainingSecs} seconds.`
           })
         }
@@ -346,7 +369,7 @@ export class AuthController {
               dob: d.dob || '15082004',
               department: d.department,
               program: d.program,
-              must_change_password: true
+              must_change_password: Boolean(d.must_change_password)
             }
           }
         } catch {
@@ -435,7 +458,7 @@ export class AuthController {
           department: student.department || 'Engineering',
           program: student.program || 'B.Tech',
           photoUrl: studentPhotoUrl,
-          mustChangePassword: student.must_change_password !== undefined ? Boolean(student.must_change_password) : true
+          mustChangePassword: student.must_change_password !== undefined ? Boolean(student.must_change_password) : false
         },
         institution: {
           id: student.institution_id || 1,

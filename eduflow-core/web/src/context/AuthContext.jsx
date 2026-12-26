@@ -56,16 +56,33 @@ export function AuthProvider({ children }) {
   )
 
   useEffect(() => {
-    const handleStorageChange = () => {
-      const newToken = localStorage.getItem('accessToken') || localStorage.getItem(STORAGE_KEY)
-      if (!newToken && token) {
-        setUser(null)
-        setToken(null)
+    const syncAuthFromStorage = () => {
+      try {
+        const storedRaw = localStorage.getItem(STORAGE_KEY)
+        const parsed = storedRaw ? JSON.parse(storedRaw) : null
+        const storedToken = parsed?.token || localStorage.getItem('accessToken') || localStorage.getItem('token') || null
+        if (!storedToken) {
+          setUser((prev) => (prev ? null : prev))
+          setToken((prev) => (prev ? null : prev))
+          return
+        }
+        if (storedToken !== token) {
+          setToken(storedToken)
+        }
+        if (parsed?.user && !user) {
+          setUser(parsed.user)
+        }
+      } catch {
+        // Ignore storage read errors
       }
     }
-    window.addEventListener('storage', handleStorageChange)
-    return () => window.removeEventListener('storage', handleStorageChange)
-  }, [token])
+    window.addEventListener('storage', syncAuthFromStorage)
+    window.addEventListener('eduflow-auth-changed', syncAuthFromStorage)
+    return () => {
+      window.removeEventListener('storage', syncAuthFromStorage)
+      window.removeEventListener('eduflow-auth-changed', syncAuthFromStorage)
+    }
+  }, [token, user])
 
   async function login(credentials) {
     const response = await loginWithRole(credentials)
@@ -108,19 +125,21 @@ export function AuthProvider({ children }) {
     }
     setUser(null)
     setToken(null)
-    try {
-      localStorage.clear()
-      sessionStorage.clear()
-    } catch (_e) {
-      localStorage.removeItem(STORAGE_KEY)
-      localStorage.removeItem(LEGACY_AUTH_KEY)
-      localStorage.removeItem(LEGACY_USER_KEY)
-      localStorage.removeItem('accessToken')
-      localStorage.removeItem('refreshToken')
-      localStorage.removeItem('token')
-      localStorage.removeItem('user')
-      localStorage.removeItem('role')
-      localStorage.removeItem('institutionId')
+    const authKeys = [
+      STORAGE_KEY,
+      LEGACY_AUTH_KEY,
+      LEGACY_USER_KEY,
+      'accessToken',
+      'refreshToken',
+      'token',
+      'user',
+      'role',
+      'studentName',
+      'institutionId',
+    ]
+    for (const key of authKeys) {
+      try { localStorage.removeItem(key) } catch (_e) { /* ignored */ }
+      try { sessionStorage.removeItem(key) } catch (_e) { /* ignored */ }
     }
     if (typeof window !== 'undefined') window.dispatchEvent(new Event('eduflow-auth-changed'))
   }

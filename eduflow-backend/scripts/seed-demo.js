@@ -220,7 +220,7 @@ async function seed(sharedPool = pool) {
       { roll: 'SS26', name: 'Ananya Sharma', email: 'student@eduflow.edu', dob: '15082004', dept: 'Computer Science & Engineering' },
     ]) {
       await client.query(
-        `INSERT INTO students (institution_id, roll_number, full_name, email, dob, department, program, must_change_password)
+        `INSERT INTO students (institution_id, roll_number, name, email, dob, department, program, must_change_password)
          SELECT $1, $2, $3, $4, $5, $6, 'B.Tech', FALSE
          WHERE NOT EXISTS (SELECT 1 FROM students WHERE UPPER(roll_number) = UPPER($2))`,
         [institutionId, ds.roll, ds.name, ds.email, ds.dob, ds.dept]

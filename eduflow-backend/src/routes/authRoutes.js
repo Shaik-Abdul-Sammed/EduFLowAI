@@ -15,10 +15,11 @@ import { authMiddleware, revokeAccessToken } from '../middleware/auth.js'
 export function createAuthRouter() {
   const router = Router()
 
-  // Rate Limiting for Auth
+  // Rate Limiting for failed/abusive Auth attempts (successful logins never lock out campus NAT IPs)
   const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutes
-    max: process.env.AUTH_RATE_LIMIT_MAX ? parseInt(process.env.AUTH_RATE_LIMIT_MAX, 10) : (process.env.NODE_ENV === 'test' ? 100 : 10), // Limit each IP to 10 login requests per windowMs
+    max: process.env.AUTH_RATE_LIMIT_MAX ? parseInt(process.env.AUTH_RATE_LIMIT_MAX, 10) : (process.env.NODE_ENV === 'test' ? 100 : 10), // Limit failed IP attempts per windowMs
+    skipSuccessfulRequests: true,
     message: { error: 'Too many login attempts, please try again after 15 minutes' },
     standardHeaders: true,
     legacyHeaders: false,
@@ -305,6 +306,10 @@ export function createAuthRouter() {
         await pool.query(
           `UPDATE users SET password_hash = $1 WHERE id::text = $2`,
           [passwordHash, String(req.user.id)]
+        ).catch(() => {})
+        await pool.query(
+          `UPDATE students SET must_change_password = FALSE WHERE user_id::text = $1 OR UPPER(roll_number) = UPPER($2)`,
+          [String(req.user.id), String(req.user.rollNumber || req.user.username || '')]
         ).catch(() => {})
       }
       return res.json({ success: true, message: 'Password updated successfully' })

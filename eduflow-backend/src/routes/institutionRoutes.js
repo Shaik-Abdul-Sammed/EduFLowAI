@@ -17,7 +17,7 @@ export function createInstitutionRouter() {
     const accessToken = jwt.sign(
       { id: user.id, role: user.role, institutionId: user.institution_id, username: user.username },
       JWT_SECRET,
-      { expiresIn: '15m' }
+      { expiresIn: '7d' }
     )
     const refreshToken = jwt.sign(
       { id: user.id },
@@ -63,10 +63,10 @@ export function createInstitutionRouter() {
 
       // Create admin user
       const userResult = await client.query(`
-        INSERT INTO users (institution_id, role, username, password_hash, name)
-        VALUES ($1, 'admin', $2, $3, $4)
-        RETURNING id, role, username, name, metadata, institution_id
-      `, [institutionId, email, passwordHash, adminName])
+        INSERT INTO users (institution_id, role, username, email, password_hash, name)
+        VALUES ($1, 'admin', $2, $3, $4, $5)
+        RETURNING id, role, username, email, name, metadata, institution_id
+      `, [institutionId, email, email, passwordHash, adminName])
       
       const user = userResult.rows[0]
 
@@ -74,11 +74,8 @@ export function createInstitutionRouter() {
       const { accessToken, refreshToken } = generateTokens(user)
       const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
 
-      // Store refresh token
-      await client.query(`
-        INSERT INTO refresh_tokens (user_id, token_hash, expires_at)
-        VALUES ($1, $2, $3)
-      `, [user.id, refreshToken, expiresAt])
+      // Store SHA-256 hashed refresh token
+      await UserRepository.saveRefreshToken(user.id, refreshToken, expiresAt)
 
       await client.query('COMMIT')
 
@@ -102,6 +99,7 @@ Please change your password after your first login.`
           id: user.id,
           role: user.role,
           username: user.username,
+          email: user.email || email,
           name: user.name,
           metadata: user.metadata
         }

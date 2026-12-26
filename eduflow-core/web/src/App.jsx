@@ -433,6 +433,10 @@ function RedirectHome() {
     return <Navigate to="/finance-dashboard" replace />
   }
 
+  if (user?.role === 'superadmin' || user?.role === 'registrar') {
+    return <Navigate to="/admin-dashboard" replace />
+  }
+
   return <Navigate to={`/${user.role}-dashboard`} replace />
 }
 

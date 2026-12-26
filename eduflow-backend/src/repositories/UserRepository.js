@@ -44,14 +44,15 @@ export class UserRepository {
 
   static async createUser({ institutionId, role, email, username, passwordHash, name, firstName, lastName }) {
     const effectiveEmail = email || username
+    const effectiveUsername = username || effectiveEmail
     const fullName = name || [firstName, lastName].filter(Boolean).join(' ') || 'User'
     const first = firstName || fullName
     const last = lastName || ''
     const result = await pool.query(
-      `INSERT INTO users (institution_id, role, email, password_hash, first_name, last_name)
-       VALUES ($1, $2, $3, $4, $5, $6)
-       RETURNING id, role, email, first_name, last_name`,
-      [institutionId, role, effectiveEmail, passwordHash, first, last]
+      `INSERT INTO users (institution_id, role, username, email, password_hash, name, first_name, last_name)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       RETURNING id, role, username, email, name, first_name, last_name`,
+      [institutionId, role, effectiveUsername, effectiveEmail, passwordHash, fullName, first, last]
     )
     return result.rows[0]
   }
