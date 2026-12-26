@@ -66,6 +66,23 @@ def decode_image(source: str):
     elif os.path.isfile(src):
         with open(src, "rb") as fh:
             raw_bytes = fh.read(MAX_IMAGE_BYTES + 1)
+    elif src.startswith("/uploads/") or src.startswith("/assets/"):
+        backend_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+        repo_root = os.path.abspath(os.path.join(backend_root, ".."))
+        rel = src.lstrip("/")
+        candidates = [
+            (backend_root, os.path.join(backend_root, rel)),
+            (os.path.join(repo_root, "eduflow-core", "web", "public"), os.path.join(repo_root, "eduflow-core", "web", "public", rel)),
+        ]
+        for root_dir, cand in candidates:
+            real_root = os.path.realpath(root_dir)
+            real_cand = os.path.realpath(cand)
+            if (real_cand.startswith(real_root + os.sep)) and os.path.isfile(real_cand):
+                with open(real_cand, "rb") as fh:
+                    raw_bytes = fh.read(MAX_IMAGE_BYTES + 1)
+                break
+        if raw_bytes is None:
+            return None, "Local image asset not found"
     else:
         return None, "Unsupported image source"
 
@@ -133,8 +150,8 @@ def detect_faces_multiscale(detector, bgr_img: np.ndarray):
         for row in faces:
             all_faces.append(row.copy())
 
-    # Tiled high-density scan helps detect small rear-bench faces on wide classroom frames
-    if w >= 900 and h >= 600:
+    # Tiled high-density scan helps detect small rear-bench faces on wide classroom & 640x480 webcam frames
+    if w >= 640 and h >= 480:
         cols = 3 if w >= 1400 else 2
         rows = 2
         pad_x, pad_y = int(w * 0.08), int(h * 0.08)

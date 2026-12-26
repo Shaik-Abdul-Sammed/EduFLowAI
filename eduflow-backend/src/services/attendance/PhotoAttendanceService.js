@@ -202,7 +202,8 @@ export class PhotoAttendanceService {
 
     // Hydrate persisted student portraits from PostgreSQL (users / students / demo_students) when DB is active
     try {
-      if (!Array.isArray(rosterOverrides) && pool && typeof pool.query === 'function' && (pool.getDbStatus?.()?.mode || '') !== 'memory') {
+      const isMemoryDb = !pool || typeof pool.query !== 'function' || pool._isMemoryStore || pool.isMemoryMode || (pool.getDbStatus?.()?.mode || '') === 'memory'
+      if (!Array.isArray(rosterOverrides) && !isMemoryDb) {
         const dbPortraits = await pool.query(
           `SELECT roll_number, full_name, email, phone, department, section, photo_url, dpdp_consent
            FROM demo_students WHERE photo_url IS NOT NULL AND photo_url <> ''
@@ -220,6 +221,24 @@ export class PhotoAttendanceService {
             dpdpConsent: r.dpdp_consent,
           })
         }
+        const studentsTablePortraits = await pool.query(
+          `SELECT id, roll_number, name, email, phone, department, section, photo_url
+           FROM students WHERE photo_url IS NOT NULL AND photo_url <> ''
+           LIMIT 500`
+        ).catch(() => ({ rows: [] }))
+        for (const st of studentsTablePortraits.rows || []) {
+          upsertRosterStudentPhoto({
+            id: st.id,
+            rollNumber: st.roll_number,
+            name: st.name,
+            email: st.email,
+            phone: st.phone,
+            department: st.department || 'CSE',
+            section: st.section,
+            photoUrl: st.photo_url,
+            dpdpConsent: true,
+          })
+        }
         const userPortraits = await pool.query(
           `SELECT id, name, email, phone, photo_url, metadata
            FROM users WHERE role = 'student' AND photo_url IS NOT NULL AND photo_url <> ''
@@ -228,11 +247,12 @@ export class PhotoAttendanceService {
         for (const u of userPortraits.rows || []) {
           upsertRosterStudentPhoto({
             id: u.id,
-            rollNumber: u.metadata?.rollNumber || u.email,
+            rollNumber: u.metadata?.rollNumber || u.metadata?.roll_number || u.email,
             name: u.name,
             email: u.email,
             phone: u.phone,
             department: u.metadata?.branch || 'CSE',
+            section: u.metadata?.section,
             photoUrl: u.photo_url,
             dpdpConsent: true,
           })
@@ -376,7 +396,8 @@ export class PhotoAttendanceService {
     syncStudentPeriodIndex(session)
 
     try {
-      if (pool && typeof pool.query === 'function' && !pool._isMemoryStore) {
+      const isMemoryWrite = !pool || typeof pool.query !== 'function' || pool._isMemoryStore || pool.isMemoryMode || (pool.getDbStatus?.()?.mode || '') === 'memory'
+      if (!isMemoryWrite) {
         await pool.query(
           `INSERT INTO classroom_photo_sessions
            (id, institution_id, course_code, course_name, section, period_label, session_date, faculty_id,

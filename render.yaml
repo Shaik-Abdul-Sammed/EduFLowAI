@@ -15,7 +15,7 @@ services:
     region: singapore
     rootDir: eduflow-backend
     branch: main
-    buildCommand: npm ci --legacy-peer-deps || npm install --legacy-peer-deps
+    buildCommand: npm ci --legacy-peer-deps || npm install --legacy-peer-deps && (python3 -m pip install --quiet opencv-python-headless scipy numpy && python3 scripts/setup-cv-models.py || true)
     startCommand: bash scripts/migrate-and-seed.sh && node src/server.js
     healthCheckPath: /api/health
     autoDeploy: true
@@ -58,9 +58,9 @@ services:
 
       # Production Rate Limiting (express-rate-limit)
       - key: RATE_LIMIT_MAX_AUTH
-        value: "100"
+        value: "200"
       - key: RATE_LIMIT_MAX_UNAUTH
-        value: "20"
+        value: "120"
       - key: RATE_LIMIT_WINDOW_MS
         value: "900000"
 

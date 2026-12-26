@@ -104,6 +104,12 @@ describe('Faculty AttendanceEntryPage Component', () => {
 
     // Session health banner is rendered when degraded
     expect(screen.getByText(/Session signal quality degraded/i)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Mark Whole Class Present/i })).toBeInTheDocument()
+    const markAllPresentBtn = screen.getByRole('button', { name: /Mark Whole Class Present/i })
+    expect(markAllPresentBtn).toBeInTheDocument()
+    expect(markAllPresentBtn.className).toMatch(/btn-warning/)
+    expect(markAllPresentBtn.className).not.toMatch(/btn-outline-dark/)
+
+    const bleSyncBtn = screen.getByRole('button', { name: /Auto BLE Sync/i })
+    expect(bleSyncBtn.className).toMatch(/text-nowrap/)
   })
 })

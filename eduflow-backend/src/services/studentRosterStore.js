@@ -3,6 +3,7 @@
 let studentSeq = 4
 
 export const adminStudents = [
+  { id: 'STU000', name: 'Ananya Sharma', roll: 'SS26', section: 'CSE-6A', stream: 'CSE', year: 3, cgpa: 8.95, phone: '9876500010', email: 'student@eduflow.edu', photoUrl: '', status: 'Enrolled' },
   { id: 'STU001', name: 'Aarav Sharma', roll: '1ST21CS001', section: 'CSE-6A', stream: 'CSE', year: 3, cgpa: 8.92, phone: '9876500011', email: 'aarav.sharma@eduflow.edu', photoUrl: '', status: 'Enrolled' },
   { id: 'STU002', name: 'Diya Patel', roll: '1ST21CS002', section: 'CSE-6A', stream: 'CSE', year: 3, cgpa: 9.15, phone: '9876500012', email: 'diya.patel@eduflow.edu', photoUrl: '', status: 'Enrolled' },
   { id: 'STU003', name: 'Rohan Verma', roll: '1ST21EC014', section: 'ECE-6A', stream: 'ECE', year: 3, cgpa: 7.84, phone: '9876500013', email: 'rohan.v@eduflow.edu', photoUrl: '', status: 'Enrolled' },

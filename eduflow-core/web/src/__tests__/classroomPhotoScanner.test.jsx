@@ -212,4 +212,83 @@ describe('ClassroomPhotoScanner & Student Period Portal Integration', () => {
 
     Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: origMedia })
   })
+
+  it('falls back to default camera constraints on OverconstrainedError and captures + scans live video frame', async () => {
+    const origMedia = navigator.mediaDevices
+    const origGetContext = HTMLCanvasElement.prototype.getContext
+    const origToDataURL = HTMLCanvasElement.prototype.toDataURL
+    const mockStop = jest.fn()
+
+    HTMLCanvasElement.prototype.getContext = jest.fn(() => ({ drawImage: jest.fn() }))
+    HTMLCanvasElement.prototype.toDataURL = jest.fn(() => 'data:image/jpeg;base64,/9j/livecapture')
+
+    const constraintErr = new Error('Constraint not satisfied')
+    constraintErr.name = 'OverconstrainedError'
+    const getUserMediaMock = jest.fn()
+      .mockRejectedValueOnce(constraintErr)
+      .mockResolvedValueOnce({ getTracks: () => [{ stop: mockStop }] })
+
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: getUserMediaMock },
+    })
+
+    apiClient.post.mockResolvedValueOnce({
+      data: {
+        session: {
+          sessionId: 'CV_LIVE_1',
+          sessionDate: '2026-12-24',
+          detectedFacesCount: 1,
+          matchedCount: 1,
+          absentCount: 0,
+          unknownPersonCount: 0,
+          executionMs: 210,
+          status: 'COMMITTED',
+          records: [
+            { rollNumber: 'SS26', name: 'Ananya Sharma', status: 'PRESENT', source: 'CV_YUNET_SFACE', matchConfidence: 0.78 },
+          ],
+          nonClassAlerts: [],
+        },
+      },
+    })
+
+    render(
+      <MemoryRouter>
+        <ClassroomPhotoScanner
+          courseCode="CS301"
+          courseName="Computer Vision"
+          section="CSE-6A"
+          periodLabel="Period 1: 09:00 - 10:00 AM"
+          sessionDate="2026-12-24"
+        />
+      </MemoryRouter>
+    )
+
+    fireEvent.click(screen.getByTestId('open-camera-btn'))
+    const videoEl = await screen.findByTestId('classroom-live-video')
+    expect(getUserMediaMock).toHaveBeenCalledTimes(2)
+    expect(getUserMediaMock).toHaveBeenNthCalledWith(2, { video: true, audio: false })
+
+    Object.defineProperty(videoEl, 'readyState', { configurable: true, value: 4 })
+    Object.defineProperty(videoEl, 'videoWidth', { configurable: true, value: 1280 })
+    Object.defineProperty(videoEl, 'videoHeight', { configurable: true, value: 720 })
+    fireEvent.loadedMetadata(videoEl)
+
+    fireEvent.click(screen.getByTestId('capture-and-match-btn'))
+    await waitFor(() => {
+      expect(apiClient.post).toHaveBeenCalledWith(
+        '/v1/attendance/photo-scan',
+        expect.objectContaining({
+          classroomImage: 'data:image/jpeg;base64,/9j/livecapture',
+          courseCode: 'CS301',
+          section: 'CSE-6A',
+        })
+      )
+      expect(screen.getByTestId('cv-active-session-summary')).toHaveTextContent('Ananya Sharma')
+    })
+
+    HTMLCanvasElement.prototype.getContext = origGetContext
+    HTMLCanvasElement.prototype.toDataURL = origToDataURL
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: origMedia })
+  })
 })

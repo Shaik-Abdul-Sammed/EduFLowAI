@@ -75,30 +75,61 @@ export default function AttendanceEntryPage() {
   useEffect(() => {
     let mounted = true
     const token = typeof localStorage !== 'undefined' ? (localStorage.getItem('accessToken') || localStorage.getItem('token')) : null
+    const authHeaders = token ? { Authorization: `Bearer ${token}` } : {}
     wakeUpFetch(`/api/v1/attendance/ble-roster/${selectedCourse}?section=${selectedSection}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {}
+      headers: authHeaders
     })
-      .then(res => res.json())
+      .then(async res => {
+        if (!res.ok) return null
+        return res.json()
+      })
       .then(data => {
-        if (mounted && data?.students && data.students.length > 0) {
-          setEnrolledRoster(data.students.map(s => ({
+        if (!mounted) return
+        if (data?.students && data.students.length > 0) {
+          const loaded = data.students.map(s => ({
             roll: s.rollNumber || s.roll,
             name: s.name,
             section: s.section || selectedSection,
             historicalAttendance: s.historicalAttendance || 85.0,
             department: s.department || 'CSE'
-          })))
+          }))
+          setEnrolledRoster(loaded)
+          setAttendance(prev => {
+            const next = { ...prev }
+            loaded.forEach(st => {
+              if (!next[st.roll]) next[st.roll] = 'P'
+            })
+            return next
+          })
+          setReviewStates(prev => {
+            const next = { ...prev }
+            loaded.forEach(st => {
+              if (!next[st.roll]) {
+                next[st.roll] = st.historicalAttendance >= 80
+                  ? { state: 'auto_present', confidence: 'high', reason: 'dwell_ok' }
+                  : { state: 'needs_review', confidence: 'medium', reason: 'partial_dwell' }
+              }
+            })
+            return next
+          })
+        } else {
+          setEnrolledRoster([])
         }
       })
-      .catch(() => {})
+      .catch(() => {
+        if (mounted) setEnrolledRoster([])
+      })
     return () => { mounted = false }
   }, [selectedCourse, selectedSection])
 
   useEffect(() => {
     let mounted = true
     const roomId = `ROOM-${selectedSection}`
-    wakeUpFetch(`/api/v1/attendance/rooms/${roomId}/calibration`)
-      .then(res => res.json())
+    const token = typeof localStorage !== 'undefined' ? (localStorage.getItem('accessToken') || localStorage.getItem('token')) : null
+    wakeUpFetch(`/api/v1/attendance/rooms/${roomId}/calibration`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {}
+    })
+      .then(async res => (res.ok ? res.json() : null))
       .then(data => {
         if (mounted && data?.calibrated) {
           setIsRoomCalibrated(true)
@@ -115,9 +146,13 @@ export default function AttendanceEntryPage() {
   const regenerateCode = async () => {
     try {
       const sessionId = `${selectedCourse}-${selectedSection}`
+      const token = typeof localStorage !== 'undefined' ? (localStorage.getItem('accessToken') || localStorage.getItem('token')) : null
       const res = await wakeUpFetch(`/api/v1/attendance/session/${sessionId}/code`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' }
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        }
       })
       if (res.ok) {
         const data = await res.json()
@@ -301,9 +336,13 @@ export default function AttendanceEntryPage() {
       const foreignDetected = ['2023CSE205-SEC-B', '22BEC1012-ECE', 'GUEST-PHONE-MAC-E4:90']
       const allScannedHashes = [...enrolledDetected, ...foreignDetected]
 
+      const token = typeof localStorage !== 'undefined' ? (localStorage.getItem('accessToken') || localStorage.getItem('token')) : null
       const res = await wakeUpFetch('/api/v1/attendance/ble-sync', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
         body: JSON.stringify({
           ble_hashes: allScannedHashes,
           course_id: selectedCourse,
@@ -395,9 +434,13 @@ export default function AttendanceEntryPage() {
         status,
         reason: overrideReasons[roll] || 'faculty_manual_review'
       }))
+      const token = typeof localStorage !== 'undefined' ? (localStorage.getItem('accessToken') || localStorage.getItem('token')) : null
       await wakeUpFetch(`/api/v1/attendance/session/${sessionId}/finalize`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
         body: JSON.stringify({
           sessionId,
           courseCode: selectedCourse,
@@ -482,7 +525,7 @@ export default function AttendanceEntryPage() {
           </div>
 
           <div className="row g-3 mt-1">
-            <div className="col-12 col-md-4">
+            <div className="col-12 col-md-6 col-xl-4">
               <label className="form-label small fw-bold text-uppercase text-muted">Date of Session</label>
               <input
                 type="date"
@@ -491,7 +534,7 @@ export default function AttendanceEntryPage() {
                 onChange={(e) => setSessionDate(e.target.value)}
               />
             </div>
-            <div className="col-12 col-md-4">
+            <div className="col-12 col-md-6 col-xl-4">
               <label className="form-label small fw-bold text-uppercase text-muted">Period / Time Slot</label>
               <select
                 className="form-select"
@@ -504,15 +547,15 @@ export default function AttendanceEntryPage() {
                 <option value="Afternoon Practical: 01:30 - 04:30 PM">Afternoon Practical: 01:30 - 04:30 PM</option>
               </select>
             </div>
-            <div className="col-12 col-md-4 d-flex align-items-end gap-2">
+            <div className="col-12 col-xl-4 d-flex align-items-end gap-2">
               <button
                 type="button"
                 onClick={simulateBleSync}
                 disabled={bleScanning}
-                className="btn btn-outline-primary w-100 d-inline-flex align-items-center justify-content-center gap-1.5"
+                className="btn btn-outline-primary flex-grow-1 text-nowrap d-inline-flex align-items-center justify-content-center gap-2"
                 title="Detect on-campus student Bluetooth BLE beacons"
               >
-                <Bluetooth size={16} /> {bleScanning ? 'Scanning Beacons...' : 'Auto BLE Sync'}
+                <Bluetooth size={16} className="flex-shrink-0" /> {bleScanning ? 'Scanning Beacons...' : 'Auto BLE Sync'}
               </button>
               <button
                 type="button"
@@ -535,7 +578,7 @@ export default function AttendanceEntryPage() {
           </div>
 
           {/* Persistent Rotating Session Code Floating Badge */}
-          <div className="mt-3 p-2 px-3 rounded-3 bg-light border d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div className="mt-3 p-2 px-3 rounded-3 bg-body-tertiary border d-flex flex-wrap justify-content-between align-items-center gap-2">
             <div data-testid="session-code-badge" className="d-flex align-items-center gap-2 small">
               <span className="badge bg-primary text-white font-monospace">ACTIVE SESSION PIN</span>
               <span className="fs-5 fw-bold font-monospace text-primary tracking-wider">{sessionCode}</span>
@@ -592,7 +635,7 @@ export default function AttendanceEntryPage() {
 
           {/* RF Boundary Guard & Neighboring Device Isolation (P0 Real-Presence) */}
           {foreignDevicesData.count > 0 && (
-            <div data-testid="rf-boundary-guard-banner" className="alert alert-success d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 mb-0 p-3 border border-success" style={{ background: '#F0FDF4', borderRadius: '0.625rem' }}>
+            <div data-testid="rf-boundary-guard-banner" className="alert alert-success bg-success bg-opacity-10 d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 mb-0 p-3 border border-success" style={{ borderRadius: '0.625rem' }}>
               <div className="d-flex align-items-center gap-2">
                 <span className="fs-5">🛡️</span>
                 <div className="small">
@@ -618,7 +661,7 @@ export default function AttendanceEntryPage() {
                 <button
                   type="button"
                   onClick={() => markAll('P')}
-                  className="btn btn-sm btn-outline-dark"
+                  className="btn btn-sm btn-warning fw-semibold text-dark text-nowrap"
                 >
                   Mark Whole Class Present
                 </button>
@@ -699,7 +742,7 @@ export default function AttendanceEntryPage() {
           </div>
 
           {/* Section 1: Needs your review (N) */}
-          <div className="mb-4 border rounded p-3 bg-light bg-opacity-25">
+          <div className="mb-4 border rounded p-3 bg-body-tertiary">
             <div className="d-flex justify-content-between align-items-center mb-3">
               <div className="d-flex align-items-center gap-2">
                 <span className="badge bg-warning text-dark px-2 py-1 fs-6">

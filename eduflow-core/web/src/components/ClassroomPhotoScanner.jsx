@@ -51,6 +51,7 @@ export default function ClassroomPhotoScanner({
   const [crudStatusMsg, setCrudStatusMsg] = useState('')
   const [cameraOpen, setCameraOpen] = useState(false)
   const [cameraLoading, setCameraLoading] = useState(false)
+  const [cameraReady, setCameraReady] = useState(false)
   const videoRef = useRef(null)
   const streamRef = useRef(null)
 
@@ -64,9 +65,22 @@ export default function ClassroomPhotoScanner({
     }
     setCameraOpen(false)
     setCameraLoading(false)
+    setCameraReady(false)
   }, [])
 
   useEffect(() => () => stopCameraStream(), [stopCameraStream])
+
+  useEffect(() => {
+    if (!cameraOpen || !streamRef.current || !videoRef.current) return
+    const video = videoRef.current
+    if (video.srcObject !== streamRef.current) {
+      video.srcObject = streamRef.current
+    }
+    Promise.resolve(video.play?.()).catch(() => {})
+    if ((video.videoWidth || 0) > 0 && (video.readyState === undefined || video.readyState >= 2)) {
+      setCameraReady(true)
+    }
+  }, [cameraOpen])
 
   async function handleOpenLiveCamera() {
     if (typeof navigator === 'undefined' || !navigator?.mediaDevices?.getUserMedia) {
@@ -75,11 +89,23 @@ export default function ClassroomPhotoScanner({
     }
     setScanError('')
     setCameraLoading(true)
+    setCameraReady(false)
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
-        audio: false,
-      })
+      let stream
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+          audio: false,
+        })
+      } catch (primaryErr) {
+        const msg = String(primaryErr?.message || '')
+        const isConstraintErr =
+          primaryErr?.name === 'OverconstrainedError' ||
+          primaryErr?.name === 'ConstraintNotSatisfiedError' ||
+          /overconstrained|constraint/i.test(msg)
+        if (!isConstraintErr) throw primaryErr
+        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false })
+      }
       streamRef.current = stream
       setCameraOpen(true)
       setCameraLoading(false)
@@ -94,6 +120,19 @@ export default function ClassroomPhotoScanner({
       setScanError(err?.message ? `Camera access failed: ${err.message}` : 'Camera permission was denied or no camera device was found.')
     }
   }
+
+  const waitForCameraFrame = useCallback(async (timeoutMs = 1500) => {
+    const start = Date.now()
+    while (Date.now() - start < timeoutMs) {
+      const video = videoRef.current
+      if (!video) break
+      if ((video.readyState === undefined || video.readyState >= 2) && (video.videoWidth || 0) > 0) {
+        return true
+      }
+      await new Promise((resolve) => setTimeout(resolve, 100))
+    }
+    return false
+  }, [])
 
   const captureFrameDataUrl = useCallback(() => {
     const video = videoRef.current
@@ -120,7 +159,10 @@ export default function ClassroomPhotoScanner({
     return canvas.toDataURL('image/jpeg', 0.9)
   }, [])
 
-  function handleCaptureLivePhoto() {
+  async function handleCaptureLivePhoto() {
+    if (videoRef.current?.srcObject && (videoRef.current.videoWidth || 0) === 0) {
+      await waitForCameraFrame()
+    }
     const capturedDataUrl = captureFrameDataUrl()
     if (!capturedDataUrl) return
     setScanError('')
@@ -130,6 +172,9 @@ export default function ClassroomPhotoScanner({
   }
 
   async function handleCaptureAndMatch() {
+    if (videoRef.current?.srcObject && (videoRef.current.videoWidth || 0) === 0) {
+      await waitForCameraFrame()
+    }
     const capturedDataUrl = captureFrameDataUrl()
     if (!capturedDataUrl) return
     setImagePreview(capturedDataUrl)
@@ -285,7 +330,7 @@ export default function ClassroomPhotoScanner({
   }
 
   return (
-    <div className="card border-0 shadow-sm mt-3 mb-3" style={{ borderRadius: '1rem', border: '1px solid #cbd5e1' }} data-testid="cv-photo-scanner-card">
+    <div className="card border-0 shadow-sm mt-3 mb-3" style={{ borderRadius: '1rem', background: 'var(--card-bg, #ffffff)', color: 'var(--app-text, #1e293b)', border: '1px solid var(--border-color, #cbd5e1)' }} data-testid="cv-photo-scanner-card">
       <div className="card-body p-3 p-md-4">
         <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
           <div>
@@ -359,6 +404,9 @@ export default function ClassroomPhotoScanner({
               <span className="small fw-semibold d-flex align-items-center gap-2">
                 <Video size={15} className="text-info" />
                 Live Classroom Camera Preview — Frame all seated students clearly before capturing
+                <span className={`badge ${cameraReady ? 'bg-success' : 'bg-secondary'}`}>
+                  {cameraReady ? 'Feed Ready' : 'Initializing...'}
+                </span>
               </span>
               <div className="d-flex flex-wrap gap-2">
                 <button
@@ -385,6 +433,9 @@ export default function ClassroomPhotoScanner({
               autoPlay
               playsInline
               muted
+              onLoadedMetadata={() => setCameraReady(true)}
+              onCanPlay={() => setCameraReady(true)}
+              onPlaying={() => setCameraReady(true)}
               data-testid="classroom-live-video"
               style={{ width: '100%', maxHeight: 300, borderRadius: '0.5rem', backgroundColor: '#000', objectFit: 'cover' }}
             />
@@ -397,7 +448,7 @@ export default function ClassroomPhotoScanner({
               <img
                 src={imagePreview}
                 alt="Whole classroom capture preview"
-                style={{ maxHeight: 280, maxWidth: '100%', display: 'block', borderRadius: '0.75rem', border: '1px solid #cbd5e1', objectFit: 'contain' }}
+                style={{ maxHeight: 280, maxWidth: '100%', display: 'block', borderRadius: '0.75rem', border: '1px solid var(--border-color, #cbd5e1)', objectFit: 'contain' }}
               />
               {activeSession?.imageWidth && activeSession?.imageHeight && (
                 <svg
@@ -460,6 +511,17 @@ export default function ClassroomPhotoScanner({
                 </svg>
               )}
             </div>
+            {!cameraOpen && (
+              <div className="mt-2">
+                <button
+                  type="button"
+                  onClick={handleOpenLiveCamera}
+                  className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1"
+                >
+                  <Video size={14} /> Retake with Live Camera
+                </button>
+              </div>
+            )}
           </div>
         )}
 
@@ -580,7 +642,7 @@ export default function ClassroomPhotoScanner({
             )}
 
             {/* Delayed Teacher Attendance CRUD */}
-            <div className="p-3 bg-light rounded-3 border mb-3">
+            <div className="p-3 bg-body-tertiary rounded-3 border mb-3">
               <div className="fw-semibold small mb-2 d-flex align-items-center gap-1">
                 <Edit3 size={14} /> Delayed Attendance Correction CRUD (Allowed within 7 days of capture)
               </div>

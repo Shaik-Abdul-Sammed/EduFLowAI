@@ -332,14 +332,14 @@ describe('Critical Scenarios: Classroom CV Photo Attendance, Alerts, Delayed CRU
     assert.equal(facultyLogin.status, 200)
     const { token: facultyJwt } = await facultyLogin.json()
 
-    // Faculty attaches real face ID photo to Aarav Sharma (1ST21CS001) in Student Management
-    const photoUpdate = await fetch(`${baseUrl}/api/admin/students/STU001/photo`, {
+    // Faculty attaches real face ID photo to Ananya Sharma (SS26 / student@eduflow.edu) in Student Management
+    const photoUpdate = await fetch(`${baseUrl}/api/admin/students/STU000/photo`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${facultyJwt}` },
       body: JSON.stringify({ photoUrl: fixtures.refA }),
     })
     assert.equal(photoUpdate.status, 200)
-    await fetch(`${baseUrl}/api/admin/students/STU001`, {
+    await fetch(`${baseUrl}/api/admin/students/STU000`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${facultyJwt}` },
       body: JSON.stringify({ dpdpConsent: true }),
